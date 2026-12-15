@@ -23,6 +23,17 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 1.5.1 — 2026-12-15
+
+Dependency updates for published advisories; no change to what a scrub does.
+
+- **`filelock` 4.2.10 → 4.6.1** (engine, through `torch` and
+  `huggingface-hub`), for the advisories fixed in 4.3.0. Python 3.10 keeps
+  4.1.0, the last release that supports it, which the audit does not flag.
+- **`serde_json` 1.0.151 → 1.0.157, `url` 2.5.8 → 2.5.9, `cookie` 0.18.2 →
+  0.18.4** (the desktop shell), for RUSTSEC-2026-0649, -0650, -0659, -0592 and
+  -0594. Patch releases within the ranges `Cargo.toml` already allows.
+
 ## 1.5.0 — 2026-11-13
 
 - **The result screen says what it found in the reader's language.** Hidden
