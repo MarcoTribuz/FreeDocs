@@ -106,6 +106,15 @@ MAX_TERMS_IMPORT_BYTES = 16 * 1024 * 1024
 #: through. A document that size belongs in a file, where the preview is cached.
 MAX_TEXT_CHARS = 2_000_000
 
+#: Pixels in one picture inside an Office package, read from its header before
+#: it is decoded. A part's *bytes* are already bounded by ``MAX_ENTRY_BYTES``, and
+#: that bounds nothing here: a PNG of one colour compresses about a thousand to
+#: one, so a 20 MB part can declare a gigapixel that decodes to 3 GB of RGB before
+#: OCR has seen a row of it. The largest camera sensors in phones are around 200
+#: megapixels, and a picture somebody pasted into a document is almost always far
+#: smaller, so this refuses nothing anyone photographed.
+MAX_IMAGE_PIXELS = 200_000_000
+
 
 def refuse_oversized_input(name: str, size: int) -> None:
     """Refuse a file too large to be a document, before it is read."""
@@ -162,6 +171,19 @@ def refuse_oversized_text(count: int) -> None:
         raise InputTooLarge(
             f"the pasted text is {count} characters and this build reads up to "
             f"{MAX_TEXT_CHARS}; save it as a file and scrub that instead"
+        )
+
+
+def refuse_oversized_image(name: str, part: str, width: int, height: int) -> None:
+    """Refuse a picture larger than any photograph, before it is decoded.
+
+    Names the part, which is the package's own vocabulary, and never what the
+    picture shows - which nobody has read yet.
+    """
+    if width * height > MAX_IMAGE_PIXELS:
+        raise InputTooLarge(
+            f"{name} holds a picture ({part}) of {width}x{height} pixels; this build "
+            f"reads a picture of up to {MAX_IMAGE_PIXELS // 1_000_000} megapixels"
         )
 
 

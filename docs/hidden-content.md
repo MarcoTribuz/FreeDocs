@@ -108,6 +108,27 @@ Hidden slides and off-canvas shapes are reported but kept: extraction walks the
 whole slide part rather than what would be rendered, so their text is redacted
 either way, and deleting a slide renumbers the deck.
 
+## Pictures, in all three Office formats
+
+- **A screenshot is text nobody extracted.** A table pasted into a report as a
+  picture lives in `word/media/`, `xl/media/` or `ppt/media/`, and until this was
+  handled it was copied through as bytes: the IBAN in it reached the output, and
+  verification, which searches what a handler extracts, called the file clean.
+  Every picture is now read by OCR, the same way a scanned PDF page is, and a
+  value found in it is redacted in the pixels with its placeholder drawn in. The
+  picture keeps its size, format and orientation; one with nothing to redact is
+  not re-encoded. Without Tesseract the pictures are named in a warning saying
+  their text was not redacted, which is the PDF handler's rule for a picture on a
+  born-digital page. EMF, WMF and SVG drawings are named as unread, and an
+  animated GIF is read on its first frame only, which is said too.
+- **A photograph carries its own metadata.** EXIF holds the camera, its owner's
+  name if the camera was told it, the time, and on a phone the GPS position; XMP
+  and IPTC blocks and PNG text chunks hold more. None of it is visible in Office.
+  It is cut out byte for byte, without re-encoding, except the orientation tag,
+  which is kept in a block of its own because a phone stores a portrait photo
+  sideways. A TIFF is rewritten as a PNG instead, because its tags share
+  directories with its pixel layout.
+
 ## PDF
 
 **Redaction removes, it does not cover.** `formats/pdf_text.py` uses PyMuPDF

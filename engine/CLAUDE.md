@@ -1214,6 +1214,41 @@ else. They also disagree with Excel — openpyxl writes inline strings where Exc
 writes a shared string table — which is why both paths are handled and both are
 covered by a fixture.
 
+**A picture in an Office file is read, and the PDF path does the reading.**
+`formats/ooxml/media.py` opens every raster picture under `*/media/` as a
+one-page PDF and hands it to the machinery `formats/pdf.py` already has: OCR
+through `get_textpage_ocr`, a box per character on an `ImageLocator`, and
+`add_placeholder_redaction` + `apply_redactions()` to blank the pixels. The page
+is then rendered back at the picture's own pixel size. A screenshot of a table
+was copied through as bytes before this, and stage 6 had nothing to search.
+Dropping the picture was rejected - it is content. Four rules hold it:
+
+- **Every picture is read at extraction**, so there is no
+  `harden_for_verification` here: the reading it would force is already the
+  reading. The cost is OCR twice per picture per scrub, measured at 0.2 to 0.3 s
+  for a screenshot. No `done`/`of` is reported for pictures, because the window
+  renders those as pages.
+- **No OCR is a warning naming the pictures, never a refusal** - the PDF rule for
+  a born-digital page with a picture on it. `media.ocr_unavailable()` asks
+  `pdf.ocr_unavailable_reason()` after checking PyMuPDF is installed at all,
+  because Office is the `ooxml` extra and PyMuPDF the `pdf` one.
+- **Only a redacted picture is re-encoded.** Metadata is cut out byte-wise in
+  `formats/ooxml/images.py` during `scrub_hidden`, before OCR reads the picture.
+  GIF and BMP cannot be written by MuPDF, so a redacted one becomes a PNG through
+  `OoxmlPackage.rename`, which repoints relationships and declares the extension.
+- **Orientation is the trap.** `convert_to_pdf` turns a JPEG upright by its EXIF
+  tag, the document's shape was sized for the stored picture turned by that tag,
+  so the redrawn pixels are rendered through the inverse transform and the tag is
+  written back. All eight values are pinned against Pillow in
+  `tests/test_office_images.py`; drop either half and the picture turns twice.
+
+A value OCR splits into words arrives as one edit per word with the placeholder
+in the first; `_redact` joins boxes on one line back into one rectangle so the
+placeholder fits the whole value. `MAX_IMAGE_PIXELS` in `core/limits.py` refuses
+a gigapixel before it is decoded, from the header alone. Not covered: alt text
+(the existing gap under stage 6), pictures inside embedded OLE objects, and
+`restore` - a placeholder drawn into pixels is not text a literal match finds.
+
 **Excel keeps copies of its own data.** `xlsx.py` anchors the pivot cache, chart
 caches and external-link caches so they are *redacted in place*: dropping a pivot
 cache leaves the pivot blank until refreshed, and editing the values keeps the

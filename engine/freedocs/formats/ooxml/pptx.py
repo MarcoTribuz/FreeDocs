@@ -32,6 +32,7 @@ from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, Region
 from .common import add_attribute, add_relationship_targets, apply_ooxml_edits
 from .docprops import unextracted_properties_text
+from .media import MediaText, scrub_image_metadata
 from .pptx_hidden import scrub_pptx_hidden
 from .regions import ooxml_region, ordered_parts, slide_of_notes
 from .xlsx import XlsxHandler
@@ -83,6 +84,7 @@ class PptxHandler(FormatHandler):
         #: rather than by a prefixed part name: no string to parse, nothing to
         #: get wrong when a part name happens to contain a separator.
         self._nested_locators: dict[int, str] = {}
+        self.media = MediaText(self.package, path.name, self.warn)
 
     @classmethod
     def sniff(cls, path: Path, head: bytes) -> bool:
@@ -146,6 +148,7 @@ class PptxHandler(FormatHandler):
             builder.add_filler("\n")
 
         self._add_charts(builder)
+        self.media.add_to(builder)
         add_relationship_targets(self.package, builder, "ppt/")
         add_relationship_targets(self.package, builder, "_rels")
         self._add_embedded(builder)
@@ -222,7 +225,7 @@ class PptxHandler(FormatHandler):
         return Region(region.kind, self._slide_order.get(slide or ""))
 
     def scrub_hidden(self) -> list[HiddenItem]:
-        removed = scrub_pptx_hidden(self.package)
+        removed = scrub_pptx_hidden(self.package) + scrub_image_metadata(self.package, self.warn)
         for name, handler in self.nested_handlers().items():
             for item in handler.scrub_hidden():
                 removed.append(
@@ -242,7 +245,7 @@ class PptxHandler(FormatHandler):
             else:
                 nested.setdefault(name, []).append(edit)
 
-        apply_ooxml_edits(self.package, own)
+        apply_ooxml_edits(self.package, self.media.write_back(own))
 
         handlers = self.nested_handlers()
         for name, handler in handlers.items():

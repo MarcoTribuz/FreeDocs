@@ -247,7 +247,9 @@ per natura.
 - **Su una scansione, l'OCR è una lettura e non il testo.** Un codice fiscale con
   un carattere letto male non passa il checksum, non viene rilevato e sopravvive.
   Ogni pagina letta a macchina è nominata in un avviso che dice di controllarla a
-  occhio.
+  occhio. Lo stesso vale per uno screenshot o una foto dentro un file Word, Excel
+  o PowerPoint: viene letto con l'OCR e oscurato nei pixel, ogni immagine così
+  letta è nominata, e i disegni EMF, WMF o SVG sono nominati come non letti.
 - **I nomi di luogo che sono anche cognomi sono il punto debole.** Entrambe le
   fughe residue nel corpus sono una città che nello stesso documento compare anche
   come cognome di qualcuno. La copertura LOCATION è 94.3% contro il 100% di

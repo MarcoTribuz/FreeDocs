@@ -89,6 +89,8 @@ HIDDEN_KINDS = frozenset(
         "offscreen-shape",
         "pivot-cache",
         "external-link-cache",
+        # Pictures: camera, author and location data carried inside an image file
+        "image-metadata",
         # PDF
         "annotations",
         "embedded-files",
@@ -114,6 +116,7 @@ REGION_KINDS = frozenset(
         "metadata",
         "sheet",
         "chart",
+        "image",
         "slide",
         "notes",
         "page",

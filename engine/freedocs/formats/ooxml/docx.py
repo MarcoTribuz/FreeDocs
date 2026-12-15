@@ -30,6 +30,7 @@ from ..base import FormatHandler, HiddenItem, Region
 from .common import add_relationship_targets, apply_ooxml_edits
 from .docprops import unextracted_properties_text
 from .docx_hidden import scrub_docx_hidden
+from .media import MediaText, scrub_image_metadata
 from .regions import ooxml_region
 from .zip_part import OoxmlPackage, qn
 
@@ -92,6 +93,7 @@ class DocxHandler(FormatHandler):
         self.package = OoxmlPackage.open(data, name=path.name)
         if not self.package.has(DOCUMENT):
             raise MalformedDocument(f"{path.name} is an OOXML container but has no {DOCUMENT}")
+        self.media = MediaText(self.package, path.name, self.warn)
 
     @classmethod
     def sniff(cls, path: Path, head: bytes) -> bool:
@@ -154,6 +156,10 @@ class DocxHandler(FormatHandler):
                     builder.add_filler("\n")
             builder.add_filler("\n")
 
+        # Pictures after the text, never inside it: a screenshot is its own block,
+        # and its words must not fuse with the paragraph it was pasted beside.
+        self.media.add_to(builder)
+
         # Hyperlink addresses live in the rels parts, not in the body: redacting
         # the visible link text would leave mailto:someone@example.com behind.
         add_relationship_targets(self.package, builder, "word/_rels")
@@ -169,10 +175,10 @@ class DocxHandler(FormatHandler):
         return ooxml_region(part)
 
     def scrub_hidden(self) -> list[HiddenItem]:
-        return scrub_docx_hidden(self.package)
+        return scrub_docx_hidden(self.package) + scrub_image_metadata(self.package, self.warn)
 
     # -- write-back ------------------------------------------------------------
 
     def write_back(self, edits: list[AnchorEdit]) -> bytes:
-        apply_ooxml_edits(self.package, edits)
+        apply_ooxml_edits(self.package, self.media.write_back(edits))
         return self.package.to_bytes()

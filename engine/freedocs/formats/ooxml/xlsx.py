@@ -43,6 +43,7 @@ from .common import (
     apply_ooxml_edits,
 )
 from .docprops import unextracted_properties_text
+from .media import MediaText, scrub_image_metadata
 from .regions import ooxml_region, ordered_parts
 from .xlsx_hidden import scrub_xlsx_hidden
 from .zip_part import NS, OoxmlPackage, qn
@@ -104,6 +105,7 @@ class XlsxHandler(FormatHandler):
         self.package = OoxmlPackage.open(data, name=path.name, spent=spent)
         if not self.package.has(WORKBOOK):
             raise MalformedDocument(f"{path.name} is an OOXML container but has no {WORKBOOK}")
+        self.media = MediaText(self.package, path.name, self.warn)
         #: ``(kind, original name)`` for every sheet, table, column and defined
         #: name anchored. Used to warn about the references a rename breaks.
         self._named_entities: list[tuple[str, str]] = []
@@ -126,6 +128,7 @@ class XlsxHandler(FormatHandler):
         self._add_pivot_caches(builder)
         self._add_charts(builder)
         self._add_external_links(builder)
+        self.media.add_to(builder)
         add_relationship_targets(self.package, builder, "xl/")
         add_relationship_targets(self.package, builder, "_rels")
         return builder.build()
@@ -278,7 +281,7 @@ class XlsxHandler(FormatHandler):
         return Region("sheet", self._sheet_order.get(part))
 
     def scrub_hidden(self) -> list[HiddenItem]:
-        return scrub_xlsx_hidden(self.package)
+        return scrub_xlsx_hidden(self.package) + scrub_image_metadata(self.package, self.warn)
 
     # -- write-back ------------------------------------------------------------
 
@@ -289,7 +292,7 @@ class XlsxHandler(FormatHandler):
         anchored = {
             edit.anchor.locator.read(): edit.anchor.locator for edit in edits if _is_attribute(edit)
         }
-        apply_ooxml_edits(self.package, edits)
+        apply_ooxml_edits(self.package, self.media.write_back(edits))
         renamed = self._renamed_entities(anchored)
         if renamed:
             # Excel stores a cross-sheet reference as the sheet's *name*

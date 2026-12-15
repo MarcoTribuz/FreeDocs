@@ -66,6 +66,10 @@ CAVEATS = [
     "Netherlands, Poland, Sweden and the United Kingdom. Elsewhere - the "
     "United States included, whose social security and employer numbers carry "
     "no check digit - they are found by the model or not at all.",
+    "Text inside pictures - scanned pages, and screenshots or photos in PDF, "
+    "Word, Excel and PowerPoint files - is read by OCR. A value OCR misreads is "
+    "not detected and stays, and drawings (EMF, WMF, SVG) are not read at all; "
+    "every such picture is named in the warnings.",
     "Review the output before sending it anywhere.",
 ]
 
