@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..core.pictures import PicturePatch, RedactedPicture  # noqa: F401 - re-exported
 from ..core.stream import AnchorEdit, TextStream
 
 
@@ -89,6 +90,8 @@ HIDDEN_KINDS = frozenset(
         "offscreen-shape",
         "pivot-cache",
         "external-link-cache",
+        # Pictures: camera, author and location data carried inside an image file
+        "image-metadata",
         # PDF
         "annotations",
         "embedded-files",
@@ -114,6 +117,7 @@ REGION_KINDS = frozenset(
         "metadata",
         "sheet",
         "chart",
+        "image",
         "slide",
         "notes",
         "page",
@@ -162,6 +166,10 @@ class FormatHandler(ABC):
         self.warnings: list[str] = []
         #: Where to report extraction progress, when anyone is listening.
         self._progress: Callable[[int, int, str], None] | None = None
+        #: Pictures whose pixels ``write_back`` redacted, for a key file to undo.
+        #: Holds original pixels, so it lives as long as the result does and is
+        #: written only where ``--map`` asks and only encrypted.
+        self.redacted_pictures: list[RedactedPicture] = []
 
     def warn(self, message: str) -> None:
         """Record a degradation. The message is a description, never a value.
@@ -244,6 +252,25 @@ class FormatHandler(ABC):
         Default is a no-op: for most formats one reading is the reading.
         """
         return None
+
+    def restore_pictures(self, pictures: list[RedactedPicture]) -> set[str]:
+        """Put original pixels back into pictures this engine redacted.
+
+        Returns the SHA-256 of every picture restored. A picture is restored only
+        when its bytes are exactly the ones the scrub wrote. Called by
+        ``restore.py`` before ``write_back``; default is nothing, because only a
+        format that redacts pixels has any to put back.
+        """
+        return set()
+
+    def picture_ranges(self, stream: TextStream) -> list[tuple[int, int]]:
+        """Stretches of ``stream`` that were read from pictures by OCR.
+
+        A restore must not match placeholders there as text: writing a value
+        over an OCR'd placeholder would draw it into the picture in a substitute
+        font, when the key file holds the original pixels. Default: none.
+        """
+        return []
 
     def region_of(self, part: str) -> Region:
         """Name the part an anchor came from in the reader's words.

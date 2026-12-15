@@ -96,6 +96,17 @@ confidential detail in the one file that must carry as little as possible.
 `REPORT_ONLY` types are absent. A date or a job title is flagged and never
 replaced, so there is no placeholder to invert.
 
+**Pictures carry their original pixels.** A screenshot or photo in a Word, Excel
+or PowerPoint file is redacted in its pixels, with the placeholder drawn in. A
+drawn placeholder is not text, so the key file keeps the original pixels under each
+redacted rectangle instead - only those rectangles, never the whole picture - along
+with the SHA-256 of the picture as the scrub wrote it. A restore pastes them back
+into a picture whose bytes are **exactly** those: a model that re-encoded, resized
+or regenerated the picture has returned a different one, and each placeholder in
+it is reported as `picture-changed` rather than pasted by guesswork. The pixels
+count against a budget of half the key file's ceiling; a picture past it is named
+when the key file is written. A restored JPEG is re-encoded once more.
+
 ## The three things restore cannot do
 
 **It cannot bring back what was removed rather than replaced.** `scrub_hidden()`

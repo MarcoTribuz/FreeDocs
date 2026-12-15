@@ -252,7 +252,12 @@ lautlos.
 - **Auf einem Scan ist OCR eine Lesung und nicht der Text.** Eine Steuernummer mit
   einem falsch gelesenen Zeichen scheitert an ihrer Prüfsumme, wird nie erkannt
   und überlebt. Jede maschinell gelesene Seite wird in einer Warnung benannt, mit
-  der Aufforderung, sie mit den Augen zu prüfen.
+  der Aufforderung, sie mit den Augen zu prüfen. Dasselbe gilt für einen
+  Screenshot oder ein Foto in einer Word-, Excel- oder PowerPoint-Datei: Es wird
+  per OCR gelesen und in den Pixeln geschwärzt, jedes solche Bild wird benannt,
+  und Zeichnungen in EMF, WMF oder SVG werden als nicht gelesen benannt. Ebenso
+  ein eingebettetes Objekt außer der Arbeitsmappe eines Diagramms, etwa ein altes
+  `.doc` in einer `.docx`.
 - **Ortsnamen, die auch Familiennamen sind, sind die Schwachstelle.** Beide
   verbleibenden Lecks im Korpus sind eine Stadt, die im selben Dokument auch als
   Nachname einer Person auftaucht. Die LOCATION-Abdeckung liegt bei 94.3 % gegen

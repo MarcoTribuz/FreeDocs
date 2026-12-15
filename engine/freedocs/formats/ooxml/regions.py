@@ -82,6 +82,10 @@ def ooxml_region(part: str) -> Region:
         return Region("link")
     if part.startswith("docProps/") or part.startswith("customXml/"):
         return Region("metadata")
+    if "/media/" in f"/{part}":
+        # Before the `xl/` rule below, which would call a workbook's picture a
+        # sheet: the reader is looking for an image, not a cell.
+        return Region("image")
     if part == "word/document.xml":
         return Region("body")
     if name.startswith("header"):

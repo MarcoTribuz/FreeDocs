@@ -237,6 +237,71 @@ class OoxmlPackage:
                     self.mark_dirty(rels_part)
         return removed
 
+    def rename(self, old: str, new: str, data: bytes, content_type: str) -> None:
+        """Move a part to a new name with new bytes, and repoint what referred to it.
+
+        A picture rewritten in another format has to change its extension: Office
+        reads a picture's type from ``[Content_Types].xml``, keyed by extension,
+        and PNG bytes under ``image1.tiff`` are a picture declared as one thing and
+        stored as another. Like :meth:`drop`, the part and its references move
+        together or the package is left pointing at a part that is not there.
+
+        Relationship targets are rewritten by replacing the final path segment
+        only, so a target written relative to its owner (``media/image1.tiff``,
+        ``../media/image1.tiff``) keeps the form it was written in.
+        """
+        if not self.has(old) or self.has(new):
+            raise KeyError(new if self.has(new) else old)
+        self._raw[new] = data
+        for index, info in enumerate(self._infos):
+            if info.filename == old:
+                moved = zipfile.ZipInfo(new, date_time=info.date_time)
+                moved.compress_type = info.compress_type
+                moved.external_attr = info.external_attr
+                moved.create_system = info.create_system
+                self._infos.insert(index + 1, moved)
+                break
+        self._dropped.add(old)
+        self._trees.pop(old, None)
+        self._dirty.discard(old)
+
+        tag = f"{{{NS['rel']}}}Relationship"
+        old_base, new_base = posixpath.basename(old), posixpath.basename(new)
+        for rels_part in self.relationship_parts():
+            tree = self.tree(rels_part)
+            for relationship in tree.iter(tag):  # type: ignore[attr-defined]
+                if relationship.get("TargetMode") == "External":
+                    continue
+                target = relationship.get("Target") or ""
+                if target and self._resolve(rels_part, target) == old:
+                    relationship.set("Target", target[: -len(old_base)] + new_base)
+                    self.mark_dirty(rels_part)
+
+        self._drop_content_type_override(old)
+        self._ensure_default_content_type(posixpath.splitext(new)[1][1:], content_type)
+
+    def _ensure_default_content_type(self, extension: str, content_type: str) -> None:
+        """Declare ``extension`` in ``[Content_Types].xml`` if nothing does yet."""
+        types_part = "[Content_Types].xml"
+        if not self.has(types_part) or not extension:
+            return
+        tree = self.tree(types_part)
+        for element in tree.iter():  # type: ignore[attr-defined]
+            if (
+                element.tag.endswith("}Default")
+                and (element.get("Extension") or "").lower() == extension.lower()
+            ):
+                return
+        etree = lxml_etree()
+        namespace = tree.tag.partition("}")[0] + "}"  # type: ignore[attr-defined]
+        default = etree.Element(
+            f"{namespace}Default", Extension=extension, ContentType=content_type
+        )
+        # Defaults come before Overrides in every package Office writes, and a
+        # strict reader of the schema's sequence expects that order.
+        tree.insert(0, default)  # type: ignore[attr-defined]
+        self.mark_dirty(types_part)
+
     def replace(self, name: str, data: bytes) -> None:
         self._raw[name] = data
         self._trees.pop(name, None)

@@ -235,7 +235,11 @@ The honest list, because the failures of a tool like this are silent by nature.
   → [the second opinion](docs/llm-review.md)
 - **On a scan, OCR is a reading and not the text.** A tax number with one
   character misread fails its checksum, is never detected, and survives. Every
-  machine-read page is named in a warning telling you to check it by eye.
+  machine-read page is named in a warning telling you to check it by eye. The
+  same holds for a screenshot or a photo inside a Word, Excel or PowerPoint file:
+  it is read by OCR and redacted in its pixels, every such picture is named, and
+  drawings in EMF, WMF or SVG are named as unread. So is an embedded object
+  other than a chart's workbook, such as a legacy `.doc` pasted into a `.docx`.
 - **Place names that double as surnames are the weak spot.** Both remaining
   corpus leaks are a city that also appears as somebody's surname in the same
   document. LOCATION coverage is 94.3% against 100% for PERSON.

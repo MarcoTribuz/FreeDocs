@@ -42,6 +42,7 @@ from pathlib import Path
 
 from .core.findings import Span
 from .core.mapping import KeyMap, MapEntry
+from .core.pictures import RedactedPicture
 from .core.stream import Edit
 from .formats.base import FormatHandler
 from .formats.router import handler_for
@@ -95,6 +96,11 @@ class Unrestored:
     kind: str
 
     def describe(self) -> str:
+        if self.kind == "picture-changed":
+            return (
+                f"{self.placeholder} was drawn into a picture that did not come back "
+                f"unchanged, so its {self.entity} value could not be put back into it"
+            )
         if self.kind == "value-missing":
             return (
                 f"{self.placeholder} was removed from the output but its {self.entity} "
@@ -128,6 +134,10 @@ class RestoreResult:
     #: Placeholders that stood for a value written more than one way; the count
     #: behind the key map's sentence in ``warnings``.
     respelled: int = 0
+    #: Redacted pictures whose original pixels were put back, out of those the
+    #: key file knew. A count: which ones failed is in ``problems``, by placeholder.
+    pictures_restored: int = 0
+    pictures_expected: int = 0
 
     @property
     def ok(self) -> bool:
@@ -220,14 +230,29 @@ class Restorer:
             # stage.
             handler.set_progress(None)
 
-        edits, restored, unused = self._match(stream.text)
-        unknown = _unknown_tokens(stream.text, self.key_map)
+        # Text read from pictures is taken out of the match. A placeholder OCR
+        # found in a picture is restored from the key file's original pixels, not
+        # by writing the value over it - which would draw it in a substitute font
+        # into a picture whose real pixels are sitting in the map.
+        text = _masked(stream.text, handler.picture_ranges(stream))
+        edits, restored, unused = self._match(text)
+        unknown = _unknown_tokens(text, self.key_map)
+        pictures = list(self.key_map.pictures)
+        back = handler.restore_pictures(pictures) if pictures else set()
+        in_pictures = {
+            token
+            for picture in pictures
+            if picture.sha256 in back
+            for token in picture.placeholders
+        }
+        unused = tuple(token for token in unused if token not in in_pictures)
 
         self._announce("write-back")
         output = handler.write_back(stream.plan_edits(edits))
 
         self._announce("verify")
         problems, output_chars = _verify_restore(handler, output, restored, self.key_map)
+        problems = (*problems, *_picture_problems(pictures, back, self.key_map))
 
         return RestoreResult(
             source=handler.path,
@@ -242,6 +267,8 @@ class Restorer:
             warnings=[*handler.warnings, *self.key_map.warnings()],
             output_chars=output_chars,
             respelled=self.key_map.respelled,
+            pictures_restored=len(back),
+            pictures_expected=len(pictures),
         )
 
     def _match(self, text: str) -> tuple[list[Edit], tuple[Restored, ...], tuple[str, ...]]:
@@ -308,6 +335,33 @@ def _occurrences(text: str, needle: str, claimed: list[tuple[int, int]]) -> list
     return found
 
 
+def _masked(text: str, ranges: Sequence[tuple[int, int]]) -> str:
+    """``text`` with each range blanked to spaces, so every offset still holds."""
+    if not ranges:
+        return text
+    characters = list(text)
+    for start, end in ranges:
+        characters[start:end] = " " * (end - start)
+    return "".join(characters)
+
+
+def _picture_problems(
+    pictures: Sequence[RedactedPicture], back: set[str], key_map: KeyMap
+) -> tuple[Unrestored, ...]:
+    """One problem per placeholder in each picture that did not come back intact.
+
+    By placeholder rather than by picture, because the placeholder is what the
+    reader can find in the document and the part name is not.
+    """
+    entities = {entry.placeholder: entry.entity.value for entry in key_map.entries}
+    return tuple(
+        Unrestored(placeholder=token, entity=entities.get(token, "value"), kind="picture-changed")
+        for picture in pictures
+        if picture.sha256 not in back
+        for token in picture.placeholders
+    )
+
+
 def _unknown_tokens(text: str, key_map: KeyMap) -> tuple[str, ...]:
     """Placeholder-shaped tokens the map does not know, deduplicated and sorted.
 
@@ -342,7 +396,10 @@ def _verify_restore(
     """
     reread = type(handler)(handler.path, output)
     reread.harden_for_verification()
-    text = reread.extract().text
+    stream = reread.extract()
+    # Pictures are checked by `_picture_problems`, not by reading them back: an
+    # OCR misreading of a restored value is not evidence the value is missing.
+    text = _masked(stream.text, reread.picture_ranges(stream))
     haystack = text.casefold()
     by_placeholder = key_map.by_placeholder()
 

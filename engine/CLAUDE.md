@@ -515,7 +515,8 @@ Microsoft as a party would otherwise fail on the program that wrote it. A pptx
 splits anchors by owner and adds each embedded workbook's own `docProps/`, because
 both packages call the part `docProps/app.xml`. A part that does not parse is
 searched raw, never skipped. Not covered yet: attribute values inside an
-*extracted* part, such as an image's alt text in `document.xml`.
+*extracted* part that no handler anchors. Alt text was the case named here, and is
+now anchored by every Office handler; the general gap remains.
 
 **A one-word value inside a longer word is reported, not raised.** The search is
 a substring count and propagation matches whole words, so on a real French
@@ -1213,6 +1214,75 @@ still opens. Several of the findings below were surfaced that way and by nothing
 else. They also disagree with Excel — openpyxl writes inline strings where Excel
 writes a shared string table — which is why both paths are handled and both are
 covered by a fixture.
+
+**A picture in an Office file is read, and the PDF path does the reading.**
+`formats/ooxml/media.py` opens every raster picture under `*/media/` as a
+one-page PDF and hands it to the machinery `formats/pdf.py` already has: OCR
+through `get_textpage_ocr`, a box per character on an `ImageLocator`, and
+`add_placeholder_redaction` + `apply_redactions()` to blank the pixels. The page
+is then rendered back at the picture's own pixel size. A screenshot of a table
+was copied through as bytes before this, and stage 6 had nothing to search.
+Dropping the picture was rejected - it is content. Four rules hold it:
+
+- **Every picture is read at extraction**, so there is no
+  `harden_for_verification` here: the reading it would force is already the
+  reading. The cost is OCR twice per picture per scrub, measured at 0.2 to 0.3 s
+  for a screenshot. No `done`/`of` is reported for pictures, because the window
+  renders those as pages.
+- **No OCR is a warning naming the pictures, never a refusal** - the PDF rule for
+  a born-digital page with a picture on it. `media.ocr_unavailable()` asks
+  `pdf.ocr_unavailable_reason()` after checking PyMuPDF is installed at all,
+  because Office is the `ooxml` extra and PyMuPDF the `pdf` one.
+- **Only a redacted picture is re-encoded.** Metadata is cut out byte-wise in
+  `formats/ooxml/images.py` during `scrub_hidden`, before OCR reads the picture.
+  GIF and BMP cannot be written by MuPDF, so a redacted one becomes a PNG through
+  `OoxmlPackage.rename`, which repoints relationships and declares the extension.
+- **Orientation is the trap.** `convert_to_pdf` turns a JPEG upright by its EXIF
+  tag, the document's shape was sized for the stored picture turned by that tag,
+  so the redrawn pixels are rendered through the inverse transform and the tag is
+  written back. All eight values are pinned against Pillow in
+  `tests/test_office_images.py`; drop either half and the picture turns twice.
+
+A value OCR splits into words arrives as one edit per word with the placeholder
+in the first; `_redact` joins boxes on one line back into one rectangle so the
+placeholder fits the whole value. `MAX_IMAGE_PIXELS` in `core/limits.py` refuses
+a gigapixel before it is decoded, from the header alone.
+
+**Alt text, charts and embedded objects were the same silence, and went with
+it.** Word read every `w:t` and no attribute, so `wp:docPr descr` - the alt text,
+where somebody writes who is in the photograph - shipped intact; Word charts,
+SmartArt data and Excel's drawing layer (text boxes, alt text) were not read at
+all. `common.add_drawingml_parts` reads all of them for the three formats, and
+`add_drawing_properties` is the one place a drawing's `descr`, `title` and `name`
+are anchored, matched by local name because every producer namespaces them
+differently. A chart's cached value gets a boundary on both sides: a title is a
+run with no paragraph after it, and an IBAN in the title fused with the same IBAN
+as the first label, which the checksum then rejected.
+
+The workbook behind a chart is nested by `formats/ooxml/nested.EmbeddedPackages`,
+moved out of `pptx.py` so Word charts get the same mechanism rather than a second
+one. A workbook nests nothing (`nest=False`), so the recursion is one level.
+**Anything else under `embeddings/` is named in a warning** - an `oleObject*.bin`
+is a legacy binary Office file and this build has no parser for one. Before, it
+passed in silence.
+
+**Restoring a picture means restoring pixels.** `write_back` cuts the original
+pixels under each redacted rectangle (plus `PATCH_MARGIN`) into a
+`core/pictures.PicturePatch`; `ScrubResult.redacted_pictures` carries them to
+`core/mapping.key_map_from`, and the key file stores them encrypted, within
+`PICTURE_BUDGET` so a key file never outgrows what this build will read back. On
+restore the handler pastes them into any media part whose **SHA-256 equals the
+bytes the scrub wrote**, and nothing looser: a model that re-encoded the picture
+returned a different one, and each of its placeholders is a `picture-changed`
+problem. `restore.py` masks the OCR'd picture text out of the literal match
+(`FormatHandler.picture_ranges`) - otherwise the matcher would find `[IBAN_1]` in
+the pixels and draw the value over it in Helvetica. This is the one place
+`FormatHandler` gained methods for the reverse path (`restore_pictures`,
+`picture_ranges`, `redacted_pictures`), and the reason is that pixels are not
+text: no anchor can carry them. `MAP_VERSION` did not move: `pictures` is
+optional and absent from a text-only file, and an older build ignoring it leaves
+a visibly redacted picture, which is the failure an incomplete restore already
+has. A restored JPEG is re-encoded once more.
 
 **Excel keeps copies of its own data.** `xlsx.py` anchors the pivot cache, chart
 caches and external-link caches so they are *redacted in place*: dropping a pivot

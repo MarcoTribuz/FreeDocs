@@ -39,7 +39,7 @@ from .detect.llm_review import LlmReviewer, ReviewOutcome
 from .detect.registry import DetectorRegistry
 from .detect.suppress import Suppression
 from .detect.validators import ValidatorDetector
-from .formats.base import FormatHandler, HiddenItem
+from .formats.base import FormatHandler, HiddenItem, RedactedPicture
 from .formats.router import handler_for
 from .verify import LeakDetected, VerifyResult, verify_output
 
@@ -145,6 +145,11 @@ class ScrubResult:
     unmatched: list[str] = field(default_factory=list)
     #: See ``Inspection.terms``.
     terms: TermsUse | None = None
+    #: Pictures whose pixels were redacted, with the original pixels under each
+    #: rectangle. As confidential as ``decisions``, which carry the original text,
+    #: and for the same reason: ``core/mapping.py`` builds a key file from a
+    #: finished result. Never reaches a report.
+    redacted_pictures: list[RedactedPicture] = field(default_factory=list)
 
     @property
     def caller_warnings(self) -> list[str]:
@@ -603,6 +608,7 @@ class Scrubber:
             suppressed=inspection.suppressed,
             unmatched=inspection.unmatched,
             terms=inspection.terms,
+            redacted_pictures=list(handler.redacted_pictures),
         )
         if self.strict and not verify.ok:
             raise LeakDetected(verify)

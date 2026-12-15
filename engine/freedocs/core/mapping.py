@@ -41,6 +41,7 @@ to land in one of. What is left here is what a key file *says*.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from dataclasses import dataclass
@@ -51,6 +52,7 @@ from . import sealed
 from .findings import EntityType
 from .limits import MAX_MAP_BYTES
 from .outputs import private_directory, write_private
+from .pictures import PicturePatch, RedactedPicture
 
 # Re-exported: these were this module's names before the envelope moved, and
 # the CLI, the pipe and the tests still ask for them here.
@@ -89,6 +91,13 @@ MAP_VERSION = 1
 #: Distinct on purpose, and greppable. A key file must be recognisable at a
 #: glance in a directory listing and easy to put in a ``.gitignore``.
 MAP_SUFFIX = ".fdmap"
+
+#: How many bytes of original pixels one key file may carry. Half the file's
+#: ceiling, because base64 grows them by a third and the text entries need room
+#: too: a key file written past ``MAX_MAP_BYTES`` would be one this build then
+#: refuses to read, which is a key thrown away at the moment it was made. A patch
+#: is the area of one redacted line, so this is thousands of them.
+PICTURE_BUDGET = MAX_MAP_BYTES // 2
 
 
 class MalformedMap(sealed.MalformedSealed):
@@ -143,6 +152,14 @@ class KeyMap:
     #: reader and a restore cannot re-derive a stem and guess.
     placeholder_language: str
     entries: tuple[MapEntry, ...]
+    #: Pictures redacted in their pixels, each with the original pixels under
+    #: every rectangle. Optional in the file and absent from one written before
+    #: pictures were redacted, so the format version did not move: a build that
+    #: predates this ignores the field, and the picture it leaves redacted is a
+    #: visible defect in the restored document rather than a misread value.
+    pictures: tuple[RedactedPicture, ...] = ()
+    #: Redacted pictures left out because they would not fit ``PICTURE_BUDGET``.
+    pictures_dropped: int = 0
 
     def by_placeholder(self) -> dict[str, MapEntry]:
         return {entry.placeholder: entry for entry in self.entries}
@@ -162,7 +179,13 @@ class KeyMap:
         Said at write time as well as at restore time, because the person who
         chooses to keep a key file is the person who should know its limit.
         """
-        return [respelled_note(self.respelled)] if self.respelled else []
+        notes = [respelled_note(self.respelled)] if self.respelled else []
+        if self.pictures_dropped:
+            notes.append(
+                f"{self.pictures_dropped} redacted picture(s) are too large to keep in "
+                "the key file, so a restore cannot put their pixels back"
+            )
+        return notes
 
 
 def respelled_note(count: int) -> str:
@@ -246,12 +269,22 @@ def key_map_from(result: ScrubResult, *, placeholder_language: str) -> KeyMap:
         )
         for entry in first.values()
     )
+    pictures: list[RedactedPicture] = []
+    spent = 0
+    for picture in result.redacted_pictures:
+        size = sum(len(patch.png) for patch in picture.patches)
+        if spent + size > PICTURE_BUDGET:
+            continue
+        spent += size
+        pictures.append(picture)
     return KeyMap(
         document=result.source.name,
         format_name=result.format_name,
         output_sha256=hashlib.sha256(result.output).hexdigest(),
         placeholder_language=placeholder_language,
         entries=entries,
+        pictures=tuple(pictures),
+        pictures_dropped=len(result.redacted_pictures) - len(pictures),
     )
 
 
@@ -302,7 +335,14 @@ def write_key_map(path: Path, key_map: KeyMap, passphrase: str) -> None:
                     "variants": entry.variants,
                 }
                 for entry in key_map.entries
-            ]
+            ],
+            # Only when there are any, so a text-only key file is byte for byte
+            # what a build before pictures wrote.
+            **(
+                {"pictures": [_picture_row(picture) for picture in key_map.pictures]}
+                if key_map.pictures
+                else {}
+            ),
         },
         ensure_ascii=False,
     ).encode("utf-8")
@@ -394,6 +434,7 @@ def _parse_payload(
             )
         )
 
+    pictures = tuple(_parse_picture(name, row) for row in decoded.get("pictures") or ())
     language = envelope.get("placeholder_language")
     return KeyMap(
         document=str(document.get("name") or name),
@@ -401,7 +442,42 @@ def _parse_payload(
         output_sha256=str(document.get("sha256") or ""),
         placeholder_language=language if isinstance(language, str) else "en",
         entries=tuple(entries),
+        pictures=pictures,
     )
+
+
+def _picture_row(picture: RedactedPicture) -> dict[str, Any]:
+    return {
+        "part": picture.part,
+        "sha256": picture.sha256,
+        "placeholders": list(picture.placeholders),
+        "patches": [
+            {"box": list(patch.box), "png": base64.b64encode(patch.png).decode("ascii")}
+            for patch in picture.patches
+        ],
+    }
+
+
+def _parse_picture(name: str, row: Any) -> RedactedPicture:
+    """One picture entry, refused whole if any field is not what was written."""
+    try:
+        patches = tuple(
+            PicturePatch(
+                box=tuple(int(edge) for edge in patch["box"]),  # type: ignore[arg-type]
+                png=base64.b64decode(patch["png"], validate=True),
+            )
+            for patch in row["patches"]
+        )
+        if any(len(patch.box) != 4 for patch in patches):
+            raise ValueError("a box is four numbers")
+        return RedactedPicture(
+            part=str(row["part"]),
+            sha256=str(row["sha256"]),
+            placeholders=tuple(str(token) for token in row["placeholders"]),
+            patches=patches,
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MalformedMap(f"{name} has a picture entry this build cannot read") from exc
 
 
 def _count(row: dict[str, Any], field: str, default: int, name: str) -> int:

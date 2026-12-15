@@ -44,7 +44,7 @@ import os
 import shutil
 import sys
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1001,7 +1001,7 @@ class PdfTextHandler(FormatHandler):
 
             page = self._doc[locator.page]
             touched_pages.add(locator.page)
-            self._add_redaction(page, rect, edit.replacement, locator.font_size)
+            add_placeholder_redaction(page, rect, edit.replacement, locator.font_size, self.warn)
 
         for page_index in sorted(touched_pages):
             self._doc[page_index].apply_redactions()
@@ -1023,45 +1023,60 @@ class PdfTextHandler(FormatHandler):
         # included, earlier in the same file.
         return self._doc.tobytes(garbage=4, clean=True, deflate=True)
 
-    def _add_redaction(
-        self, page: pymupdf.Page, rect: pymupdf.Rect, replacement: str, font_size: float
-    ) -> None:
-        if not replacement:
-            # A later slice of a multi-anchor edit: remove the characters, add no
-            # text. The replacement went into the first slice.
-            page.add_redact_annot(rect, fill=(1, 1, 1), cross_out=False)
-            return
 
-        size = self._fit_font_size(replacement, rect.width, font_size)
-        if size is None:
-            self.warn(
-                f"placeholder {replacement!r} does not fit the space its original "
-                f"occupied ({rect.width:.0f}pt) even at {MIN_FONT_SIZE:g}pt, so the "
-                "text was removed without a visible marker"
-            )
-            page.add_redact_annot(rect, fill=(1, 1, 1), cross_out=False)
-            return
+def add_placeholder_redaction(
+    page: pymupdf.Page,
+    rect: pymupdf.Rect,
+    replacement: str,
+    font_size: float,
+    warn: Callable[[str], None],
+) -> None:
+    """Mark ``rect`` for removal and write ``replacement`` into it, shrunk to fit.
 
-        if size < font_size:
-            self.warn(
-                f"placeholder {replacement!r} was shrunk from {font_size:g}pt to "
-                f"{size:g}pt to fit the original's width"
-            )
-        page.add_redact_annot(
-            rect,
-            text=replacement,
-            fontname=PLACEHOLDER_FONT,
-            fontsize=size,
-            fill=(1, 1, 1),
-            text_color=(0, 0, 0),
-            cross_out=False,
+    Module-level rather than a method because two handlers redact this way: a PDF
+    page, and an image from an Office package opened as a one-page PDF so that
+    MuPDF can blank its pixels (``formats/ooxml/media.py``). Two copies of the
+    fitting loop would be two answers to "what happens when a placeholder does not
+    fit", and the answer is a warning, never silence.
+    """
+    if not replacement:
+        # A later slice of a multi-anchor edit: remove the characters, add no
+        # text. The replacement went into the first slice.
+        page.add_redact_annot(rect, fill=(1, 1, 1), cross_out=False)
+        return
+
+    size = _fit_font_size(replacement, rect.width, font_size)
+    if size is None:
+        warn(
+            f"placeholder {replacement!r} does not fit the space its original "
+            f"occupied ({rect.width:.0f}pt) even at {MIN_FONT_SIZE:g}pt, so the "
+            "text was removed without a visible marker"
         )
+        page.add_redact_annot(rect, fill=(1, 1, 1), cross_out=False)
+        return
 
-    def _fit_font_size(self, text: str, width: float, preferred: float) -> float | None:
-        """Largest size at or below ``preferred`` that fits, or None if none does."""
-        size = max(preferred, MIN_FONT_SIZE)
-        while size >= MIN_FONT_SIZE:
-            if self._fitz.get_text_length(text, fontname=PLACEHOLDER_FONT, fontsize=size) <= width:
-                return size
-            size -= 0.5
-        return None
+    if size < font_size:
+        warn(
+            f"placeholder {replacement!r} was shrunk from {font_size:g}pt to "
+            f"{size:g}pt to fit the original's width"
+        )
+    page.add_redact_annot(
+        rect,
+        text=replacement,
+        fontname=PLACEHOLDER_FONT,
+        fontsize=size,
+        fill=(1, 1, 1),
+        text_color=(0, 0, 0),
+        cross_out=False,
+    )
+
+
+def _fit_font_size(text: str, width: float, preferred: float) -> float | None:
+    """Largest size at or below ``preferred`` that fits, or None if none does."""
+    fitz = _pymupdf()
+    size = max(preferred, MIN_FONT_SIZE)
+    while size >= MIN_FONT_SIZE:
+        if fitz.get_text_length(text, fontname=PLACEHOLDER_FONT, fontsize=size) <= width:
+            return size
+        size -= 0.5
+    return None
