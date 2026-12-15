@@ -35,15 +35,17 @@ from pathlib import Path
 
 from ...core.errors import MalformedDocument
 from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
-from ..base import FormatHandler, HiddenItem, Region
+from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
     AttributeLocator,
     add_attribute,
+    add_drawingml_parts,
     add_relationship_targets,
     apply_ooxml_edits,
 )
 from .docprops import unextracted_properties_text
-from .media import MediaText, scrub_image_metadata
+from .media import MediaText, picture_ranges, scrub_image_metadata
+from .nested import EmbeddedPackages
 from .regions import ooxml_region, ordered_parts
 from .xlsx_hidden import scrub_xlsx_hidden
 from .zip_part import NS, OoxmlPackage, qn
@@ -64,9 +66,6 @@ VALUE_TAG = qn("s:v")
 CELL_TAG = qn("s:c")
 ROW_TAG = qn("s:row")
 STRING_ITEM_TAG = qn("s:si")
-
-#: Chart caches keep their labels here.
-CHART_VALUE_TAG = f"{{{NS['c']}}}v"
 
 #: ``docProps/app.xml`` lists every sheet name in these.
 LPSTR_TAG = f"{{{NS['vt']}}}lpstr"
@@ -106,6 +105,9 @@ class XlsxHandler(FormatHandler):
         if not self.package.has(WORKBOOK):
             raise MalformedDocument(f"{path.name} is an OOXML container but has no {WORKBOOK}")
         self.media = MediaText(self.package, path.name, self.warn)
+        # Not nested: a workbook is what gets nested, so its own embeddings are
+        # named rather than opened, and the recursion stays one level deep.
+        self.embedded = EmbeddedPackages(self.package, "xl/embeddings/", self.warn, nest=False)
         #: ``(kind, original name)`` for every sheet, table, column and defined
         #: name anchored. Used to warn about the references a rename breaks.
         self._named_entities: list[tuple[str, str]] = []
@@ -126,9 +128,12 @@ class XlsxHandler(FormatHandler):
         self._add_app_titles(builder)
         self._add_tables(builder)
         self._add_pivot_caches(builder)
-        self._add_charts(builder)
+        # Chart caches hold the category labels as plain text; the drawing layer
+        # holds every text box drawn on a sheet and every picture's alt text.
+        add_drawingml_parts(self.package, builder, ("xl/charts/", "xl/drawings/", "xl/diagrams/"))
         self._add_external_links(builder)
         self.media.add_to(builder)
+        self.embedded.warn_unread()
         add_relationship_targets(self.package, builder, "xl/")
         add_relationship_targets(self.package, builder, "_rels")
         return builder.build()
@@ -242,16 +247,6 @@ class XlsxHandler(FormatHandler):
                 add_attribute(builder, element, "v", part=part)
             builder.add_filler("\n")
 
-    def _add_charts(self, builder: TextStreamBuilder) -> None:
-        """Chart caches, which hold the category labels as plain text."""
-        for part in self.package.matching("xl/charts/"):
-            tree = self.package.tree(part)
-            for element in tree.iter(CHART_VALUE_TAG):
-                if element.text:
-                    builder.add(element.text, part=part, locator=element)
-                    builder.add_filler("\n")
-            builder.add_filler("\n")
-
     def _add_external_links(self, builder: TextStreamBuilder) -> None:
         """Values cached from another workbook, plus its sheet names."""
         for part in self.package.matching("xl/externalLinks/"):
@@ -293,6 +288,7 @@ class XlsxHandler(FormatHandler):
             edit.anchor.locator.read(): edit.anchor.locator for edit in edits if _is_attribute(edit)
         }
         apply_ooxml_edits(self.package, self.media.write_back(edits))
+        self.redacted_pictures = list(self.media.redacted)
         renamed = self._renamed_entities(anchored)
         if renamed:
             # Excel stores a cross-sheet reference as the sheet's *name*
@@ -308,6 +304,12 @@ class XlsxHandler(FormatHandler):
                 "characters Excel forbids in a name were replaced with '_'"
             )
         return self.package.to_bytes()
+
+    def restore_pictures(self, pictures: list[RedactedPicture]) -> set[str]:
+        return self.media.restore(pictures)
+
+    def picture_ranges(self, stream: TextStream) -> list[tuple[int, int]]:
+        return picture_ranges(stream)
 
     def _renamed_entities(self, anchored: dict[str, AttributeLocator]) -> set[str]:
         """What each renamed entity is called now, never what it was called before.

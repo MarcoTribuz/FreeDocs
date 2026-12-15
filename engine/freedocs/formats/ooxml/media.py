@@ -35,14 +35,22 @@ Four things are deliberate:
   orientation tag, because MuPDF reads it upright and the shape expects the
   stored one turned.
 
-What it does not do: read EMF, WMF or SVG pictures (reported as unread), read
-past the first frame of an animated GIF (reported), or put a value back on
-``restore`` - a placeholder drawn into pixels is not text a literal match can
-find.
+What it does not do: read EMF, WMF or SVG pictures (reported as unread), or read
+past the first frame of an animated GIF (reported).
+
+**The reverse path keeps the original pixels, not the value.** A placeholder drawn
+into a picture is not text a literal match can find, and writing the value over
+an OCR'd placeholder would draw it in a substitute font. So ``write_back`` cuts
+the original pixels under each redacted rectangle into a
+:class:`~freedocs.core.pictures.PicturePatch`, a key file carries them encrypted,
+and :meth:`MediaText.restore` pastes them back into a picture whose bytes are
+exactly the ones written here - the SHA-256 is the whole test. A picture the
+model re-encoded is a different picture, and it is reported, not guessed at.
 """
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import math
 import posixpath
@@ -53,7 +61,7 @@ from typing import Any
 from ...core.errors import InputTooLarge
 from ...core.limits import refuse_oversized_image
 from ...core.stream import AnchorEdit, TextStreamBuilder
-from ..base import HiddenItem
+from ..base import HiddenItem, PicturePatch, RedactedPicture
 from .images import (
     CONTENT_TYPES,
     JPEG,
@@ -89,6 +97,11 @@ MIN_SIDE = 10
 #: Quality of a re-encoded JPEG. The redacted picture is encoded once more than the
 #: original was; 92 keeps the loss below what a reader notices at document size.
 JPEG_QUALITY = 92
+
+#: Pixels added around each redacted rectangle when its original is kept for a
+#: restore. MuPDF blanks every pixel the rectangle touches, so the blanked area
+#: can reach one pixel past the rectangle's own rounded edge.
+PATCH_MARGIN = 2
 
 #: The inverse of each EXIF orientation, as a matrix's ``a, b, c, d``. MuPDF opens
 #: a JPEG already turned upright; rendering through the inverse puts the redacted
@@ -245,6 +258,8 @@ class MediaText:
         self.name = name
         self.warn = warn
         self._pictures: dict[str, _Picture] = {}
+        #: Filled by ``write_back``: one entry per picture whose pixels changed.
+        self.redacted: list[RedactedPicture] = []
 
     # -- extraction ------------------------------------------------------------
 
@@ -429,7 +444,16 @@ class MediaText:
             add_placeholder_redaction(page, rect, replacement, size, self.warn)
         page.apply_redactions()
 
-        rendered = self._render(fitz, picture)
+        pixmap, matrix = self._render_pixmap(fitz, picture)
+        rendered = self._encode(picture, pixmap)
+        self.redacted.append(
+            RedactedPicture(
+                part=part,
+                sha256=hashlib.sha256(rendered).hexdigest(),
+                placeholders=tuple(dict.fromkeys(r for _, r, _ in boxes if r)),
+                patches=self._patches(fitz, picture, pixmap, matrix, [r for r, _, _ in boxes]),
+            )
+        )
         if picture.kind in (PNG, JPEG):
             self.package.replace(part, rendered)
         else:
@@ -443,6 +467,10 @@ class MediaText:
                 )
 
     def _render(self, fitz: Any, picture: _Picture) -> bytes:
+        return self._encode(picture, self._render_pixmap(fitz, picture)[0])
+
+    def _render_pixmap(self, fitz: Any, picture: _Picture) -> tuple[Any, Any]:
+        """The page drawn back onto the picture's stored pixel grid, and the matrix."""
         page = picture.page
         header = picture.header
         original = fitz.Pixmap(picture.data)
@@ -455,11 +483,108 @@ class MediaText:
         pixmap = page.get_pixmap(matrix=matrix, alpha=bool(original.alpha), colorspace=colorspace)
         if original.xres and original.yres:
             pixmap.set_dpi(original.xres, original.yres)
+        return pixmap, matrix
+
+    def _encode(self, picture: _Picture, pixmap: Any) -> bytes:
         if picture.kind == JPEG:
             return with_orientation(
-                pixmap.tobytes("jpeg", jpg_quality=JPEG_QUALITY), header.orientation
+                pixmap.tobytes("jpeg", jpg_quality=JPEG_QUALITY), picture.header.orientation
             )
         return pixmap.tobytes("png")
+
+    def _patches(
+        self, fitz: Any, picture: _Picture, rendered: Any, matrix: Any, rects: list[Any]
+    ) -> tuple[PicturePatch, ...]:
+        """The original pixels under each redacted rectangle, cut for a key file.
+
+        Cut from the original picture, converted to the rendered picture's
+        colour space so a restore can copy them straight back. The margin covers
+        the pixel MuPDF's blanking rounds outward onto, which a patch cut to the
+        exact rectangle would leave white.
+        """
+        original = fitz.Pixmap(picture.data)
+        if original.colorspace is None or original.colorspace.n != rendered.colorspace.n:
+            original = fitz.Pixmap(rendered.colorspace, original)
+        if bool(original.alpha) != bool(rendered.alpha):
+            return ()
+        bounds = fitz.IRect(0, 0, rendered.width, rendered.height)
+        patches: list[PicturePatch] = []
+        for rect in rects:
+            area = (fitz.Rect(rect) * matrix).irect
+            area = (
+                fitz.IRect(
+                    area.x0 - rendered.x - PATCH_MARGIN,
+                    area.y0 - rendered.y - PATCH_MARGIN,
+                    area.x1 - rendered.x + PATCH_MARGIN,
+                    area.y1 - rendered.y + PATCH_MARGIN,
+                )
+                & bounds
+            )
+            if area.is_empty:
+                continue
+            patch = fitz.Pixmap(original.colorspace, area, bool(original.alpha))
+            patch.copy(original, area)
+            patches.append(
+                PicturePatch(box=(area.x0, area.y0, area.x1, area.y1), png=patch.tobytes("png"))
+            )
+        return tuple(patches)
+
+    # -- restore ---------------------------------------------------------------
+
+    def ranges(self, stream: Any) -> list[tuple[int, int]]:
+        """Where in ``stream`` the text read from pictures sits."""
+        return [
+            (anchor.start, anchor.end)
+            for anchor in stream.anchors
+            if isinstance(anchor.locator, ImageLocator)
+        ]
+
+    def restore(self, pictures: list[RedactedPicture]) -> set[str]:
+        """Paste the original pixels back into every picture that is byte-identical.
+
+        Matched on the hash of the whole part, not its name: a returned document
+        may have renumbered its media, and a part whose bytes moved by one is a
+        different picture. Every other picture is left as it is and the caller,
+        which knows which ones it expected, says so.
+        """
+        wanted = {picture.sha256: picture for picture in pictures}
+        if not wanted or importlib.util.find_spec("pymupdf") is None:
+            return set()
+        fitz = _pymupdf()
+        restored: set[str] = set()
+        for part in media_parts(self.package):
+            data = self.package.raw(part)
+            digest = hashlib.sha256(data).hexdigest()
+            picture = wanted.get(digest)
+            kind = detect_format(data)
+            if picture is None or kind not in (PNG, JPEG):
+                continue
+            target = fitz.Pixmap(data)
+            for patch in picture.patches:
+                pixels = fitz.Pixmap(patch.png)
+                if pixels.colorspace.n != target.colorspace.n:
+                    pixels = fitz.Pixmap(target.colorspace, pixels)
+                pixels.set_origin(patch.box[0], patch.box[1])
+                target.copy(pixels, fitz.IRect(*patch.box))
+            header = read_header(data, kind) or Header(target.width, target.height)
+            holder = _Picture(kind=kind, data=data, header=header, document=None, page=None)
+            self.package.replace(part, self._encode(holder, target))
+            restored.add(digest)
+        return restored
+
+
+def picture_ranges(stream: Any) -> list[tuple[int, int]]:
+    """Where in ``stream`` the text read from pictures sits, nested ones included.
+
+    By locator type rather than by owner, so a picture inside an embedded
+    workbook - whose anchors keep their own locators when folded into the parent
+    stream - is found without asking which package it came from.
+    """
+    return [
+        (anchor.start, anchor.end)
+        for anchor in stream.anchors
+        if isinstance(anchor.locator, ImageLocator)
+    ]
 
 
 def _same_line(first: Any, second: Any) -> bool:

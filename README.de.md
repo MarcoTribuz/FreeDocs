@@ -255,7 +255,9 @@ lautlos.
   der Aufforderung, sie mit den Augen zu prüfen. Dasselbe gilt für einen
   Screenshot oder ein Foto in einer Word-, Excel- oder PowerPoint-Datei: Es wird
   per OCR gelesen und in den Pixeln geschwärzt, jedes solche Bild wird benannt,
-  und Zeichnungen in EMF, WMF oder SVG werden als nicht gelesen benannt.
+  und Zeichnungen in EMF, WMF oder SVG werden als nicht gelesen benannt. Ebenso
+  ein eingebettetes Objekt außer der Arbeitsmappe eines Diagramms, etwa ein altes
+  `.doc` in einer `.docx`.
 - **Ortsnamen, die auch Familiennamen sind, sind die Schwachstelle.** Beide
   verbleibenden Lecks im Korpus sind eine Stadt, die im selben Dokument auch als
   Nachname einer Person auftaucht. Die LOCATION-Abdeckung liegt bei 94.3 % gegen

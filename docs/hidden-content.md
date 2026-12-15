@@ -129,6 +129,16 @@ either way, and deleting a slide renumbers the deck.
   sideways. A TIFF is rewritten as a PNG instead, because its tags share
   directories with its pixel layout.
 
+- **Alt text, charts and embedded objects.** A picture's alt text is an
+  attribute Word never shows, and it is where somebody writes who is in the
+  photograph. Word charts keep their title and cached labels in
+  `word/charts/`, with the whole source workbook in `word/embeddings/`; Excel keeps
+  every text box drawn on a sheet in `xl/drawings/`. All of them are read and
+  redacted, and the workbook behind a chart is scrubbed as a workbook. Any other
+  embedded object - an `oleObject.bin` holding a legacy `.doc` or `.xls` - cannot
+  be read by this build and is named in a warning saying its contents were not
+  redacted.
+
 ## PDF
 
 **Redaction removes, it does not cover.** `formats/pdf_text.py` uses PyMuPDF

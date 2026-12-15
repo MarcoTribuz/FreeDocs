@@ -379,3 +379,204 @@ def test_a_handler_reads_no_picture_smaller_than_a_character(tmp_path: Path, mon
     handler = DocxHandler(source, source.read_bytes())
     handler.extract()
     assert calls == []
+
+
+# -- alt text, charts, embedded objects ---------------------------------------
+
+
+def _rewrite(path: Path, change) -> None:
+    """Rewrite some parts of a package in place: ``change(name, body)`` -> body."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w") as new:
+        for info in old.infolist():
+            new.writestr(info.filename, change(info.filename, old.read(info.filename)))
+    path.write_bytes(out.getvalue())
+
+
+def _parts(data: bytes) -> dict[str, bytes]:
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    return {name: archive.read(name) for name in archive.namelist()}
+
+
+def test_alt_text_on_a_word_picture_is_scrubbed(tmp_path: Path):
+    source = build_docx(tmp_path / "photo.docx", jpeg_with_exif())
+    _rewrite(
+        source,
+        lambda name, body: (
+            body.replace(b'descr=""', f'descr="IBAN {IBAN}"'.encode())
+            if name == "word/document.xml" and b'descr=""' in body
+            else body.replace(b"<wp:docPr ", f'<wp:docPr descr="IBAN {IBAN}" '.encode())
+            if name == "word/document.xml"
+            else body
+        ),
+    )
+    assert IBAN.encode() in source.read_bytes() or IBAN.encode() in b"".join(
+        _parts(source.read_bytes()).values()
+    )
+
+    result = l1_scrubber().scrub_file(source)
+
+    body = _parts(result.output)["word/document.xml"]
+    assert IBAN.encode() not in body
+    assert b"[IBAN_1]" in body
+
+
+def test_a_text_box_and_alt_text_on_an_excel_sheet_are_scrubbed(tmp_path: Path):
+    openpyxl = pytest.importorskip("openpyxl")
+    from openpyxl.drawing.image import Image as SheetImage
+
+    workbook = openpyxl.Workbook()
+    workbook.active.add_image(SheetImage(io.BytesIO(jpeg_with_exif())), "B3")
+    source = tmp_path / "sheet.xlsx"
+    workbook.save(source)
+    _rewrite(
+        source,
+        lambda name, body: (
+            body.replace(b'descr="Picture"', f'descr="Numero AVS {AHV}"'.encode())
+            if name.startswith("xl/drawings/drawing")
+            else body
+        ),
+    )
+    assert any(AHV.encode() in body for body in _parts(source.read_bytes()).values())
+
+    result = l1_scrubber().scrub_file(source)
+
+    assert not any(AHV.encode() in body for body in _parts(result.output).values())
+
+
+def _chart_part(value: str) -> bytes:
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart>'
+        f"<c:title><c:tx><c:rich><a:p><a:r><a:t>Conto {value}</a:t></a:r></a:p>"
+        "</c:rich></c:tx></c:title><c:plotArea><c:barChart><c:ser><c:cat><c:strRef>"
+        f'<c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{value}</c:v></c:pt>'
+        "</c:strCache></c:strRef></c:cat></c:ser></c:barChart></c:plotArea>"
+        "</c:chart></c:chartSpace>"
+    ).encode()
+
+
+def test_a_word_chart_and_the_workbook_behind_it_are_scrubbed(tmp_path: Path):
+    openpyxl = pytest.importorskip("openpyxl")
+    workbook = openpyxl.Workbook()
+    workbook.active["A1"] = f"IBAN {IBAN}"
+    embedded = io.BytesIO()
+    workbook.save(embedded)
+
+    source = build_docx(tmp_path / "chart.docx", table_screenshot([("a", "b")]))
+    with zipfile.ZipFile(source, "a") as archive:
+        archive.writestr("word/charts/chart1.xml", _chart_part(IBAN))
+        archive.writestr("word/embeddings/Microsoft_Excel_Worksheet.xlsx", embedded.getvalue())
+
+    result = l1_scrubber().scrub_file(source)
+
+    parts = _parts(result.output)
+    assert IBAN.encode() not in parts["word/charts/chart1.xml"]
+    inner = _parts(parts["word/embeddings/Microsoft_Excel_Worksheet.xlsx"])
+    assert not any(IBAN.encode() in body for body in inner.values())
+
+
+def test_an_ole_object_is_named_as_unread(tmp_path: Path):
+    source = build_docx(tmp_path / "ole.docx", table_screenshot([("a", "b")]))
+    with zipfile.ZipFile(source, "a") as archive:
+        archive.writestr("word/embeddings/oleObject1.bin", b"\xd0\xcf\x11\xe0" + b"\x00" * 60)
+
+    result = l1_scrubber().scrub_file(source)
+
+    warning = next(w for w in result.warnings if "oleObject1.bin" in w)
+    assert "NOT redacted" in warning
+
+
+# -- restore ------------------------------------------------------------------
+
+
+@needs_ocr
+def test_a_redacted_picture_comes_back_from_the_key_file(tmp_path: Path):
+    from freedocs.core.mapping import key_map_from
+    from freedocs.restore import Restorer
+
+    source = build_docx(tmp_path / "report.docx", table_screenshot(SCREENSHOT_ROWS))
+    result = l1_scrubber().scrub_file(source)
+    key_map = key_map_from(result, placeholder_language="en")
+    assert len(key_map.pictures) == 1 and "[IBAN_1]" in key_map.pictures[0].placeholders
+    returned = tmp_path / "returned.docx"
+    returned.write_bytes(result.output)
+
+    restored = Restorer(key_map=key_map).restore(returned)
+
+    assert restored.ok, [problem.describe() for problem in restored.problems]
+    assert restored.pictures_restored == 1
+    (picture,) = media_in(restored.output).values()
+    assert "0076 2011" in ocr_text(picture)
+
+
+@needs_ocr
+def test_a_picture_the_model_changed_is_reported_not_guessed(tmp_path: Path):
+    from freedocs.core.mapping import key_map_from
+    from freedocs.restore import Restorer
+
+    source = build_docx(tmp_path / "report.docx", table_screenshot(SCREENSHOT_ROWS))
+    result = l1_scrubber().scrub_file(source)
+    key_map = key_map_from(result, placeholder_language="en")
+    returned = tmp_path / "returned.docx"
+    returned.write_bytes(result.output)
+    # Re-encoded on the way back, as a model that rebuilt the file would.
+    _rewrite(
+        returned,
+        lambda name, body: _reencoded(body) if name.startswith("word/media/") else body,
+    )
+
+    restored = Restorer(key_map=key_map).restore(returned)
+
+    assert not restored.ok
+    assert {problem.kind for problem in restored.problems} == {"picture-changed"}
+    assert restored.pictures_restored == 0
+
+
+def _reencoded(png: bytes) -> bytes:
+    buffer = io.BytesIO()
+    Image.open(io.BytesIO(png)).save(buffer, "PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def test_pictures_survive_a_key_file_round_trip(tmp_path: Path):
+    pytest.importorskip("cryptography")
+    from freedocs.core.mapping import KeyMap, read_key_map, write_key_map
+    from freedocs.core.pictures import PicturePatch, RedactedPicture
+
+    picture = RedactedPicture(
+        part="word/media/image1.png",
+        sha256="ab" * 32,
+        placeholders=("[IBAN_1]",),
+        patches=(PicturePatch(box=(1, 2, 30, 14), png=b"\x89PNG fake"),),
+    )
+    key_map = KeyMap(
+        document="report.docx",
+        format_name="docx",
+        output_sha256="cd" * 32,
+        placeholder_language="en",
+        entries=(),
+        pictures=(picture,),
+    )
+    path = tmp_path / "report.docx.fdmap"
+    write_key_map(path, key_map, "a passphrase long enough")
+
+    assert read_key_map(path, "a passphrase long enough").pictures == (picture,)
+
+
+def test_a_key_file_without_pictures_is_written_as_before(tmp_path: Path):
+    """A text-only key file carries no ``pictures`` field at all."""
+    pytest.importorskip("cryptography")
+    from freedocs.core.mapping import KeyMap, read_key_map, write_key_map
+
+    key_map = KeyMap(
+        document="a.txt",
+        format_name="plaintext",
+        output_sha256="00" * 32,
+        placeholder_language="en",
+        entries=(),
+    )
+    path = tmp_path / "a.txt.fdmap"
+    write_key_map(path, key_map, "a passphrase long enough")
+    assert read_key_map(path, "a passphrase long enough").pictures == ()

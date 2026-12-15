@@ -69,7 +69,8 @@ CAVEATS = [
     "Text inside pictures - scanned pages, and screenshots or photos in PDF, "
     "Word, Excel and PowerPoint files - is read by OCR. A value OCR misreads is "
     "not detected and stays, and drawings (EMF, WMF, SVG) are not read at all; "
-    "every such picture is named in the warnings.",
+    "every such picture is named in the warnings. So is every embedded object "
+    "other than a chart's workbook, which this build cannot open.",
     "Review the output before sending it anywhere.",
 ]
 
@@ -312,6 +313,10 @@ def build_restore_report(result: RestoreResult) -> dict[str, Any]:
             "occurrences_restored": sum(entry.occurrences for entry in result.restored),
             "values_not_present": len(result.unused),
             "unknown_placeholders": len(result.unknown),
+            # Counts, never part names or pixels: which placeholder each failed
+            # picture held is in `verification.problems`.
+            "pictures_restored": result.pictures_restored,
+            "pictures_expected": result.pictures_expected,
         },
         "not_present": list(result.unused),
         "unknown_placeholders": list(result.unknown),
