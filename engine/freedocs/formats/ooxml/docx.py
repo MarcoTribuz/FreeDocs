@@ -26,10 +26,18 @@ from pathlib import Path
 
 from ...core.errors import MalformedDocument
 from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
-from ..base import FormatHandler, HiddenItem, Region
-from .common import add_relationship_targets, apply_ooxml_edits
+from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
+from .common import (
+    add_drawing_properties,
+    add_drawingml_parts,
+    add_relationship_targets,
+    apply_ooxml_edits,
+    is_drawing_properties,
+)
 from .docprops import unextracted_properties_text
 from .docx_hidden import scrub_docx_hidden
+from .media import MediaText, picture_ranges, scrub_image_metadata
+from .nested import EmbeddedPackages
 from .regions import ooxml_region
 from .zip_part import OoxmlPackage, qn
 
@@ -92,6 +100,8 @@ class DocxHandler(FormatHandler):
         self.package = OoxmlPackage.open(data, name=path.name)
         if not self.package.has(DOCUMENT):
             raise MalformedDocument(f"{path.name} is an OOXML container but has no {DOCUMENT}")
+        self.media = MediaText(self.package, path.name, self.warn)
+        self.embedded = EmbeddedPackages(self.package, "word/embeddings/", self.warn)
 
     @classmethod
     def sniff(cls, path: Path, head: bytes) -> bool:
@@ -152,27 +162,58 @@ class DocxHandler(FormatHandler):
                     builder.add_filler("\t")
                 elif tag in BREAK_TAGS:
                     builder.add_filler("\n")
+                elif is_drawing_properties(element):
+                    # A picture's alt text, its title and its name. Attributes,
+                    # so reading every `w:t` never reached them, and alt text is
+                    # where somebody writes who is in the photograph.
+                    add_drawing_properties(builder, element, part=part)
             builder.add_filler("\n")
+
+        # A chart's title and cached labels, and SmartArt's own copy of its text:
+        # separate parts, and nothing in the body repeats them.
+        add_drawingml_parts(self.package, builder, ("word/charts/", "word/diagrams/"))
+
+        # Pictures after the text, never inside it: a screenshot is its own block,
+        # and its words must not fuse with the paragraph it was pasted beside.
+        self.media.add_to(builder)
 
         # Hyperlink addresses live in the rels parts, not in the body: redacting
         # the visible link text would leave mailto:someone@example.com behind.
         add_relationship_targets(self.package, builder, "word/_rels")
+        # The workbook behind each chart, scrubbed as a workbook; anything else
+        # embedded is named in a warning.
+        self.embedded.add_to(builder)
         return builder.build()
 
     # -- hidden content --------------------------------------------------------
 
     def verification_extras(self, stream: TextStream) -> str:
-        return unextracted_properties_text(self.package, stream.anchors)
+        mine, theirs = self.embedded.verification_extras(stream)
+        chunks = [unextracted_properties_text(self.package, mine), *theirs]
+        return "\n".join(chunk for chunk in chunks if chunk)
 
     def region_of(self, part: str) -> Region:
+        if part.startswith("xl/"):
+            # An embedded workbook's parts: the data behind a chart.
+            return Region("chart")
         # No numbers: a Word document has no pages until Word lays it out.
         return ooxml_region(part)
 
     def scrub_hidden(self) -> list[HiddenItem]:
-        return scrub_docx_hidden(self.package)
+        removed = scrub_docx_hidden(self.package) + scrub_image_metadata(self.package, self.warn)
+        return removed + self.embedded.scrub_hidden()
 
     # -- write-back ------------------------------------------------------------
 
     def write_back(self, edits: list[AnchorEdit]) -> bytes:
-        apply_ooxml_edits(self.package, edits)
+        own, nested = self.embedded.split(edits)
+        apply_ooxml_edits(self.package, self.media.write_back(own))
+        self.embedded.write_back(nested)
+        self.redacted_pictures = [*self.media.redacted, *self.embedded.redacted_pictures()]
         return self.package.to_bytes()
+
+    def restore_pictures(self, pictures: list[RedactedPicture]) -> set[str]:
+        return self.media.restore(pictures) | self.embedded.restore_pictures(pictures)
+
+    def picture_ranges(self, stream: TextStream) -> list[tuple[int, int]]:
+        return picture_ranges(stream)

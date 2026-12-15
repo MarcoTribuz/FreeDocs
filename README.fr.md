@@ -252,7 +252,12 @@ par nature.
 - **Sur une numérisation, l'OCR est une lecture et non le texte.** Un numéro fiscal
   dont un caractère est mal lu échoue à sa somme de contrôle, n'est jamais détecté
   et survit. Chaque page lue par la machine est nommée dans un avertissement qui
-  demande de la vérifier à l'œil.
+  demande de la vérifier à l'œil. Il en va de même pour une capture d'écran ou une
+  photo dans un fichier Word, Excel ou PowerPoint : elle est lue par OCR et
+  caviardée dans ses pixels, chaque image ainsi lue est nommée, et les dessins
+  EMF, WMF ou SVG sont nommés comme non lus. De même pour un objet incorporé
+  autre que le classeur d'un graphique, comme un ancien `.doc` collé dans un
+  `.docx`.
 - **Les noms de lieux qui sont aussi des noms de famille sont le point faible.**
   Les deux fuites restantes du corpus sont une ville qui apparaît aussi comme le
   nom de famille de quelqu'un dans le même document. La couverture LOCATION est de

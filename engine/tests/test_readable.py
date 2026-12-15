@@ -262,6 +262,8 @@ def test_the_respelled_sentence_becomes_a_count_on_the_wire():
         problems=(),
         warnings=["a handler compromise", respelled_note(3)],
         respelled=3,
+        pictures_restored=0,
+        pictures_expected=0,
     )
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("freedocs.rpc.build_restore_report", lambda _: {})

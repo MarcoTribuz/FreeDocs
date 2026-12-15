@@ -23,6 +23,35 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 1.6.0 — 2026-12-15
+
+- **Text inside pictures in Word, Excel and PowerPoint is redacted.** A table
+  pasted into a report as a screenshot used to be copied through untouched,
+  and verification, which searches the text a document yields, called the
+  file clean. Every picture is now read by OCR, as a scanned PDF page is, and
+  a value found in it is redacted in the pixels with its placeholder drawn
+  in. The picture keeps its size, format and orientation, and one with
+  nothing to redact is not re-encoded. Without Tesseract the pictures are
+  named in a warning saying their text was not redacted; EMF, WMF and SVG
+  drawings are named as unread.
+- **Pictures lose the data they carry about themselves.** EXIF, XMP, IPTC and
+  PNG text chunks (camera, owner, date, GPS position) are cut out without
+  re-encoding; only the orientation tag is kept. A TIFF becomes a PNG.
+- **Alt text, Word charts, SmartArt and Excel text boxes are read.** A
+  picture's alt text, a Word chart's title and cached labels with the
+  workbook behind it, SmartArt data, and text boxes drawn on an Excel sheet
+  were never read before. Any other embedded object, such as a legacy `.doc`
+  pasted into a `.docx`, cannot be read by this build and is now named in a
+  warning instead of passing in silence.
+- **A redacted picture can be restored.** With `--map`, the key file keeps the
+  original pixels under each redacted rectangle, encrypted, and `restore`
+  pastes them back into a picture that came back byte for byte as the scrub
+  wrote it. A picture the model changed is reported as `picture-changed`,
+  never pasted by guesswork. Key files written by 1.x still open; a text-only
+  key file is unchanged.
+- **A picture larger than 200 megapixels is refused** from its header, before
+  it is decoded.
+
 ## 1.5.1 — 2026-12-15
 
 Dependency updates for published advisories; no change to what a scrub does.

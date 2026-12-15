@@ -1505,6 +1505,8 @@ def _restore_payload(result: Any) -> dict[str, Any]:
             if not result.respelled or warning != respelled_note(result.respelled)
         ],
         "respelled": result.respelled,
+        "pictures_restored": result.pictures_restored,
+        "pictures_expected": result.pictures_expected,
         "problems": [
             {
                 "placeholder": problem.placeholder,

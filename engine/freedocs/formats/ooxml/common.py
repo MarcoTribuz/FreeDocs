@@ -169,3 +169,77 @@ def preserve_space(element: object, text: str) -> None:
     """
     if text != text.strip() and element.get(XML_SPACE) != "preserve":  # type: ignore[attr-defined]
         element.set(XML_SPACE, "preserve")  # type: ignore[attr-defined]
+
+
+#: DrawingML text, a chart cache value, and the paragraph that separates runs.
+DRAWING_TEXT_TAG = f"{{{NS['a']}}}t"
+DRAWING_PARAGRAPH_TAG = f"{{{NS['a']}}}p"
+CHART_VALUE_TAG = f"{{{NS['c']}}}v"
+
+#: The non-visual properties of a drawing, by local name. Word writes ``wp:docPr``
+#: around a picture and ``pic:cNvPr`` inside it; Excel writes ``xdr:cNvPr``; a
+#: shape, a chart frame and a group each carry their own. Matched by local name
+#: because the namespace differs with every producer and every shape kind, and a
+#: namespace missed is an alt text read nowhere.
+DRAWING_PROPERTY_NAMES = frozenset({"docPr", "cNvPr"})
+
+#: Attributes on those elements that hold text a person typed: the alt text
+#: (``descr``), its title, and the name shown in the selection pane.
+DRAWING_PROPERTY_ATTRIBUTES = ("descr", "title", "name")
+
+
+def is_drawing_properties(element: object) -> bool:
+    tag = element.tag  # type: ignore[attr-defined]
+    return isinstance(tag, str) and tag.rpartition("}")[2] in DRAWING_PROPERTY_NAMES
+
+
+def add_drawing_properties(builder: TextStreamBuilder, element: object, *, part: str) -> None:
+    """Anchor a drawing's alt text, title and name.
+
+    Alt text is a description somebody typed about what the picture shows, which
+    makes it the most likely place in the package for a name: "Foto di Mario
+    Rossi". Filler before as well as after, because these attributes sit between
+    the text of the paragraph before the picture and the one after it.
+    """
+    builder.add_filler("\n")
+    for attribute in DRAWING_PROPERTY_ATTRIBUTES:
+        add_attribute(builder, element, attribute, part=part)
+
+
+def add_drawingml_parts(
+    package: OoxmlPackage, builder: TextStreamBuilder, prefixes: Iterable[str]
+) -> None:
+    """Anchor the text of every DrawingML part under ``prefixes``.
+
+    Charts, SmartArt data and Excel's drawing layer are all DrawingML, and all
+    three hold text no body part repeats: a chart's title and its cached series
+    and category labels, a SmartArt diagram's own copy of its words, the text
+    box someone drew on a sheet, and the alt text of every picture on it.
+
+    A cached chart value is its own anchor with a line break after it. Two
+    independent amounts joined by a tab are what produced a credit-card false
+    positive in the first place; runs of one DrawingML paragraph are joined with
+    nothing, the way the paragraph reads.
+    """
+    for prefix in prefixes:
+        for part in package.matching(prefix):
+            tree = package.tree(part)
+            for element in tree.iter():  # type: ignore[attr-defined]
+                tag = element.tag
+                if tag == DRAWING_TEXT_TAG:
+                    builder.add(element.text or "", part=part, locator=element)
+                elif tag == CHART_VALUE_TAG:
+                    if element.text:
+                        # A boundary on both sides: a chart's title is a run of
+                        # text with no paragraph after it, and the first cached
+                        # label would otherwise continue it - an IBAN in the title
+                        # fused with the same IBAN as a label, and the checksum
+                        # rejected the fusion.
+                        builder.add_filler("\n")
+                        builder.add(element.text, part=part, locator=element)
+                        builder.add_filler("\n")
+                elif tag == DRAWING_PARAGRAPH_TAG:
+                    builder.add_filler("\n")
+                elif is_drawing_properties(element):
+                    add_drawing_properties(builder, element, part=part)
+            builder.add_filler("\n")
