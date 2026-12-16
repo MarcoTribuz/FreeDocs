@@ -86,6 +86,8 @@ export const de = {
 	stopRemovingShort: () => 'nicht entfernen',
 	keepThisOne: () => 'diese behalten',
 	keepThisOneFor: ({ value }) => `Dieses eine Vorkommen von ${value} behalten`,
+	removeThisOne: () => 'dieses entfernen',
+	removeThisOneFor: ({ value }) => `Dieses eine Vorkommen von ${value} entfernen`,
 	keepThisOneWhy: () =>
 		'Nur dieses eine Vorkommen bleibt. Jedes andere Vorkommen desselben Werts wird weiterhin ' +
 		'entfernt.',
@@ -254,6 +256,7 @@ export const de = {
 	foundByYou: () => 'Sie haben danach gefragt',
 	foundBy: ({ detector }) => `Regel: ${detector}`,
 	keepThisOccurrence: () => 'Dieses Vorkommen behalten',
+	removeThisOccurrence: () => 'Dieses Vorkommen entfernen',
 	stopKeeping: () => 'Doch entfernen',
 	keepEveryOne: ({ entity }) => `Jeden Eintrag "${entity}" im Dokument behalten`,
 

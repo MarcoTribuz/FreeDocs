@@ -1,6 +1,14 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
-	import { dropValue, isFromTerms, isMine, session, toggleSpan } from '$lib/app.svelte';
+	import {
+		isFromTerms,
+		isLeftInPlace,
+		isMine,
+		session,
+		stopRemoving,
+		toggleRemoveSpan,
+		toggleSpan
+	} from '$lib/app.svelte';
 	import { review, visibleFindings } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -68,9 +76,17 @@
 							<Button
 								variant="link"
 								label={m.stopRemoving({ value: finding.text })}
-								onclick={() => dropValue(path, finding.text)}
+								onclick={() => stopRemoving(path, finding)}
 							>
 								{m.stopRemovingShort()}
+							</Button>
+						{:else if isLeftInPlace(finding)}
+							<Button
+								variant="link"
+								label={m.removeThisOneFor({ value: finding.text })}
+								onclick={() => toggleRemoveSpan(path, finding)}
+							>
+								{m.removeThisOne()}
 							</Button>
 						{:else}
 							<Button

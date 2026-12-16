@@ -494,6 +494,21 @@ export interface KeptSpan {
 	path?: string;
 }
 
+/**
+ * One listed occurrence the user wants gone, and only that one: the mirror of
+ * `KeptSpan`, for a finding the policy flagged or kept. Built from the engine's
+ * own offsets (`removedSpanFor`), never the highlighter's, and it carries its
+ * text so a changed file is refused rather than the wrong characters removed.
+ */
+export interface RemovedSpan {
+	start: number;
+	end: number;
+	text: string;
+	/** The finding's own type, so the placeholder says what it was. */
+	entity: string;
+	path: string;
+}
+
 /** A value the user wants gone that no detector nominated. */
 export interface RemovedValue {
 	value: string;
@@ -518,6 +533,8 @@ export interface ScrubOptions {
 	keepSpans?: KeptSpan[];
 	/** Values to remove that the detectors missed, at every occurrence. */
 	remove?: RemovedValue[];
+	/** Single listed occurrences to remove; `keepSpans` the other way round. */
+	removeSpans?: RemovedSpan[];
 	minConfidence?: number;
 	detectors?: string | null;
 	allowLeaks?: boolean;
@@ -941,6 +958,7 @@ function toParams(base: Record<string, unknown>, options: ScrubOptions): Record<
 	if (options.keep?.length) params.keep = options.keep;
 	if (options.keepSpans?.length) params.keep_spans = options.keepSpans;
 	if (options.remove?.length) params.remove = options.remove;
+	if (options.removeSpans?.length) params.remove_spans = options.removeSpans;
 	if (options.minConfidence !== undefined) params.min_confidence = options.minConfidence;
 	if (options.detectors) params.detectors = options.detectors;
 	if (options.allowLeaks) params.allow_leaks = true;

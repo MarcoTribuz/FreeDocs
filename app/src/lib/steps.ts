@@ -8,7 +8,7 @@
  * nothing to review.
  */
 
-import type { Finding, KeptSpan } from './engine';
+import type { Finding, KeptSpan, RemovedSpan } from './engine';
 
 export type Step = 'file' | 'review' | 'result';
 
@@ -57,4 +57,15 @@ export function reachable(mode: Mode, state: Progress): Record<Step, boolean> {
  */
 export function keptSpanFor(path: string, finding: Finding): KeptSpan {
 	return { start: finding.start, end: finding.end, text: finding.text, path };
+}
+
+/** The span a "remove this one" sends. Engine offsets, for the reason above. */
+export function removedSpanFor(path: string, finding: Finding): RemovedSpan {
+	return {
+		start: finding.start,
+		end: finding.end,
+		text: finding.text,
+		entity: finding.entity,
+		path
+	};
 }

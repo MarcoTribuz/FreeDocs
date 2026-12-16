@@ -23,6 +23,11 @@ send. So a removal names a string and this module finds every occurrence of it.
 That also matches what the caller means: a name the detectors missed once was
 probably missed everywhere.
 
+The exception is a value the preview *did* list and the policy left in place -
+a flagged job title, a type the caller keeps. That one has a row, and so a
+coordinate, and "remove this one" is a range exactly as "keep this one" is: see
+:class:`RemovedSpan`.
+
 **A stale keep is a leak and a stale removal is not.** A range whose text has
 changed is pointing at something the caller never saw. If that is honoured, a
 confidential value survives because of a decision made about a different value —
@@ -107,6 +112,33 @@ class RemovedValue:
 
 
 @dataclass(frozen=True)
+class RemovedSpan:
+    """One listed occurrence the caller wants gone, and only that one.
+
+    The mirror of :class:`KeptSpan`, and it carries ``text`` for the same reason:
+    a range from a previous extraction applied to a changed file would remove
+    whatever moved there while the value the caller pointed at stays. So a stale
+    one is refused, not reinterpreted - the opposite of a stale
+    :class:`RemovedValue`, which merely removes nothing and can say so.
+
+    It exists for a finding the preview listed and the policy left in the
+    document: a flagged quasi-identifier, or a type the caller keeps. Removing
+    it by value would take every occurrence, which is a different instruction.
+    """
+
+    start: int
+    end: int
+    text: str
+    entity: EntityType = EntityType.OTHER
+    #: One extraction's offsets, so in practice always set; see :class:`KeptSpan`.
+    path: str | None = None
+
+    @property
+    def span(self) -> Span:
+        return Span(self.start, self.end)
+
+
+@dataclass(frozen=True)
 class TermsUse:
     """How much of the term list one document met. Counts, never values.
 
@@ -127,9 +159,10 @@ class Override:
 
     keep: tuple[KeptSpan, ...] = field(default_factory=tuple)
     remove: tuple[RemovedValue, ...] = field(default_factory=tuple)
+    remove_spans: tuple[RemovedSpan, ...] = field(default_factory=tuple)
 
     def __bool__(self) -> bool:
-        return bool(self.keep or self.remove)
+        return bool(self.keep or self.remove or self.remove_spans)
 
     def for_path(self, path: str) -> Override:
         """The subset of these decisions that applies to one document.
@@ -142,6 +175,7 @@ class Override:
         return Override(
             keep=tuple(k for k in self.keep if k.path in (None, path)),
             remove=tuple(r for r in self.remove if r.path in (None, path)),
+            remove_spans=tuple(r for r in self.remove_spans if r.path in (None, path)),
         )
 
     def apply(self, text: str, findings: Iterable[Finding]) -> list[Finding]:
@@ -155,15 +189,30 @@ class Override:
         """
         self._check(text)
         kept_spans = [kept.span for kept in self.keep]
+        # A named occurrence first, then values around it. The two can meet - the
+        # same string removed here and everywhere - and two edits on one range
+        # is what `plan_edits` refuses. Either way the characters go.
+        named = [
+            Finding(
+                span=item.span,
+                entity=item.entity,
+                text=item.text,
+                layer=Layer.HUMAN,
+                detector=DETECTOR,
+                confidence=1.0,
+            )
+            for item in self.remove_spans
+        ]
         # Applied to the caller's own additions as well, not only to what the
         # detectors returned. "Remove this value" and "keep this occurrence" is a
         # coherent pair of instructions — remove the company name everywhere
         # except in the letterhead — and honouring only the broader one would make
         # the keep silently inert on exactly the span it names.
-        added = [
+        added = named + [
             new
             for new in self._added(text)
             if not any(new.span.overlaps(span) for span in kept_spans)
+            and not any(new.span.overlaps(item.span) for item in named)
         ]
 
         surviving: list[Finding] = []
@@ -180,6 +229,26 @@ class Override:
             surviving.append(finding)
 
         return sorted(surviving + added, key=lambda f: (f.span.start, f.span.end))
+
+    def spared(self, left: Iterable[Finding]) -> list[str]:
+        """Listed occurrences that stay because the caller removed a sibling.
+
+        Stage 6 is value-based. Removing one flagged ``Direttore Vendite`` puts
+        the value in ``removed``, and the two flagged copies the caller left
+        alone are then counted as survivors - the file is refused and the button
+        reads as broken. Each of these is a finding the preview listed at its own
+        span beside the one the caller chose, so leaving it is a decision made
+        while looking at it: the same standing as a kept span, and granted as
+        the same thing, a count.
+
+        ``left`` is what the policy did not rewrite. Only a finding counts, so an
+        occurrence no layer listed is still a survivor, still refused, and the
+        window's "Remove everywhere" is the way out of it.
+        """
+        named = {item.text.casefold() for item in self.remove_spans}
+        if not named:
+            return []
+        return [f.text for f in left if f.text.casefold() in named]
 
     def unmatched(self, text: str) -> list[str]:
         """Values that appear nowhere in ``text``.
@@ -217,6 +286,20 @@ class Override:
         return TermsUse(loaded=loaded, matched=len(matched))
 
     def _check(self, text: str) -> None:
+        for item in self.remove_spans:
+            if item.start < 0 or item.end > len(text) or item.start >= item.end:
+                raise StaleOverride(
+                    f"removed span [{item.start}, {item.end}) is outside a document of "
+                    f"{len(text)} characters"
+                )
+            actual = text[item.start : item.end]
+            if actual != item.text:
+                # Quoted for the reason given below for a kept span: this
+                # travels the local pipe, never a report.
+                raise StaleOverride(
+                    f"removed span [{item.start}, {item.end}) covers {actual!r}, "
+                    f"but the caller saw {item.text!r}; re-inspect the file"
+                )
         for kept in self.keep:
             if kept.start < 0 or kept.end > len(text) or kept.start >= kept.end:
                 raise StaleOverride(
@@ -298,7 +381,11 @@ def _pattern(value: str) -> re.Pattern[str]:
     return re.compile(re.escape(value), re.IGNORECASE)
 
 
-def parse_override(keep: Sequence[dict] | None, remove: Sequence[dict] | None) -> Override:
+def parse_override(
+    keep: Sequence[dict] | None,
+    remove: Sequence[dict] | None,
+    remove_spans: Sequence[dict] | None = None,
+) -> Override:
     """Build an :class:`Override` from decoded JSON, rejecting what it cannot read.
 
     Lives here rather than in ``rpc`` so that the CLI and the pipe agree on what a
@@ -344,7 +431,31 @@ def parse_override(keep: Sequence[dict] | None, remove: Sequence[dict] | None) -
         except ValueError as exc:
             raise ValueError(f"unknown entity type {name!r}") from exc
 
-    return Override(keep=tuple(kept), remove=tuple(removals))
+    named: list[RemovedSpan] = []
+    for item in remove_spans or []:
+        try:
+            start, end, text = int(item["start"]), int(item["end"]), str(item["text"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(
+                "each removed span needs integer 'start' and 'end' and the 'text' it covers"
+            ) from exc
+        name = item.get("entity")
+        try:
+            entity = EntityType.OTHER if name is None else EntityType(str(name).upper())
+        except ValueError as exc:
+            raise ValueError(f"unknown entity type {name!r}") from exc
+        named.append(RemovedSpan(start, end, text, entity=entity, path=_optional_path(item)))
+
+    # Keep and remove on the same characters is two instructions that cannot
+    # both be followed, and neither is narrower. Refused rather than settled by
+    # an order nobody chose: settling it for "keep" is a value the caller asked
+    # to be gone, which is the failure this module is built against.
+    for removal in named:
+        for kept_span in kept:
+            if kept_span.path == removal.path and kept_span.span.overlaps(removal.span):
+                raise ValueError(f"[{removal.start}, {removal.end}) is both kept and removed")
+
+    return Override(keep=tuple(kept), remove=tuple(removals), remove_spans=tuple(named))
 
 
 def _optional_path(item: dict) -> str | None:

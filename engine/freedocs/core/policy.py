@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from types import TracebackType
 
-from .findings import EntityType, Finding
+from .findings import EntityType, Finding, Layer
 
 
 class Action(str, Enum):
@@ -182,6 +182,29 @@ class Policy:
             raise ValueError(f"min_confidence must be between 0 and 1, got {self.min_confidence}")
 
     def action_for(self, finding: Finding) -> Action:
+        """What happens to ``finding``. A person's removal is always a removal.
+
+        ``Layer.HUMAN`` is answered before anything about the type, and that is
+        the fix for a silent survivor. A term-list entry filed as ``JOB_TITLE``
+        or ``POSTCODE`` reached ``REPORT_ONLY`` here and came back
+        ``Action.REPORT`` - flagged, left in the document, and absent from
+        ``removed``, so stage 6 never even searched for it. ``REPORT_ONLY`` is a
+        rule about what a *detector* may delete on its own authority: a job
+        title alone identifies nobody, so the tool will not decide to erase one.
+        A person who named the value has already decided, and the type they
+        filed it under only chooses the placeholder.
+
+        For the same reason it beats a per-type ``KEEP`` override: "remove this
+        value" is narrower than "leave every value of this type", and the
+        narrower instruction wins - the reading ``Override.apply`` already gives
+        a kept span against a removed value. ``SURROGATE`` is honoured when it is
+        the default, because it is still a removal; anything else falls back to
+        ``REDACT`` rather than letting a configuration keep what a person named.
+        """
+        if finding.layer is Layer.HUMAN:
+            if self.default_action in (Action.REDACT, Action.SURROGATE):
+                return self.default_action
+            return Action.REDACT
         if finding.confidence < self.min_confidence:
             return Action.KEEP
         if finding.entity in self.overrides:

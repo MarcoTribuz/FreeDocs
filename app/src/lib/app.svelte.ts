@@ -9,6 +9,7 @@ import {
 	type Finding,
 	type Inspection,
 	type KeptSpan,
+	type RemovedSpan,
 	type Progress,
 	type Stage,
 	type RemovedValue,
@@ -52,7 +53,7 @@ import { announce } from './announce.svelte';
 import { basename } from './format';
 import { i18n } from './i18n/index.svelte';
 import { resetReview } from './review.svelte';
-import { keptSpanFor, type Mode, type Step } from './steps';
+import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
 
@@ -156,6 +157,12 @@ export const session = $state({
 	 * a judgement only the person reading the preview can make.
 	 */
 	keptSpans: {} as Record<string, KeptSpan[]>,
+	/**
+	 * Single listed occurrences the user wants gone, per file - a flagged job
+	 * title, a type left alone. `keptSpans` the other way round, and a span for
+	 * the same reason: "remove this one" is not "remove every one".
+	 */
+	removedSpans: {} as Record<string, RemovedSpan[]>,
 	/** Values the user says to remove that no detector found, per file. */
 	extraValues: {} as Record<string, RemovedValue[]>,
 	/** What is typed in the "also remove" box, per file, before it is added. */
@@ -748,8 +755,10 @@ export function removeFile(path: string): void {
 	// document nobody is looking at to whatever is opened next.
 	const { [path]: _keptSpans, ...spans } = session.keptSpans;
 	const { [path]: _values, ...values } = session.extraValues;
+	const { [path]: _removed, ...removed } = session.removedSpans;
 	session.keptSpans = spans;
 	session.extraValues = values;
+	session.removedSpans = removed;
 	if (session.activePath === path) select(session.files[0] ?? null);
 	if (!session.files.length) session.step = 'file';
 }
@@ -759,6 +768,7 @@ export function clearFiles(): void {
 	session.files = [];
 	session.inspections = {};
 	session.keptSpans = {};
+	session.removedSpans = {};
 	session.extraValues = {};
 	session.results = [];
 	session.outputDir = null;
@@ -811,7 +821,14 @@ export function setMode(mode: Mode): void {
  */
 type Stash = Pick<
 	typeof session,
-	'files' | 'inspections' | 'keptSpans' | 'extraValues' | 'pending' | 'activePath' | 'results'
+	| 'files'
+	| 'inspections'
+	| 'keptSpans'
+	| 'removedSpans'
+	| 'extraValues'
+	| 'pending'
+	| 'activePath'
+	| 'results'
 >;
 let stashed: Stash | null = null;
 
@@ -819,6 +836,7 @@ function clearReview(): void {
 	session.files = [];
 	session.inspections = {};
 	session.keptSpans = {};
+	session.removedSpans = {};
 	session.extraValues = {};
 	session.pending = {};
 	session.results = [];
@@ -830,6 +848,7 @@ function stashFiles(): void {
 		files: session.files,
 		inspections: session.inspections,
 		keptSpans: session.keptSpans,
+		removedSpans: session.removedSpans,
 		extraValues: session.extraValues,
 		pending: session.pending,
 		activePath: session.activePath,
@@ -999,6 +1018,7 @@ export async function loadInspection(path: string): Promise<void> {
 		const options = {
 			keep: [...session.kept],
 			keepSpans: session.keptSpans[path] ?? [],
+			removeSpans: session.removedSpans[path] ?? [],
 			remove: session.extraValues[path] ?? [],
 			minConfidence: session.minConfidence,
 			countries: activeCountries(),
@@ -1054,6 +1074,74 @@ export function toggleSpan(path: string, finding: Finding): void {
 			: [...current, keptSpanFor(path, finding)]
 	};
 	void loadInspection(path);
+}
+
+/** Whether this finding is there because the user removed that one occurrence. */
+export function isRemovedSpan(path: string, finding: Finding): boolean {
+	return (session.removedSpans[path] ?? []).some(
+		(span) => span.start === finding.start && span.end === finding.end
+	);
+}
+
+/**
+ * Whether the engine's answer for this finding leaves it in the document.
+ *
+ * Read from `finding.action`, the policy's own verdict, so the window decides
+ * nothing: it only offers the control that changes that verdict. A flagged
+ * value gets "remove", a removed one gets "keep".
+ */
+export function isLeftInPlace(finding: Finding): boolean {
+	return finding.action !== 'redact' && finding.action !== 'surrogate';
+}
+
+/**
+ * Remove one listed occurrence, or stop removing it.
+ *
+ * Offsets from `inspection.findings`, through `removedSpanFor`, for the reason
+ * `keptSpanFor` gives. The engine grants stage 6 an allowance for the listed
+ * siblings left in place, so removing one of three does not fail the scrub.
+ */
+export function toggleRemoveSpan(path: string, finding: Finding): void {
+	const current = session.removedSpans[path] ?? [];
+	session.removedSpans = {
+		...session.removedSpans,
+		[path]: isRemovedSpan(path, finding)
+			? current.filter((span) => !(span.start === finding.start && span.end === finding.end))
+			: [...current, removedSpanFor(path, finding)]
+	};
+	void loadInspection(path);
+}
+
+/**
+ * Remove every occurrence of a listed value, under the type it was listed as.
+ * The same list the "also remove" box and a survivor's button feed.
+ */
+export function removeEverywhere(path: string, finding: Finding): void {
+	removeSurvivor(path, finding.text, finding.entity);
+}
+
+/**
+ * Undo whatever made this a finding of the user's: one occurrence or a value.
+ * A span removal is checked first, because a value removal of the same text
+ * would otherwise be dropped while the span went on removing it.
+ */
+export function stopRemoving(path: string, finding: Finding): void {
+	if (isRemovedSpan(path, finding)) toggleRemoveSpan(path, finding);
+	else dropValue(path, finding.text);
+}
+
+/**
+ * The one decision a keypress makes on the selected finding.
+ *
+ * Mirrors the panel's primary button: undo a removal of the user's, remove a
+ * value left in place, keep one that is being removed. Typed text in the "also
+ * remove" box is added when the selection is the user's own, as before.
+ */
+export function toggleDecision(path: string, finding: Finding): void {
+	if (isRemovedSpan(path, finding)) toggleRemoveSpan(path, finding);
+	else if (isMine(finding)) addValue(path);
+	else if (isLeftInPlace(finding)) toggleRemoveSpan(path, finding);
+	else toggleSpan(path, finding);
 }
 
 export function clearSpans(path: string): void {
@@ -1129,6 +1217,7 @@ function scrubOptions(paths: string[], allowLeaks = false): ScrubOptions {
 		// into one extraction and would be stale anywhere else — see
 		// Override.for_path.
 		keepSpans: paths.flatMap((path) => session.keptSpans[path] ?? []),
+		removeSpans: paths.flatMap((path) => session.removedSpans[path] ?? []),
 		remove: paths.flatMap((path) => session.extraValues[path] ?? []),
 		minConfidence: session.minConfidence,
 		countries: activeCountries(),
@@ -1589,6 +1678,7 @@ export async function inspectPaste(): Promise<void> {
 	// does not describe this one, and a result for it is a result for other words.
 	releaseHandle();
 	session.keptSpans = {};
+	session.removedSpans = {};
 	session.extraValues = {};
 	session.textResult = null;
 	session.textRestored = null;
@@ -1622,6 +1712,7 @@ async function runScrubText(): Promise<void> {
 		const result = await scrubText(session.pastedText, {
 			keep: [...session.kept],
 			keepSpans: session.keptSpans[PASTED] ?? [],
+			removeSpans: session.removedSpans[PASTED] ?? [],
 			remove: session.extraValues[PASTED] ?? [],
 			minConfidence: session.minConfidence,
 			countries: activeCountries(),

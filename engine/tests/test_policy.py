@@ -81,6 +81,47 @@ def test_overrides_beat_the_default():
     assert policy.action_for(finding(EntityType.EMAIL, "a@b.test")) is Action.REDACT
 
 
+def human(entity: EntityType, text: str) -> Finding:
+    return Finding(
+        span=Span(0, len(text)),
+        entity=entity,
+        text=text,
+        layer=Layer.HUMAN,
+        detector="terms",
+        confidence=1.0,
+    )
+
+
+@pytest.mark.parametrize(
+    "entity", [EntityType.JOB_TITLE, EntityType.POSTCODE, EntityType.DATE, EntityType.AGE]
+)
+def test_a_value_a_person_named_is_removed_whatever_its_type(entity: EntityType):
+    """A term filed as a quasi-identifier used to come back flagged and stay.
+
+    `REPORT_ONLY` stops a detector deleting a job title on its own authority. A
+    person who put the value on a list has already decided; the type picks the
+    placeholder and nothing else.
+    """
+    assert Policy().action_for(human(entity, "Direttore Vendite")) is Action.REDACT
+
+
+def test_a_named_value_beats_keeping_its_whole_type():
+    """'Remove this value' is narrower than 'keep every value of this type'."""
+    policy = Policy(overrides={EntityType.ORGANISATION: Action.KEEP})
+    assert policy.action_for(human(EntityType.ORGANISATION, "Acme")) is Action.REDACT
+
+
+def test_a_named_value_follows_a_rewriting_default_and_nothing_else():
+    assert (
+        Policy(default_action=Action.SURROGATE).action_for(human(EntityType.OTHER, "Acme"))
+        is Action.SURROGATE
+    )
+    assert (
+        Policy(default_action=Action.KEEP).action_for(human(EntityType.OTHER, "Acme"))
+        is Action.REDACT
+    )
+
+
 # -- placeholder language ------------------------------------------------------
 
 
