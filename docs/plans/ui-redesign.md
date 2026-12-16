@@ -220,6 +220,15 @@ line. Machine status goes into one line that opens Diagnostics.
   itself (`lib/steps.ts` `ORDER`) is unchanged: only where it is entered from
   moves.
 - **Branch:** `feature/ui-redesign` from `develop`.
+- **Placeholders come from a new `preview` request**, not a field on `inspect`:
+  it answers with the text the scrub would write under the current options and
+  decisions, writing nothing, so the view follows every excused occurrence and
+  every added value. A field on `inspect` would number placeholders before any
+  decision and could promise a `[PERSON_2]` the scrub then writes as `[PERSON_1]`.
+- **Fonts are vendored**: IBM Plex Sans and Source Serif 4, seven static woff2
+  files from pinned commits, in `app/static/fonts/` with licences and hashes.
+- **The icon's tile takes the deep green** as well as the social preview; the
+  mark keeps its accent green.
 
 ## Decided on 16 December
 
