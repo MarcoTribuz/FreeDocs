@@ -621,6 +621,22 @@ class Scrubber:
             raise LeakDetected(verify)
         return result
 
+    def placeholders(self, findings: list[Finding]) -> list[str | None]:
+        """What the scrub would write in place of each finding, writing nothing.
+
+        Aligned with ``findings``; None where the policy leaves the value alone.
+        The same ``_decide`` the scrub runs, with a fresh allocator closed the
+        same way, so the numbering is the scrub's: a preview that composed its
+        own would promise a ``[PERSON_2]`` the scrub then writes as
+        ``[PERSON_1]``. Placeholders are labels the scrubbed output publishes,
+        not values, and the allocator's value-to-label table never leaves here.
+        """
+        allocator = SurrogateAllocator(placeholder_labels(self.policy.placeholder_locale))
+        try:
+            return [decision.replacement for decision in self._decide(findings, allocator)]
+        finally:
+            allocator.close()
+
     def _review(self, verify: VerifyResult, plan: Sequence[str] = STAGES) -> ReviewOutcome | None:
         """Ask the reviewer about the scrubbed text, if there is one to ask.
 

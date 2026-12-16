@@ -810,6 +810,36 @@ export function inspect(path: string, options: ScrubOptions = {}): Promise<Inspe
 	return request<Inspection>('inspect', toParams({ path }, options));
 }
 
+/** One rewritten finding: its span in the engine's code points, and its label. */
+export interface PlannedPlaceholder {
+	start: number;
+	end: number;
+	placeholder: string;
+}
+
+/**
+ * What each finding would become, written nowhere.
+ *
+ * The "as the model will read it" view asks this rather than composing a
+ * placeholder: numbering one is a rule, and the window holds none. Takes
+ * `inspect`'s parameters and answers with spans, not row indexes, so a reply
+ * for an inspection already replaced matches nothing rather than the wrong row.
+ */
+export function preview(
+	path: string,
+	options: ScrubOptions = {}
+): Promise<{ path: string; placeholders: PlannedPlaceholder[] }> {
+	return request('preview', toParams({ path }, options));
+}
+
+/** `preview` over pasted text. */
+export function previewText(
+	text: string,
+	options: ScrubOptions = {}
+): Promise<{ path: string; placeholders: PlannedPlaceholder[] }> {
+	return request('preview_text', toParams({ text }, options));
+}
+
 export function scrub(
 	paths: string[],
 	outputDir: string,

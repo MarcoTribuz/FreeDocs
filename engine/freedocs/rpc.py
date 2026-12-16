@@ -873,28 +873,41 @@ class Session:
         than a second copy of those stages. The copy is how a preview comes to
         show findings the scrub that follows it does not agree with.
         """
-        path = _require_path(params, "path")
-        policy = _policy_from(params)
-        scoped = self._override_from(params).for_path(str(path))
-        scrubber = Scrubber(
-            policy=policy,
-            registry=self.registry(  # type: ignore[arg-type]
-                params.get("detectors"), _countries_from(params)
-            ),
-            overrides=scoped,
-            progress=self.stage_reporter(str(path)),
-        )
-
-        extraction = self.extraction(scrubber, path)
-        inspection = _detect(scrubber, extraction)
-
+        path, scrubber, extraction, inspection = self._inspected_file(params)
         return _inspection_payload(
             str(path),
             extraction,
             inspection,
-            policy,
+            scrubber.policy,
             include_text=bool(params.get("include_text")),
         )
+
+    def preview(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The placeholder each finding of one file would become. Writes nothing.
+
+        Takes exactly `inspect`'s parameters and runs exactly its stages, then the
+        scrub's own decision step, so the window can show the document as the
+        model will read it without composing a placeholder itself — the window
+        holds no rules, and numbering one is a rule. Separate from `inspect`
+        because most inspections are never shown this way, and the allocator
+        should not run for a view nobody opened.
+        """
+        path, scrubber, _extraction, inspection = self._inspected_file(params)
+        return _placeholders_payload(str(path), scrubber, inspection)
+
+    def _inspected_file(self, params: dict[str, Any]) -> tuple[Path, Scrubber, Extraction, Any]:
+        """`inspect`'s stages for a file, shared with `preview` so they cannot differ."""
+        path = _require_path(params, "path")
+        scrubber = Scrubber(
+            policy=_policy_from(params),
+            registry=self.registry(  # type: ignore[arg-type]
+                params.get("detectors"), _countries_from(params)
+            ),
+            overrides=self._override_from(params).for_path(str(path)),
+            progress=self.stage_reporter(str(path)),
+        )
+        extraction = self.extraction(scrubber, path)
+        return path, scrubber, extraction, _detect(scrubber, extraction)
 
     def scrub(self, params: dict[str, Any]) -> dict[str, Any]:
         """Write scrubbed copies, reporting progress per file."""
@@ -1084,10 +1097,21 @@ class Session:
 
     def inspect_text(self, params: dict[str, Any]) -> dict[str, Any]:
         """`inspect` for a paste. The text is always returned: the caller sent it."""
+        scrubber, extraction, inspection = self._inspected_text(params)
+        return _inspection_payload(
+            PASTED_NAME, extraction, inspection, scrubber.policy, include_text=True
+        )
+
+    def preview_text(self, params: dict[str, Any]) -> dict[str, Any]:
+        """`preview` for a paste: `inspect_text`'s parameters, nothing written."""
+        scrubber, _extraction, inspection = self._inspected_text(params)
+        return _placeholders_payload(PASTED_NAME, scrubber, inspection)
+
+    def _inspected_text(self, params: dict[str, Any]) -> tuple[Scrubber, Extraction, Any]:
+        """`inspect_text`'s stages, shared with `preview_text` so they cannot differ."""
         handler = _text_handler(params)
-        policy = _policy_from(params)
         scrubber = Scrubber(
-            policy=policy,
+            policy=_policy_from(params),
             registry=self.registry(  # type: ignore[arg-type]
                 params.get("detectors"), _countries_from(params)
             ),
@@ -1095,8 +1119,7 @@ class Session:
             progress=self.stage_reporter(PASTED_NAME),
         )
         extraction = _read(scrubber, handler)
-        inspection = _detect(scrubber, extraction)
-        return _inspection_payload(PASTED_NAME, extraction, inspection, policy, include_text=True)
+        return scrubber, extraction, _detect(scrubber, extraction)
 
     def scrub_text(self, params: dict[str, Any]) -> dict[str, Any]:
         """Scrub a paste and return the scrubbed text. Nothing touches disk.
@@ -1674,6 +1697,26 @@ def _inspection_payload(
     return payload
 
 
+def _placeholders_payload(label: str, scrubber: Scrubber, inspection: Any) -> dict[str, Any]:
+    """Each rewritten finding's span and placeholder, in the engine's code points.
+
+    Spans rather than an index into the findings list, so a caller holding an
+    inspection from a moment earlier cannot pin a placeholder on the wrong row:
+    a span that matches nothing it holds is visibly stale. Findings the policy
+    leaves alone are absent — they are shown as they stand. No value is in
+    here; the value-to-placeholder table stays inside the allocator.
+    """
+    findings = inspection.findings
+    return {
+        "path": label,
+        "placeholders": [
+            {"start": f.span.start, "end": f.span.end, "placeholder": replacement}
+            for f, replacement in zip(findings, scrubber.placeholders(findings), strict=True)
+            if replacement is not None
+        ],
+    }
+
+
 #: What one document's scrub can fail with, reported in place so a batch goes on.
 _SCRUB_REFUSALS = (
     StaleOverride,
@@ -1785,6 +1828,7 @@ def _handlers(session: Session) -> dict[str, Callable[[dict[str, Any]], dict[str
         "model_status": session.model_status,
         "model_fetch": session.model_fetch,
         "inspect": session.inspect,
+        "preview": session.preview,
         "scrub": session.scrub,
         "restore": session.restore,
         "forget": session.forget,
@@ -1799,6 +1843,7 @@ def _handlers(session: Session) -> dict[str, Callable[[dict[str, Any]], dict[str
         "terms_export": session.terms_export,
         "terms_rekey": session.terms_rekey,
         "inspect_text": session.inspect_text,
+        "preview_text": session.preview_text,
         "scrub_text": session.scrub_text,
         "restore_text": session.restore_text,
     }
