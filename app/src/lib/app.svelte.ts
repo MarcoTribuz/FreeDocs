@@ -1332,6 +1332,27 @@ export async function addFromSidebar(path: string): Promise<void> {
 	void loadInspection(path);
 }
 
+/**
+ * A value selected in the preview, removed from this document only. The same
+ * path a typed value takes, so it is listed under "removed by you" with its
+ * count and can be taken back with its x.
+ */
+export function removeSelected(path: string, value: string): void {
+	const current = session.extraValues[path] ?? [];
+	if (!current.some((item) => item.value === value)) {
+		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
+	}
+	void loadInspection(path);
+}
+
+/** A value selected in the preview, saved to the unlocked term list. */
+export async function addSelectedToTerms(value: string): Promise<void> {
+	if (!session.termsUnlocked) return;
+	await changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
+		done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
+	);
+}
+
 /** The same typed value, added to every other open document that lacks it. */
 export function addValueElsewhere(path: string, value: string): void {
 	const others = session.files.filter(

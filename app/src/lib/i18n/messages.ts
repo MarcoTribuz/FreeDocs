@@ -250,6 +250,9 @@ export interface Messages {
 	termsOfferBody(): string;
 	termsOfferConfirm(a: { count: number }): string;
 	notNow(): string;
+	selectionRemove(a: { value: string }): string;
+	selectionToTerms(a: { value: string }): string;
+	selectionMenu(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

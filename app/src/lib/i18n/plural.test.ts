@@ -135,6 +135,8 @@ describe('the catalogues', () => {
 		showFiles: { count: 37 },
 		termsRetyped: { value: 'Acme' },
 		termType: { value: 'Acme' },
+		selectionRemove: { value: 'Acme' },
+		selectionToTerms: { value: 'Acme' },
 		termsOfferTitle: { count: 5 },
 		termsOfferConfirm: { count: 5 },
 		pageImage: { page: 1, pages: 3 },
