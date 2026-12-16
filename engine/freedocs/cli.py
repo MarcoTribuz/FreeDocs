@@ -35,6 +35,7 @@ from .core.mapping import (
 )
 from .core.outputs import (
     private_directory,
+    restored_name,
     scrubbed_name,
     write_output,
     write_private,
@@ -915,7 +916,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
             status = EXIT_UNSUPPORTED
             continue
 
-        destination = args.output_dir / path.name
+        destination = args.output_dir / restored_name(path)
         try:
             # Owner only. The key file was meticulously 0600 while this - which is
             # the originals, reassembled - went out at whatever the umask said.

@@ -60,7 +60,13 @@ from .core.mapping import (
     respelled_note,
     write_key_map,
 )
-from .core.outputs import private_directory, scrubbed_name, write_output, write_private
+from .core.outputs import (
+    private_directory,
+    restored_name,
+    scrubbed_name,
+    write_output,
+    write_private,
+)
 from .core.overrides import Override, StaleOverride, parse_override
 from .core.policy import (
     DEFAULT_LOCALE,
@@ -1135,7 +1141,7 @@ class Session:
         # here is the originals, reassembled - the key file's permissions were
         # careful and this was not.
         private_directory(output_dir)
-        destination = output_dir / path.name
+        destination = output_dir / restored_name(path)
         # Written even when incomplete. The opposite of a leak: a scrub that
         # failed verification must write nothing because a nearly-clean document
         # gets sent, while a half-restored one is still the caller's best artifact

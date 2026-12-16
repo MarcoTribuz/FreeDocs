@@ -1537,7 +1537,7 @@ def test_a_wrong_passphrase_leaks_neither_it_nor_a_value(
     assert response["error"]["code"] == INVALID_REQUEST
     assert "not the passphrase at all" not in blob
     assert CANARIES["IBAN"] not in blob
-    assert not (tmp_path / "back" / "scheda (scrubbed).txt").exists()
+    assert not (tmp_path / "back" / "scheda (restored).txt").exists()
 
 
 def test_restore_needs_a_passphrase(session: Session, tmp_path: Path):

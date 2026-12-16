@@ -133,7 +133,7 @@ pbpaste | uv run freedocs restore - --map keys/pasted.fdmap   # a pasted reply
 | Flag | What it does |
 |---|---|
 | `--map PATH` | required; the key file written by `scrub --map` |
-| `-o, --output-dir DIR` | required for files, refused with `-`; restored copies keep their filename |
+| `-o, --output-dir DIR` | required for files, refused with `-`; each copy is named `NAME (restored).EXT`, with a `(scrubbed)` already in the name taken off |
 | `--map-passphrase-file PATH` | read the passphrase from the first line of this file |
 | `--report PATH` | machine-readable JSON summary — placeholders and counts, never values |
 

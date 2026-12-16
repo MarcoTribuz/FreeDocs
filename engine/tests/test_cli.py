@@ -465,7 +465,7 @@ def test_the_restored_document_and_its_report_are_owner_only(document, tmp_path,
         )
         == cli.EXIT_OK
     )
-    assert (back / "offerta (scrubbed).txt").stat().st_mode & 0o777 == 0o600
+    assert (back / "offerta (restored).txt").stat().st_mode & 0o777 == 0o600
     assert report.stat().st_mode & 0o777 == 0o600
     assert back.stat().st_mode & 0o777 == 0o700
 
@@ -534,7 +534,7 @@ def test_scrub_then_restore_returns_the_document(document, tmp_path, passphrase_
         )
         == cli.EXIT_OK
     )
-    assert (back / "offerta (scrubbed).txt").read_text(encoding="utf-8") == original
+    assert (back / "offerta (restored).txt").read_text(encoding="utf-8") == original
 
 
 def test_a_wrong_passphrase_stops_the_restore_before_any_file(tmp_path, passphrase_file):
@@ -604,7 +604,7 @@ def test_an_incomplete_restore_exits_five_and_still_writes(
     )
     assert status == cli.EXIT_INCOMPLETE
     assert status != cli.EXIT_LEAK
-    assert (back / "offerta (scrubbed).txt").is_file()
+    assert (back / "offerta (restored).txt").is_file()
 
 
 def test_the_exit_code_and_the_rpc_code_are_the_same_number():

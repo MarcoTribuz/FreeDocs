@@ -413,8 +413,8 @@ document's own folder as the output replaced the original with the scrubbed
 copy without a word, and on a real report the original was gone.
 `outputs.scrubbed_name` gives `NAME (scrubbed).EXT` in every folder, not only
 the source's: refusing that folder was the alternative, and a name that cannot
-collide is the same safety with nothing to refuse. A restore still keeps the
-name of the file it was given.
+collide is the same safety with nothing to refuse. A restore had the same
+hole the other way and gets `NAME (restored).EXT`, `(scrubbed)` taken off first.
 
 **Who may read an output is decided by what is in it, and one module decides.**
 `core/outputs.py` answers both halves. A file from which the document could be

@@ -77,6 +77,24 @@ def scrubbed_name(source: Path) -> str:
     return f"{source.stem}{SCRUBBED_SUFFIX}{source.suffix}"
 
 
+#: Added to every restored file's name, in place of ``SCRUBBED_SUFFIX``.
+RESTORED_SUFFIX = " (restored)"
+
+
+def restored_name(source: Path) -> str:
+    """What the restored copy of ``source`` is called.
+
+    Same reason as ``scrubbed_name``: a restore into the folder it read from
+    replaced the scrubbed file with the restored one. ``(scrubbed)`` is taken
+    off first, because ``offerta (scrubbed) (restored).docx`` describes the
+    route and not the file.
+    """
+    stem = source.stem
+    if stem.endswith(SCRUBBED_SUFFIX):
+        stem = stem[: -len(SCRUBBED_SUFFIX)]
+    return f"{stem}{RESTORED_SUFFIX}{source.suffix}"
+
+
 def write_output(path: Path, data: bytes) -> None:
     """Write a file this tool hands over. Who may read it is the umask's call."""
     _write(path, data, mode=0o666)
