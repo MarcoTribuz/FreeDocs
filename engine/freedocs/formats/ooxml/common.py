@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 from urllib.parse import quote
 
 from ...core.stream import AnchorEdit, TextStreamBuilder, apply_anchor_edits
@@ -62,6 +63,19 @@ def add_attribute(
         return
     builder.add(value, part=part, locator=AttributeLocator(element, attribute, sanitise))
     builder.add_filler(separator)
+
+
+@runtime_checkable
+class ValueLocator(Protocol):
+    """An anchor that reads and writes its own value instead of an element's text.
+
+    For values whose container has rules of its own: an attribute, a number
+    slot, a spreadsheet cell whose type changes with what is written into it.
+    """
+
+    def read(self) -> str: ...
+
+    def write(self, value: str) -> None: ...
 
 
 #: Shortest number anchored as possibly-confidential, in a cell or a chart's
@@ -209,7 +223,7 @@ def apply_ooxml_edits(package: OoxmlPackage, edits: Iterable[AnchorEdit]) -> Non
     for element_edits in grouped.values():
         locator = element_edits[0].anchor.locator
         part = element_edits[0].part
-        if isinstance(locator, (AttributeLocator, NumberLocator)):
+        if isinstance(locator, ValueLocator):
             original = locator.read()
             replaced = apply_anchor_edits(original, element_edits)
             if replaced != original:

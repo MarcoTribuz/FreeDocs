@@ -1388,6 +1388,13 @@ in ten arbitrary numbers of that length. Do not lower this without measuring the
 over-redaction cost. A `t="s"` cell's `<v>` is an index into the string table, not
 text — editing it repoints the cell at an unrelated string.
 
+**A removed number makes its cell text.** A cell without `t` is a number, and
+a placeholder in its `<v>` gave a workbook neither Excel nor openpyxl would
+read. `CellValueLocator` changes the cell's type when what is written is not
+a number: a formula's cached result becomes `t="str"`, a plain value an
+inline string, an external link's cache `t="str"`. Unlike a chart cache, a
+cell can hold the placeholder, so it keeps it.
+
 **A PowerPoint chart embeds a whole workbook, and it is scrubbed recursively.**
 `PptxHandler` nests an `XlsxHandler` per `ppt/embeddings/*.xlsx` and folds its
 anchors into the parent stream, routing write-back by `id(locator)` rather than by
