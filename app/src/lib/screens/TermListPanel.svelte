@@ -246,10 +246,10 @@
 		/>
 
 		{#if session.termsShown.length}
-			<ul class="terms">
+			<ul class="terms" class:stacked={compact}>
 				{#each session.termsShown as term (term.value)}
 					{@const here = foundBy.get(term.value)}
-					<li class:here>
+					<li>
 						{#if here && onjump}
 							<button type="button" class="found" onclick={() => onjump(here)}>
 								<code>{term.value}</code>
@@ -394,9 +394,35 @@
 		font-size: var(--text-xs);
 		color: var(--text-2);
 	}
-	li.here {
-		box-shadow: inset 2px 0 0 var(--accent);
-		padding-left: var(--space-2);
+	.found {
+		flex: 1;
+	}
+	.found .count {
+		color: var(--accent-text, var(--accent));
+	}
+	/* In the sidebar a row is too narrow for value, type and x on one line:
+	   the value and its x on top, the type under the value. */
+	.stacked li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+		column-gap: var(--space-1);
+		row-gap: 2px;
+		padding: var(--space-2) 0;
+	}
+	.stacked li > :global(.type) {
+		grid-column: 1;
+		grid-row: 2;
+		justify-self: start;
+		margin-left: calc(-1 * var(--space-1));
+	}
+	.stacked li > :global(button:last-child) {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.stacked code {
+		overflow-wrap: break-word;
+		word-break: normal;
 	}
 	.anchor:focus {
 		outline: none;
