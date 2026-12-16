@@ -85,6 +85,8 @@ export const it = {
 	stopRemovingShort: () => 'non rimuovere',
 	keepThisOne: () => 'tieni questa',
 	keepThisOneFor: ({ value }) => `Tieni questa occorrenza di ${value}`,
+	removeThisOne: () => 'rimuovi questa',
+	removeThisOneFor: ({ value }) => `Rimuovi questa occorrenza di ${value}`,
 	keepThisOneWhy: () =>
 		'Lascia in pace questa sola occorrenza. Ogni altra occorrenza dello stesso valore viene ' +
 		'rimossa comunque.',
@@ -250,6 +252,7 @@ export const it = {
 	foundByYou: () => "l'hai chiesto tu",
 	foundBy: ({ detector }) => `regola: ${detector}`,
 	keepThisOccurrence: () => 'Tieni questa occorrenza',
+	removeThisOccurrence: () => 'Rimuovi questa occorrenza',
 	stopKeeping: () => 'Rimuovila comunque',
 	keepEveryOne: ({ entity }) => `Tieni ogni ${entity} nel documento`,
 

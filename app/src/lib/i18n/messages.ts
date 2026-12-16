@@ -110,6 +110,8 @@ export interface Messages {
 	stopRemovingShort(): string;
 	keepThisOne(): string;
 	keepThisOneFor(a: { value: string }): string;
+	removeThisOne(): string;
+	removeThisOneFor(a: { value: string }): string;
 	keepThisOneWhy(): string;
 	addValueLabel(): string;
 	addValuePlaceholder(): string;
@@ -246,6 +248,7 @@ export interface Messages {
 	foundByYou(): string;
 	foundBy(a: { detector: string }): string;
 	keepThisOccurrence(): string;
+	removeThisOccurrence(): string;
 	stopKeeping(): string;
 	keepEveryOne(a: { entity: string }): string;
 

@@ -1,6 +1,16 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
-	import { dropValue, isFromTerms, isMine, session, toggleKeep, toggleSpan } from '$lib/app.svelte';
+	import {
+		isFromTerms,
+		isLeftInPlace,
+		isMine,
+		removeEverywhere,
+		session,
+		stopRemoving,
+		toggleKeep,
+		toggleRemoveSpan,
+		toggleSpan
+	} from '$lib/app.svelte';
 	import { review } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { countryName } from '$lib/format';
@@ -104,11 +114,22 @@
 			city is confidential in a party's address and not in a jurisdiction
 			clause, which is the whole reason the engine keeps `keep_spans` and `keep`
 			apart — one control for both would collapse that distinction here.
+
+			A finding the engine leaves in place gets the same pair the other way
+			round: this occurrence, or the value everywhere. Which pair is read from
+			`finding.action`, the policy's own verdict; the window decides nothing.
 		-->
 		<div class="actions">
 			{#if isMine(finding)}
-				<Button variant="secondary" onclick={() => dropValue(path, finding.text)}>
+				<Button variant="secondary" onclick={() => stopRemoving(path, finding)}>
 					{m.stopRemoving({ value: finding.text })}
+				</Button>
+			{:else if isLeftInPlace(finding)}
+				<Button variant="secondary" onclick={() => toggleRemoveSpan(path, finding)}>
+					{m.removeThisOccurrence()}
+				</Button>
+				<Button variant="link" onclick={() => removeEverywhere(path, finding)}>
+					{m.removeEverywhere()}
 				</Button>
 			{:else}
 				<Button variant="secondary" onclick={() => toggleSpan(path, finding)}>

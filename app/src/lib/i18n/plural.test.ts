@@ -70,6 +70,7 @@ describe('the catalogues', () => {
 		tableCaption: { file: 'contratto.docx' },
 		stopRemoving: { value: 'Mario Rossi' },
 		keepThisOneFor: { value: 'Mario Rossi' },
+		removeThisOneFor: { value: 'Mario Rossi' },
 		keptOnPurpose: { count: 2 },
 		scrub: { files: 2 },
 		progressFile: { file: 'contratto.docx', index: 1, total: 3 },

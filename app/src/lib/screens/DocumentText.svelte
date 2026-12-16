@@ -2,7 +2,7 @@
 	import type { Inspection } from '$lib/engine';
 	import type { Block } from '$lib/highlight';
 	import { nextFinding } from '$lib/highlight';
-	import { addValue, isMine, session, toggleSpan } from '$lib/app.svelte';
+	import { isMine, session, toggleDecision } from '$lib/app.svelte';
 	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -138,9 +138,7 @@
 	 */
 	function toggleSelected() {
 		if (review.selected === null) return;
-		const finding = inspection.findings[review.selected];
-		if (isMine(finding)) addValue(path); // no-op unless something is typed
-		else toggleSpan(path, finding);
+		toggleDecision(path, inspection.findings[review.selected]);
 	}
 
 	function onKeydown(event: KeyboardEvent) {

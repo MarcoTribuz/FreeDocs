@@ -92,6 +92,8 @@ export const en = {
 	stopRemovingShort: () => "don't remove",
 	keepThisOne: () => 'keep this one',
 	keepThisOneFor: ({ value }) => `Keep this one occurrence of ${value}`,
+	removeThisOne: () => 'remove this one',
+	removeThisOneFor: ({ value }) => `Remove this one occurrence of ${value}`,
 	keepThisOneWhy: () =>
 		'Leave this one occurrence alone. Every other occurrence of the same value is still removed.',
 	addValueLabel: () => 'Also remove this value',
@@ -248,6 +250,7 @@ export const en = {
 	foundByYou: () => 'you asked for it',
 	foundBy: ({ detector }) => `rule: ${detector}`,
 	keepThisOccurrence: () => 'Keep this occurrence',
+	removeThisOccurrence: () => 'Remove this occurrence',
 	stopKeeping: () => 'Remove it after all',
 	keepEveryOne: ({ entity }) => `Keep every ${entity} in the document`,
 
