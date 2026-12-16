@@ -93,6 +93,8 @@
 	}
 </script>
 
+<!-- An id so the review's invite can open the run options right here. -->
+<div id="term-list" tabindex="-1" class="anchor">
 <Card padding="tight">
 	{#snippet header()}
 		<h3>{m.termsTitle()}</h3>
@@ -314,8 +316,12 @@
 		</Callout>
 	{/if}
 </Card>
+</div>
 
 <style>
+	.anchor:focus {
+		outline: none;
+	}
 	.hint {
 		margin-bottom: var(--space-3);
 	}

@@ -25,11 +25,19 @@
 		triggerClass?: string;
 		trigger: Snippet;
 		children: Snippet<[() => void]>;
+		/** Bindable, so a request from elsewhere in the window can open it. */
+		open?: boolean;
 	}
 
-	let { label, align = 'end', wide = false, triggerClass = '', trigger, children }: Props = $props();
-
-	let open = $state(false);
+	let {
+		label,
+		align = 'end',
+		wide = false,
+		triggerClass = '',
+		trigger,
+		children,
+		open = $bindable(false)
+	}: Props = $props();
 	let root: HTMLElement | undefined = $state();
 	let button: HTMLButtonElement | undefined = $state();
 	const panelId = $props.id();

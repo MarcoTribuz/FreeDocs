@@ -5,12 +5,15 @@
 		clearSpans,
 		dropValue,
 		loadPlaceholders,
+		pickNewTermsFile,
+		pickTermsFile,
 		saveValuesToTerms,
 		session,
 		summary,
 		valueSpread
 	} from '$lib/app.svelte';
 	import type { RemovalUse } from '$lib/engine';
+	import { showTermList } from '$lib/ui.svelte';
 	import { folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -424,7 +427,33 @@
 									{m.termsInviteSave({ count: typed.length })}
 								</Button>
 							{:else}
-								<p class="hint">{m.termsInviteOpen()}</p>
+								<!-- Straight to the file, then the run options open on the
+								     term list for the passphrase. -->
+								<div class="invite-actions">
+									<Button
+										size="sm"
+										variant="secondary"
+										icon="folder-open"
+										onclick={async () => {
+											if (await pickTermsFile()) showTermList();
+										}}
+									>
+										{m.termsOpen()}
+									</Button>
+									<Button
+										size="sm"
+										variant="secondary"
+										icon="plus"
+										onclick={async () => {
+											if (await pickNewTermsFile()) showTermList();
+										}}
+									>
+										{m.termsNew()}
+									</Button>
+								</div>
+								{#if session.termsPath}
+									<Button variant="link" onclick={showTermList}>{m.termsInviteOpen()}</Button>
+								{/if}
 							{/if}
 						</div>
 					{/if}
@@ -800,6 +829,11 @@
 		border-radius: var(--radius-2);
 		background: var(--accent-soft);
 		font-size: var(--text-sm);
+	}
+	.invite-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.invite p {
 		margin: 0 0 var(--space-2);

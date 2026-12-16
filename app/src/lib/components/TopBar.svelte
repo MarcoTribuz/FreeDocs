@@ -16,6 +16,7 @@
 	import Logo from './Logo.svelte';
 	import Popover from './Popover.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
+	import { ui } from '$lib/ui.svelte';
 
 	/**
 	 * The one bar across the top: brand, direction, steps, documents, settings and
@@ -60,6 +61,26 @@
 	}: Props = $props();
 
 	const m = $derived(i18n.m);
+
+	let optionsOpen = $state(false);
+	let menuOpen = $state(false);
+
+	// "Open a list" from the review's invite: open whichever panel holds the
+	// run options at this width, then bring the term list into view. The
+	// breakpoint is the one the bar's own CSS uses for the narrow menu.
+	let seen = ui.termList;
+	$effect(() => {
+		const asked = ui.termList;
+		if (asked === seen) return;
+		seen = asked;
+		if (window.matchMedia('(max-width: 56.25rem)').matches) menuOpen = true;
+		else optionsOpen = true;
+		requestAnimationFrame(() => {
+			const panel = document.getElementById('term-list');
+			panel?.scrollIntoView({ block: 'nearest' });
+			(panel?.querySelector<HTMLElement>('input') ?? panel)?.focus();
+		});
+	});
 
 	const locked = $derived<Partial<Record<Step, string>>>({
 		review: m.stepReviewLocked(),
@@ -281,7 +302,7 @@
 
 	{#if options}
 		<div class="wide-only">
-			<Popover triggerClass="bar-btn" align="end" wide>
+			<Popover triggerClass="bar-btn" align="end" wide bind:open={optionsOpen}>
 				{#snippet trigger()}
 					<span class="long">{m.runOptions()}</span><span class="short">{m.runOptionsShort()}</span>
 					<Icon name="chevron-down" size={14} />
@@ -295,7 +316,7 @@
 		<!-- Below 900px: direction, options and settings behind one button, as the
 		     approved narrow preview has it, so the bar keeps one line. -->
 		<div class="narrow-only">
-			<Popover label={m.settings()} triggerClass="bar-btn icon" align="end" wide>
+			<Popover label={m.settings()} triggerClass="bar-btn icon" align="end" wide bind:open={menuOpen}>
 				{#snippet trigger()}
 					<Icon name="menu" size={18} />
 				{/snippet}

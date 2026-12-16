@@ -1570,30 +1570,33 @@ export function termsBlocker(): 'file' | 'passphrase' | 'mismatch' | null {
 const TERMS_FILTER = () => [{ name: i18n.m.termsFilter(), extensions: ['fdterms'] }];
 
 /** Choose an existing list. Whatever was unlocked is locked first: one list at a time. */
-export async function pickTermsFile(): Promise<void> {
+/** Whether a file was chosen, so a caller can go on to the passphrase. */
+export async function pickTermsFile(): Promise<boolean> {
 	const chosen = await open({
 		multiple: false,
 		directory: false,
 		title: i18n.m.termsChooseFile(),
 		filters: TERMS_FILTER()
 	});
-	if (!chosen || Array.isArray(chosen)) return;
+	if (!chosen || Array.isArray(chosen)) return false;
 	await lockTerms();
 	session.termsPath = chosen;
 	session.termsCreating = false;
+	return true;
 }
 
 /** Name a new list. Nothing is written until the passphrase is given twice. */
-export async function pickNewTermsFile(): Promise<void> {
+export async function pickNewTermsFile(): Promise<boolean> {
 	const chosen = await save({
 		title: i18n.m.termsChooseNew(),
 		defaultPath: 'firm.fdterms',
 		filters: TERMS_FILTER()
 	});
-	if (!chosen) return;
+	if (!chosen) return false;
 	await lockTerms();
 	session.termsPath = chosen;
 	session.termsCreating = true;
+	return true;
 }
 
 /** Leave "new list" without creating it, back to whatever was remembered. */
