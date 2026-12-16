@@ -263,6 +263,7 @@
 					label={m.appearance()}
 					options={appearance}
 					value={theme.preference}
+					fill
 					onchange={(value) => theme.set(value)}
 				/>
 			</div>

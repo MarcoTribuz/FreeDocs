@@ -184,13 +184,6 @@
 					/>
 					{#if review.mode === 'document' && inspection.text}
 						{@const view = viewFor(path ?? '', inspection)}
-						<SegmentedControl
-							size="sm"
-							label={m.viewAsModel()}
-							options={readings}
-							value={review.asModel ? 'model' : 'original'}
-							onchange={(value) => (review.asModel = value === 'model')}
-						/>
 						<button
 							type="button"
 							class="fold"
@@ -237,6 +230,19 @@
 				{/if}
 
 				{#if review.mode === 'document'}
+					{#if inspection.text}
+						<!-- Centred over the page and full size, as in the approved
+						     preview: it changes what the page itself says, so it sits
+						     on the page rather than among the toolbar's switches. -->
+						<div class="reading">
+							<SegmentedControl
+								label={m.viewAsModel()}
+								options={readings}
+								value={review.asModel ? 'model' : 'original'}
+								onchange={(value) => (review.asModel = value === 'model')}
+							/>
+						</div>
+					{/if}
 					<article class="page on-page">
 						<DocumentText {path} {inspection} {placeholders} {focusAddValue} />
 					</article>
@@ -573,5 +579,10 @@
 		.open .detail {
 			transition: none;
 		}
+	}
+	.reading {
+		display: flex;
+		justify-content: center;
+		margin-bottom: var(--space-3);
 	}
 </style>

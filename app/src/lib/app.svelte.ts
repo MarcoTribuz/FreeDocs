@@ -1152,6 +1152,11 @@ export async function loadPlaceholders(path: string): Promise<void> {
 		};
 	} catch {
 		// See above: the values stay as they stand.
+	} finally {
+		// The preview re-reads the file, and the engine reports its stages like
+		// any other run; nothing cleared them here, so the bar stayed on screen
+		// at "step 3 of 3" long after the answer arrived.
+		session.stage = null;
 	}
 }
 

@@ -26,13 +26,15 @@
 		size?: 'sm' | 'md';
 		/** On the deep-green bar, which keeps its colours in both themes. */
 		tone?: 'surface' | 'bar';
+		/** Fill the container, segments sharing the width equally. */
+		fill?: boolean;
 		onchange: (value: T) => void;
 	}
 
-	let { options, value, label, size = 'md', tone = 'surface', onchange }: Props = $props();
+	let { options, value, label, size = 'md', tone = 'surface', fill = false, onchange }: Props = $props();
 </script>
 
-<div class="seg {size} {tone}" role="group" aria-label={label}>
+<div class="seg {size} {tone}" class:fill role="group" aria-label={label}>
 	{#each options as option (option.value)}
 		<button
 			type="button"
@@ -55,6 +57,13 @@
 		padding: 3px;
 		border-radius: var(--radius-2);
 		background: var(--bg-subtle);
+	}
+
+	.seg.fill {
+		display: flex;
+	}
+	.seg.fill button {
+		flex: 1 1 0;
 	}
 
 	button {
