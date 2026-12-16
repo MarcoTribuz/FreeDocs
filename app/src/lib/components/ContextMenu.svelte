@@ -84,8 +84,10 @@
 			role="menuitem"
 			tabindex="-1"
 			onclick={() => {
-				onclose();
+				// The action first: closing clears the caller's state, and an
+				// action reading it afterwards found nothing.
 				item.onselect();
+				onclose();
 			}}
 		>
 			{#if item.icon}<Icon name={item.icon} size={16} />{/if}

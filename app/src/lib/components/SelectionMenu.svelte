@@ -50,6 +50,7 @@
 </script>
 
 {#if menu}
+	{@const chosen = menu.value}
 	<ContextMenu
 		x={menu.x}
 		y={menu.y}
@@ -59,9 +60,9 @@
 				label: m.selectionAdd({ value: shown }),
 				icon: 'plus',
 				onselect: () => {
-					const value = menu?.value;
+					const value = chosen;
 					window.getSelection()?.removeAllRanges();
-					if (value) void addSelected(path, value);
+					void addSelected(path, value);
 				}
 			}
 		]}
