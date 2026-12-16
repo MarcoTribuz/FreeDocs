@@ -1724,10 +1724,16 @@ export async function unlockTerms(): Promise<void> {
 	session.termsBusy = true;
 	session.termsProblem = null;
 	try {
-		const held = session.termsCreating
+		const created = session.termsCreating;
+		const held = created
 			? await termsCreate(path, session.termsPassphrase)
 			: await termsUnlock(path, session.termsPassphrase);
 		session.termsUnlocked = true;
+		// A list made just now, or opened from the review's invite, is the
+		// person deciding that what they add belongs in a register: from here a
+		// value goes to the list, not to one document. Remembered like a choice
+		// made on the switch, and the switch still turns it back.
+		if (created || session.termsOffer) setAddScope('list');
 		session.termsCreating = false;
 		session.termsConfirm = '';
 		session.termsCount = held.count;
