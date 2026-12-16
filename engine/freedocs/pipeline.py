@@ -32,7 +32,7 @@ from pathlib import Path
 
 from .core.errors import MissingDependency
 from .core.findings import Finding
-from .core.overrides import Override, RemovalUse, TermsUse
+from .core.overrides import Override, RemovalUse, TermFound, TermsUse
 from .core.policy import Action, Policy, SurrogateAllocator, placeholder_labels
 from .core.stream import Edit, TextStream
 from .detect.llm_review import LlmReviewer, ReviewOutcome
@@ -107,6 +107,8 @@ class Inspection:
     terms: TermsUse | None = None
     #: What each value the caller typed did here. Values: the pipe only.
     removals: list[RemovalUse] = field(default_factory=list)
+    #: The term-list entries that matched here, by their own spelling.
+    terms_found: list[TermFound] = field(default_factory=list)
 
     @property
     def stream(self) -> TextStream:
@@ -540,6 +542,7 @@ class Scrubber:
             unmatched=self.overrides.unmatched(text),
             terms=self.overrides.terms_use(findings),
             removals=self.overrides.removal_use(text, findings),
+            terms_found=self.overrides.terms_found(findings),
         )
 
     def scrub(self, source: Path | FormatHandler) -> ScrubResult:

@@ -179,6 +179,18 @@ export const session = $state({
 	removedSpans: {} as Record<string, RemovedSpan[]>,
 	/** Values the user says to remove that no detector found, per file. */
 	extraValues: {} as Record<string, RemovedValue[]>,
+	/**
+	 * Where a typed value goes while a term list is in use: this document, or
+	 * the list. Remembered, because a person who keeps a register tends to keep
+	 * adding to it, and one who does not tends not to.
+	 */
+	addScope: 'document' as 'document' | 'list',
+	/**
+	 * Values offered to a term list just opened from the review's invite, shown
+	 * for confirmation once it is unlocked. Never added silently: an ordinary
+	 * word in a firm-wide list is removed from every document after.
+	 */
+	termsOffer: null as null | { path: string; values: RemovedValue[] },
 	/** What is typed in the "also remove" box, per file, before it is added. */
 	pending: {} as Record<string, string>,
 	/**
@@ -1281,6 +1293,13 @@ export function clearSpans(path: string): void {
 export function addValue(path: string): void {
 	const value = (session.pending[path] ?? '').trim();
 	if (!value) return;
+	if (session.addScope === 'list' && termsInUse()) {
+		session.pending = { ...session.pending, [path]: '' };
+		void changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
+			done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
+		);
+		return;
+	}
 	const current = session.extraValues[path] ?? [];
 	if (!current.some((item) => item.value === value)) {
 		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
@@ -1318,6 +1337,31 @@ export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
 		{ add: values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })) },
 		(done) => (done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere())
 	);
+	if (session.termsProblem || !termsInUse()) return;
+	// Moved, not copied: the list removes them now, and a typed copy beside it
+	// read "already inside a longer value", which was false. Only while the list
+	// is in use - otherwise dropping them would stop them being removed at all.
+	const saved = new Set(values.map((item) => item.value));
+	const next: Record<string, RemovedValue[]> = {};
+	for (const [file, items] of Object.entries(session.extraValues)) {
+		next[file] = items.filter((item) => !saved.has(item.value));
+	}
+	session.extraValues = next;
+	await reinspectAll();
+}
+
+/** Change one entry's type: removed and added again in one save. */
+export async function retypeTerm(value: string, entity: string): Promise<void> {
+	await changeTerms({ remove: [value], add: [{ value, entity }] }, () =>
+		i18n.m.termsRetyped({ value })
+	);
+}
+
+const SCOPE_KEY = 'freedocs.add-scope';
+
+export function setAddScope(scope: 'document' | 'list'): void {
+	session.addScope = scope;
+	if (browserStorage()) safeWrite(SCOPE_KEY, scope);
 }
 
 export function dropValue(path: string, value: string): void {
@@ -1542,6 +1586,7 @@ const TERMS_KEY = 'freedocs.terms';
  * has since moved is refused with its own message when the person tries.
  */
 function applyRememberedTerms(): void {
+	if (browserStorage() && safeRead(SCOPE_KEY) === 'list') session.addScope = 'list';
 	if (!browserStorage() || !termsAvailable()) return;
 	const remembered = safeRead(TERMS_KEY);
 	if (remembered) session.termsPath = remembered;

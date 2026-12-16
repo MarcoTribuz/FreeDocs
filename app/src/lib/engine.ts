@@ -184,6 +184,15 @@ export interface RemovalUse {
 	present: boolean;
 }
 
+/** A term-list entry that matched here. Absent entries are named nowhere. */
+export interface TermFound {
+	value: string;
+	entity: string;
+	removed: number;
+	/** Engine offset (code points) of the first occurrence. */
+	first: number;
+}
+
 /** `ANCHOR_ROLES` in `formats/base.py`: closed, so the window translates it. */
 export interface Role {
 	role: string;
@@ -246,6 +255,8 @@ export interface Inspection {
 	warning_parts?: ({ brief: string; parts: string[] } | null)[];
 	/** What each value the person typed did here. Values: never logged. */
 	removals?: RemovalUse[];
+	/** Term-list entries that removed something here, by their own spelling. */
+	terms_found?: TermFound[];
 	/** How many pages `render_page` can draw. Present only for a format that has them. */
 	pages?: number;
 	/** Present only when the term list was used. See `TermsUse`. */

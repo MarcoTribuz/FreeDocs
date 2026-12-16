@@ -7,13 +7,18 @@
 		loadPlaceholders,
 		pickNewTermsFile,
 		pickTermsFile,
+		removeTerm,
+		retypeTerm,
 		saveValuesToTerms,
 		session,
+		setAddScope,
+		termsInUse,
 		summary,
 		valueSpread
 	} from '$lib/app.svelte';
 	import type { RemovalUse } from '$lib/engine';
 	import { showTermList } from '$lib/ui.svelte';
+	import TermTypeSelect from '$lib/components/TermTypeSelect.svelte';
 	import { folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -78,10 +83,25 @@
 	const usage = $derived(new Map((inspection?.removals ?? []).map((use) => [use.value, use])));
 	/** The finding at a typed value's first occurrence: the engine's offsets. */
 	function firstOf(use: RemovalUse | undefined): number | null {
-		if (!use || use.first === null || !inspection) return null;
-		const index = inspection.findings.findIndex((finding) => finding.start === use.first);
+		return use ? indexAt(use.first) : null;
+	}
+	function indexAt(start: number | null): number | null {
+		if (start === null || !inspection) return null;
+		const index = inspection.findings.findIndex((finding) => finding.start === start);
 		return index === -1 ? null : index;
 	}
+	/** The list's entries that matched here; only while the list is in use. */
+	const listOn = $derived(termsInUse());
+	const listed = $derived(listOn ? (inspection?.terms_found ?? []) : []);
+	const scopes = $derived([
+		{ value: 'document' as const, label: m.addScopeDocument() },
+		{ value: 'list' as const, label: m.addScopeList() }
+	]);
+	/** Values the person unticked in the offer; the rest are added. */
+	let unticked = $state<Set<string>>(new Set());
+	const offered = $derived(
+		(session.termsOffer?.values ?? []).filter((item) => !unticked.has(item.value))
+	);
 
 	const surfaces = $derived([
 		{ value: 'pages' as const, label: m.viewPages() },
@@ -340,6 +360,18 @@
 			     the person reading the preview is the only one who can add what it
 			     missed — and the engine, not this window, decides what happens to it. -->
 			<div class="add">
+				{#if listOn}
+					<!-- Only with a list in use: the choice does not exist without one.
+					     Remembered, see `session.addScope`. -->
+					<SegmentedControl
+						size="sm"
+						fill
+						label={m.addScopeLabel()}
+						options={scopes}
+						value={session.addScope}
+						onchange={setAddScope}
+					/>
+				{/if}
 				<div class="addrow">
 					<div class="grow">
 					<TextField
@@ -358,7 +390,60 @@
 						{m.add()}
 					</Button>
 				</div>
-				{#if typed.length}
+				{#if session.termsOffer && session.termsUnlocked && session.termsOffer.path === path}
+					<!-- The list was opened from the invite, for these values. Offered,
+					     never added silently: an ordinary word in a firm-wide list is
+					     removed from every document after. -->
+					<div class="invite">
+						<p><strong>{m.termsOfferTitle({ count: session.termsOffer.values.length })}</strong></p>
+						<p>{m.termsOfferBody()}</p>
+						<ul class="offer">
+							{#each session.termsOffer.values as item (item.value)}
+								<li>
+									<label>
+										<input
+											type="checkbox"
+											checked={!unticked.has(item.value)}
+											onchange={() => {
+												const next = new Set(unticked);
+												if (next.has(item.value)) next.delete(item.value);
+												else next.add(item.value);
+												unticked = next;
+											}}
+										/>
+										<span class="mono">{item.value}</span>
+									</label>
+								</li>
+							{/each}
+						</ul>
+						<div class="invite-actions">
+							<Button
+								size="sm"
+								loading={session.termsBusy}
+								disabled={offered.length === 0}
+								onclick={async () => {
+									await saveValuesToTerms(offered);
+									session.termsOffer = null;
+									unticked = new Set();
+								}}
+							>
+								{m.termsOfferConfirm({ count: offered.length })}
+							</Button>
+							<Button
+								size="sm"
+								variant="ghost"
+								onclick={() => {
+									session.termsOffer = null;
+									unticked = new Set();
+								}}
+							>
+								{m.notNow()}
+							</Button>
+						</div>
+					</div>
+				{/if}
+
+				{#if typed.length || listed.length}
 					<!-- Where what was typed went. "Add" used to clear the field and
 					     re-read the file with nothing on screen to say what it did; a
 					     value that matched nothing looked exactly like one that worked. -->
@@ -410,10 +495,45 @@
 									{/if}
 								</li>
 							{/each}
+							{#each listed as term (term.value)}
+								{@const target = indexAt(term.first)}
+								<!-- An entry of the firm's list that matched here: retyped or
+								     taken out of the list from where the person is looking. -->
+								<li>
+									<div class="typed-row">
+										<button
+											type="button"
+											class="typed-value"
+											disabled={target === null}
+											onclick={() => (review.jump = target)}
+										>
+											<span class="mono">{term.value}</span>
+											<span class="typed-state">
+												<span class="badge">{m.termBadge()}</span>
+												{m.addedRemoved({ count: term.removed })}
+											</span>
+										</button>
+										<Button
+											variant="ghost"
+											size="sm"
+											icon="x"
+											label={m.termsRemoveOne({ value: term.value })}
+											disabled={session.termsBusy}
+											onclick={() => removeTerm(term.value)}
+										/>
+									</div>
+									<TermTypeSelect
+										value={term.entity}
+										of={term.value}
+										disabled={session.termsBusy}
+										onchange={(entity) => retypeTerm(term.value, entity)}
+									/>
+								</li>
+							{/each}
 						</ul>
 					</section>
 
-					{#if session.mode !== 'text' && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
+					{#if session.mode !== 'text' && !(session.termsOffer && session.termsUnlocked) && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
 						<!-- A list typed again for every document is a register. The
 						     encrypted term list is where a register belongs. -->
 						<div class="invite">
@@ -435,6 +555,7 @@
 										variant="secondary"
 										icon="folder-open"
 										onclick={async () => {
+											if (path) session.termsOffer = { path, values: [...typed] };
 											if (await pickTermsFile()) showTermList();
 										}}
 									>
@@ -445,6 +566,7 @@
 										variant="secondary"
 										icon="plus"
 										onclick={async () => {
+											if (path) session.termsOffer = { path, values: [...typed] };
 											if (await pickNewTermsFile()) showTermList();
 										}}
 									>
@@ -829,6 +951,27 @@
 		border-radius: var(--radius-2);
 		background: var(--accent-soft);
 		font-size: var(--text-sm);
+	}
+	.add :global(.seg) {
+		margin-bottom: var(--space-2);
+	}
+	.badge {
+		margin-right: var(--space-1);
+		padding: 0 var(--space-1);
+		border-radius: var(--radius-1);
+		background: var(--accent-soft);
+		color: var(--accent-text, var(--text));
+		font-weight: var(--weight-semibold);
+	}
+	.offer {
+		margin: 0 0 var(--space-2);
+		padding: 0;
+		list-style: none;
+	}
+	.offer label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.invite-actions {
 		display: flex;

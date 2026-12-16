@@ -240,6 +240,16 @@ export interface Messages {
 	termsInviteSave(a: { count: number }): string;
 	termsInviteOpen(): string;
 	showFiles(a: { count: number }): string;
+	addScopeDocument(): string;
+	addScopeList(): string;
+	addScopeLabel(): string;
+	termBadge(): string;
+	termsRetyped(a: { value: string }): string;
+	termType(a: { value: string }): string;
+	termsOfferTitle(a: { count: number }): string;
+	termsOfferBody(): string;
+	termsOfferConfirm(a: { count: number }): string;
+	notNow(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

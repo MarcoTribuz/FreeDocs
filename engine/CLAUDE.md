@@ -270,6 +270,9 @@ the sentence without the list; `warning_parts` carries it aligned with
 `warnings`, so the preview folds thirty-seven part names behind a toggle while
 the report and the console keep the whole sentence. The handler writes both
 forms — the window cutting a list out of English would be a rule about wording.
+`terms_found` names the term-list entries that matched here, by their own
+spelling and type, so the window can retype one or drop it from the list beside
+the document; an entry that matched nothing is still named nowhere.
 
 **One read-and-detect path, used by the preview and the scrub.**
 `Scrubber.read` and `Scrubber.detect_in` replaced a second copy of those stages

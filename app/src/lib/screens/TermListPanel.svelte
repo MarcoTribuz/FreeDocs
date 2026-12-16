@@ -10,6 +10,7 @@
 		lockTerms,
 		passphraseMinimum,
 		pickNewTermsFile,
+		retypeTerm,
 		pickTermsFile,
 		refreshTerms,
 		rekeyBlocker,
@@ -28,6 +29,7 @@
 	import Callout from '$lib/components/Callout.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Select from '$lib/components/Select.svelte';
+	import TermTypeSelect from '$lib/components/TermTypeSelect.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 
 	/**
@@ -80,10 +82,6 @@
 				? m.termsMismatch()
 				: undefined
 	);
-
-	function entityLabel(name: string): string {
-		return name === 'OTHER' ? m.termsEntityUnspecified() : (m.entity[name]?.() ?? name);
-	}
 
 	/** A search asks the engine again; a keystroke per request is fine at 10 000 entries. */
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -210,7 +208,12 @@
 				{#each session.termsShown as term (term.value)}
 					<li>
 						<code>{term.value}</code>
-						<span class="entity">{entityLabel(term.entity)}</span>
+						<TermTypeSelect
+							value={term.entity}
+							of={term.value}
+							disabled={session.termsBusy}
+							onchange={(entity) => retypeTerm(term.value, entity)}
+						/>
 						<Button
 							variant="ghost"
 							size="sm"
@@ -397,10 +400,6 @@
 		font-size: var(--text-sm);
 	}
 
-	.entity {
-		font-size: var(--text-xs);
-		color: var(--text-2);
-	}
 
 	.error {
 		font-size: var(--text-sm);

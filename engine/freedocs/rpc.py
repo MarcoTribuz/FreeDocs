@@ -1831,6 +1831,13 @@ def _inspection_payload(
         {"value": r.value, "removed": r.removed, "first": r.first, "present": r.present}
         for r in inspection.removals
     ]
+    # The list's entries that matched, by their own spelling and type, so the
+    # window can retype one or drop it from the list beside the document.
+    # Matched ones only: see `Override.terms_found`.
+    payload["terms_found"] = [
+        {"value": t.value, "entity": t.entity, "removed": t.removed, "first": t.first}
+        for t in inspection.terms_found
+    ]
     if inspection.terms is not None:
         payload["terms"] = {
             "loaded": inspection.terms.loaded,
