@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goTo, pickFiles, session, totalFindings } from '$lib/app.svelte';
+	import { goTo, pickFiles, session, setMode, totalFindings } from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -89,6 +89,18 @@
 	{#if session.caps}<p class="formats">{session.caps.formats.join(' · ')}</p>{/if}
 </button>
 
+<!--
+	The second way in. Pasting text was a third mode beside Remove and Put back,
+	which made a source of the document look like a direction of the task; it is
+	the same scrub, so it is offered where the document is chosen. The session
+	still switches to text mode, because the review borrows `files` for the paste.
+-->
+<div class="paste">
+	<Button variant="secondary" icon="file-text" onclick={() => setMode('text')}>
+		{m.modeText()}
+	</Button>
+</div>
+
 {#if session.files.length}
 	<div class="next">
 		<Button variant="primary" icon="arrow-right" onclick={() => goTo('review')}>
@@ -144,6 +156,12 @@
 		gap: var(--space-2);
 		flex-wrap: wrap;
 		margin-bottom: var(--space-4);
+	}
+
+	.paste {
+		display: flex;
+		justify-content: center;
+		margin-top: var(--space-3);
 	}
 
 	.dropzone {
