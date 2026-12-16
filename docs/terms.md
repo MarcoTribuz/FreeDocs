@@ -68,7 +68,10 @@ half of the new one.
   order they are in.
 - Each entry has an entity type, `OTHER` by default. The type decides the
   placeholder family: `ORGANISATION` gives `[ORGANISATION_1]`, `OTHER` gives
-  `[REDACTED_1]`.
+  `[REDACTED_1]`. It decides nothing else: an entry filed as a job title, a
+  date, a postcode or an age is removed like any other. Those four types are
+  only flagged when a *detector* finds them, because none identifies anybody
+  alone; a value on the list was put there by a person who already decided.
 - 2 to 500 characters, no line breaks or tabs, at most 10 000 entries. The last
   limit is measured: 10 000 entries against a 200-page document is 1.3 seconds a
   preview, and 500 entries is 65 ms.

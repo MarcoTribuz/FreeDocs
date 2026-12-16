@@ -575,13 +575,20 @@ class Scrubber:
             # Two sources, one mechanism, and the discipline is the same for
             # both: an allowance is a count granted by something that named the
             # occurrence. A person naming one in the preview is the original
-            # case; the suppression passes are the second, and they name spans
+            # case - and a person removing one listed occurrence leaves its
+            # listed siblings, which is the same case named the other way round;
+            # the suppression passes are the second, and they name spans
             # too. Nothing else may add to this list - see
             # `DetectorRegistry.detect_with_suppressions` for the three places
             # that drop a finding without leaving anything behind.
             kept=[
                 *(kept.text for kept in self.overrides.keep),
                 *(entry.finding.text for entry in inspection.suppressed),
+                # Listed siblings of an occurrence removed by span: each was
+                # shown at its own row and left there by the same person.
+                *self.overrides.spared(
+                    d.finding for d in decisions if d.action not in _REWRITING_ACTIONS
+                ),
             ],
         )
 

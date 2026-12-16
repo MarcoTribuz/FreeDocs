@@ -951,6 +951,22 @@ Four decisions, each of which has a failure it prevents:
   re-binds the `Scrubber` per file. Without it the second file of a batch is
   checked against the first file's spans and fails as stale — the check working on
   a question nobody asked.
+- **A person's removal is a removal, whatever the type.** `Policy.action_for`
+  answers `Layer.HUMAN` before it looks at the type. A term filed as `JOB_TITLE`
+  came back `REPORT` — flagged, left in the document, and absent from `removed`,
+  so stage 6 never searched for it. `REPORT_ONLY` limits what a *detector* may
+  delete on its own authority; the type a person filed a value under picks the
+  placeholder and nothing else. It also beats a per-type `KEEP`, the narrower
+  instruction winning as a kept span does against a removed value.
+- **A listed occurrence the policy left in place can be removed by span.**
+  `remove_spans` is `keep_spans` the other way round, for a flagged value or a
+  type the caller keeps: the preview listed it, so it has a coordinate, and
+  removing it by value would take every occurrence. It carries its text and a
+  stale one is refused like a stale keep. A keep and a removal on the same
+  characters is refused at parse time, since neither is narrower. Removing one of
+  three flagged occurrences puts the value in `removed` and leaves two listed
+  siblings in the output; `Override.spared` grants those as allowances — see
+  *Stage 6 needed an allowance*.
 
 **The term list is the persistent half of `remove`, and there is deliberately
 no persistent half of `keep`.** `core/terms.py` holds a firm's client register
@@ -1004,7 +1020,14 @@ governing-law clause, and removed a company name and left the identical
 lowercase word that is an ordinary verb. Both were correct decisions that stage
 6 had no way to hear about.
 
-The list may not grow past those two. Findings are dropped in three other places
+A person removing one listed occurrence by span is the first source seen from
+the other side, not a third: the value's other occurrences that the preview
+*listed* and the policy left in place were each shown at their own row and left
+there by the same person. `Override.spared` counts findings, never the value's
+copies, so a copy no layer listed is still a survivor and still refused —
+`test_an_unlisted_copy_of_the_value_is_still_a_leak` pins it.
+
+The list may not grow past those. Findings are dropped in three other places
 and none leaves characters in the output — `drop_unconfirmed_structured` throws
 away a claim a checksum refused, which is a value nothing removed anywhere;
 `resolve_overlaps` throws away the loser of a contest whose winner covers the

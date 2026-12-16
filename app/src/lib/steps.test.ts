@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding } from './engine';
-import { ORDER, keptSpanFor, reachable } from './steps';
+import { ORDER, keptSpanFor, reachable, removedSpanFor } from './steps';
 
 const nothing = { files: 0, results: 0, restored: false, textScrubbed: false };
 
@@ -54,6 +54,31 @@ describe('keptSpanFor', () => {
 			start: 2,
 			end: 7,
 			text: 'Mario',
+			path: 'pasted.txt'
+		});
+	});
+});
+
+describe('removedSpanFor', () => {
+	it('sends the engine offsets and the finding\'s own type', () => {
+		// A flagged job title after an emoji: the trap is the same as for a keep.
+		const finding: Finding = {
+			start: 2,
+			end: 19,
+			entity: 'JOB_TITLE',
+			action: 'report',
+			confidence: 0.9,
+			detector: 'gliner2:job title',
+			layer: 'L2',
+			country: null,
+			part: 'pasted.txt',
+			text: 'Direttore Vendite'
+		};
+		expect(removedSpanFor('pasted.txt', finding)).toEqual({
+			start: 2,
+			end: 19,
+			text: 'Direttore Vendite',
+			entity: 'JOB_TITLE',
 			path: 'pasted.txt'
 		});
 	});

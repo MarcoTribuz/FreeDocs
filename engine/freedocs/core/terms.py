@@ -37,7 +37,7 @@ import csv
 import io
 import json
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import sealed
@@ -154,7 +154,10 @@ def with_terms(override: Override, terms: TermList | None) -> Override:
     """
     if terms is None or not terms.terms:
         return override
-    return Override(keep=override.keep, remove=(*terms.removals(), *override.remove))
+    # `replace`, not a constructor call naming fields: a field added to
+    # `Override` later (`remove_spans` was one) would otherwise be dropped here
+    # exactly when a term list is in use.
+    return replace(override, remove=(*terms.removals(), *override.remove))
 
 
 def check_term(term: Term) -> Term:

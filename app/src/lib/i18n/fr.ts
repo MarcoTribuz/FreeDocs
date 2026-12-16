@@ -91,6 +91,8 @@ export const fr = {
 	stopRemovingShort: () => 'ne pas supprimer',
 	keepThisOne: () => 'garder celle-ci',
 	keepThisOneFor: ({ value }) => `Garder cette occurrence de ${value}`,
+	removeThisOne: () => 'supprimer celle-ci',
+	removeThisOneFor: ({ value }) => `Supprimer cette occurrence de ${value}`,
 	keepThisOneWhy: () =>
 		'Laisse cette seule occurrence. Toutes les autres occurrences de la même valeur sont ' +
 		'supprimées quand même.',
@@ -258,6 +260,7 @@ export const fr = {
 	foundByYou: () => 'vous l\'avez demandée',
 	foundBy: ({ detector }) => `règle : ${detector}`,
 	keepThisOccurrence: () => 'Garder cette occurrence',
+	removeThisOccurrence: () => 'Supprimer cette occurrence',
 	stopKeeping: () => 'La supprimer finalement',
 	keepEveryOne: ({ entity }) => `Garder chaque ${entity} du document`,
 

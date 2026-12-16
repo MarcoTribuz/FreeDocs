@@ -1343,7 +1343,9 @@ def _override_from(params: dict[str, Any]) -> Override:
     for both would make "this Zurich is fine" mean "no location is confidential".
     """
     try:
-        return parse_override(params.get("keep_spans"), params.get("remove"))
+        return parse_override(
+            params.get("keep_spans"), params.get("remove"), params.get("remove_spans")
+        )
     except ValueError as exc:
         raise RpcError(INVALID_REQUEST, str(exc)) from exc
 

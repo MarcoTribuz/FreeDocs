@@ -689,6 +689,42 @@ def test_a_stale_kept_span_is_refused_rather_than_reinterpreted(session: Session
     assert "re-inspect" in response["error"]["message"]
 
 
+def test_a_named_value_filed_as_a_quasi_identifier_is_removed(session: Session, document: Path):
+    """The reported bug, over the pipe: a JOB_TITLE value came back flagged."""
+    found = result_of(
+        session,
+        "inspect",
+        path=str(document),
+        remove=[{"value": "Scheda cliente", "entity": "JOB_TITLE"}],
+    )
+    added = [f for f in found["findings"] if f["detector"] == "human"]
+    assert [f["action"] for f in added] == ["redact"]
+
+
+def test_a_removed_span_is_one_occurrence_and_removed(session: Session, document: Path):
+    """The mirror of ``keep_spans``: "remove this one" from a listed row."""
+    found = result_of(
+        session,
+        "inspect",
+        path=str(document),
+        remove_spans=[{"start": 0, "end": 14, "text": "Scheda cliente", "entity": "JOB_TITLE"}],
+    )
+    added = [f for f in found["findings"] if f["detector"] == "human"]
+    assert [(f["start"], f["end"], f["action"]) for f in added] == [(0, 14, "redact")]
+
+
+def test_a_stale_removed_span_is_refused(session: Session, document: Path):
+    """Honouring it would remove whatever moved there and leave the value."""
+    response = call(
+        session,
+        "inspect",
+        path=str(document),
+        remove_spans=[{"start": 0, "end": 6, "text": "Milano"}],
+    )
+    assert response["error"]["code"] == INVALID_REQUEST
+    assert "re-inspect" in response["error"]["message"]
+
+
 def test_an_unknown_entity_on_a_removal_is_refused(session: Session, document: Path):
     response = call(
         session, "inspect", path=str(document), remove=[{"value": "x", "entity": "NOPE"}]
