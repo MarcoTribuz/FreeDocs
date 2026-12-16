@@ -248,7 +248,10 @@ be a second answer to "where is this value" that could disagree with the
 redaction. The picture is the unredacted page, so it is `include_text`'s
 exposure: down the pipe only, read through the extraction cache (a scan is not
 OCRed again to be drawn) and never kept. A format without pages is refused, not
-approximated — a Word document has none until Word lays it out.
+approximated — a Word document has none until Word lays it out. The answer also carries the
+page's text as positioned runs (`page_runs`, the same `char_boxes`), which the
+window lays invisibly over the picture so a value no layer found can be
+selected where it is seen and added from a right-click.
 
 **The preview's `roles` say which text is not the page.** A slide's extraction
 carries each shape's name between its paragraphs, and alt text, link targets and

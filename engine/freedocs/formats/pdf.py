@@ -1077,6 +1077,36 @@ def span_rects(
     return rects
 
 
+def page_runs(stream: TextStream, index: int) -> list[tuple[float, float, float, float, str]]:
+    """The text of one page and where each run of it sits, for a selectable layer.
+
+    One entry per anchor - a span of one font on one line, or one OCR'd word -
+    with the box around its characters, in page points, top-left origin. Read
+    from the same ``char_boxes`` as ``span_rects``, so a selection lands on the
+    characters a removal would blank. Superset of the findings, like the picture
+    it lies over: down the pipe only.
+    """
+    runs: list[tuple[float, float, float, float, str]] = []
+    for anchor in stream.anchors:
+        locator = anchor.locator
+        if not isinstance(locator, PdfSpanLocator) or locator.page != index:
+            continue
+        boxes = locator.char_boxes
+        text = stream.text[anchor.start : anchor.end]
+        if not boxes or not text.strip():
+            continue
+        runs.append(
+            (
+                min(box[0] for box in boxes),
+                min(box[1] for box in boxes),
+                max(box[2] for box in boxes),
+                max(box[3] for box in boxes),
+                text,
+            )
+        )
+    return runs
+
+
 def add_placeholder_redaction(
     page: pymupdf.Page,
     rect: pymupdf.Rect,

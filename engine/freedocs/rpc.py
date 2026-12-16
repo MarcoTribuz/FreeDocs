@@ -106,6 +106,7 @@ from .formats.pdf import (
     ScannedPdfNotSupported,
     adopt_tesseract,
     ocr_unavailable_reason,
+    page_runs,
     render_page,
     span_rects,
     tesseract_binary,
@@ -952,6 +953,10 @@ class Session:
             "rects": [
                 [list(rect) for rect in span_rects(stream, span, page - 1)] for span in spans
             ],
+            # The page's text, positioned, so the window can lay a selectable
+            # layer over the picture: a value no layer found is then selected
+            # where it is seen and removed from the right-click menu.
+            "text": [list(run) for run in page_runs(stream, page - 1)],
         }
 
     def _inspected_file(self, params: dict[str, Any]) -> tuple[Path, Scrubber, Extraction, Any]:

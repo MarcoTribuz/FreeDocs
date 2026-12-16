@@ -215,6 +215,15 @@ unredacted page: a blob URL in memory, revoked when the pane goes, which is the
 one reason the CSP gained `img-src 'self' blob:`. The review's keys are
 `lib/keys.ts`, shared by both surfaces so the two cannot drift.
 
+**A selection is a value to add, and the window decides only that it is one.**
+Both surfaces carry selectable text — the extracted text, and on a PDF page an
+invisible layer of the engine's own runs over the picture — and a right-click
+on a selection offers one thing: add it to the values to remove, where the
+sidebar's switch says (`SelectionMenu`, `addSelected`). `lib/selection.ts`
+collapses whitespace and skips a value already being removed; the engine
+matches it and reports what it found. Off in the model's view, where a
+selection would hold placeholders.
+
 **Text that is not the page is labelled.** The engine's `roles` (a shape's
 name, alt text, a link's address, OCR'd picture text) are cut into their own
 blocks by `blocks()` and drawn smaller with their name in words; `tidy` folds

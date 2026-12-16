@@ -11,3 +11,20 @@ export function selectedValue(raw: string, max = 500): string | null {
 	if (!value || [...value].length > max) return null;
 	return value;
 }
+
+/**
+ * Whether a selected value is already being removed, so the menu has nothing
+ * to offer. Compared without case, as the engine matches a removal; a flagged
+ * or kept value is not removed, so selecting one still offers it.
+ */
+export function alreadyRemoved(
+	value: string,
+	findings: { text: string; action: string }[]
+): boolean {
+	const wanted = value.toLocaleLowerCase();
+	return findings.some(
+		(finding) =>
+			(finding.action === 'redact' || finding.action === 'surrogate') &&
+			finding.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === wanted
+	);
+}

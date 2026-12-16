@@ -891,6 +891,8 @@ export interface RenderedPage {
 	png: string;
 	/** One list per span sent, in order: one rectangle per line it covers. */
 	rects: [number, number, number, number][][];
+	/** The page's text, one run per entry with its box, for a selectable layer. */
+	text?: [number, number, number, number, string][];
 }
 
 /**

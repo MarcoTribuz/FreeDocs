@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
 	/**
 	 * A PDF shown as its pages, each finding outlined where it sits.
 	 *
@@ -43,6 +44,8 @@
 		height: number;
 		/** Finding index -> its rectangles on this page. */
 		rects: Map<number, Rect[]>;
+		/** The page's text runs, for the selectable layer over the picture. */
+		text: [number, number, number, number, string][];
 		/** The inspection the rectangles were asked for. */
 		for: Inspection;
 	}
@@ -102,6 +105,7 @@
 				width: answer.width,
 				height: answer.height,
 				rects,
+				text: answer.text ?? [],
 				for: current
 			};
 			if (page === 1) ratio = answer.height / answer.width;
@@ -132,7 +136,8 @@
 			{ rootMargin: '800px 0px' }
 		);
 		observer.observe(node);
-		return { destroy: () => observer.disconnect() };
+		// A redraw replaces the runs: fit again once they are in the page.
+		return { update: () => requestAnimationFrame(fit), destroy: () => observer.disconnect() };
 	}
 
 	onDestroy(() => {
@@ -220,6 +225,31 @@
 	});
 
 	const keysId = $props.id();
+
+	/**
+	 * Size each run of the text layer to the characters under it: the font from
+	 * the run's height, then stretched to its width, so a selection covers what
+	 * the picture shows. Measured against the page as drawn, and again when the
+	 * page is resized; one observer per page, not one per run.
+	 */
+	function fitText(node: HTMLElement, _runs: unknown) {
+		const fit = () => {
+			const width = node.clientWidth;
+			if (!width) return;
+			for (const span of node.querySelectorAll<HTMLElement>('span')) {
+				const height = Number(span.dataset.h) * width;
+				span.style.fontSize = `${height * 0.9}px`;
+				span.style.transform = '';
+				const natural = span.offsetWidth;
+				const target = Number(span.dataset.w) * width;
+				if (natural > 0) span.style.transform = `scaleX(${target / natural})`;
+			}
+		};
+		fit();
+		const observer = new ResizeObserver(fit);
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	}
 </script>
 
 {#if offPage}
@@ -250,6 +280,18 @@
 		>
 			{#if sheet}
 				<img src={sheet.url} alt={m.pageImage({ page, pages })} draggable="false" />
+				<!-- The page's text, invisible over the picture where each run is
+				     drawn, so a value no layer found can be selected where it is
+				     seen. Hidden from assistive technology: the extracted text view
+				     is the readable form, and this would read every page twice. -->
+				<div class="textlayer" aria-hidden="true" use:fitText={sheet.text}>
+					{#each sheet.text as run, r (r)}<span
+							style:left={pct(run[0] / sheet.width)}
+							style:top={pct(run[1] / sheet.height)}
+							data-w={(run[2] - run[0]) / sheet.width}
+							data-h={(run[3] - run[1]) / sheet.width}>{run[4]}</span
+						>{' '}{/each}
+				</div>
 				{#each byPage.get(page) ?? [] as index (index)}
 					{@const finding = inspection.findings[index]}
 					{@const kept = keptSpan(index)}
@@ -301,6 +343,8 @@
 
 <p class="sr-only" id={keysId}>{m.keyboardHelp()}</p>
 
+<SelectionMenu within={container} {path} {inspection} enabled={!placeholders} />
+
 <style>
 	.off {
 		margin: 0 auto var(--space-3);
@@ -327,6 +371,24 @@
 		width: 100%;
 		height: 100%;
 		user-select: none;
+	}
+	.textlayer {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		line-height: 1;
+		color: transparent;
+		font-family: sans-serif;
+	}
+	.textlayer span {
+		position: absolute;
+		white-space: pre;
+		transform-origin: 0 0;
+		cursor: text;
+	}
+	.textlayer ::selection {
+		background: rgb(47 158 121 / 0.35);
+		color: transparent;
 	}
 	.loading {
 		padding: var(--space-6);

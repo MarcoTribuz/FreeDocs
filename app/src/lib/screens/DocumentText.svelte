@@ -3,15 +3,8 @@
 	import type { Block } from '$lib/highlight';
 	import { nextFinding, tidy } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
-	import {
-		addSelectedToTerms,
-		isMine,
-		removeSelected,
-		session,
-		toggleDecision
-	} from '$lib/app.svelte';
-	import { selectedValue } from '$lib/selection';
-	import ContextMenu, { type MenuItem } from '$lib/components/ContextMenu.svelte';
+	import { isMine, session, toggleDecision } from '$lib/app.svelte';
+	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
 	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -198,50 +191,6 @@
 
 	const keysId = $props.id();
 
-	/**
-	 * Right-click on a selection: remove it from this document, or save it to
-	 * the term list when one is unlocked. Only on the original text - in the
-	 * model's view a selection holds placeholders, which are not values. With
-	 * nothing selected the webview's own menu is left alone.
-	 */
-	let menu = $state<{ x: number; y: number; value: string } | null>(null);
-	function onContextMenu(event: MouseEvent): void {
-		if (placeholders) return;
-		const selection = window.getSelection();
-		if (!selection || selection.isCollapsed || !container) return;
-		const range = selection.getRangeAt(0);
-		if (!container.contains(range.commonAncestorContainer)) return;
-		const value = selectedValue(selection.toString(), session.caps?.term_max_characters);
-		if (!value) return;
-		event.preventDefault();
-		menu = { x: event.clientX, y: event.clientY, value };
-	}
-	const menuItems = $derived.by((): MenuItem[] => {
-		if (!menu) return [];
-		const value = menu.value;
-		const shown = value.length > 40 ? `${value.slice(0, 39)}…` : value;
-		const items: MenuItem[] = [
-			{
-				label: m.selectionRemove({ value: shown }),
-				icon: 'x',
-				onselect: () => {
-					window.getSelection()?.removeAllRanges();
-					removeSelected(path, value);
-				}
-			}
-		];
-		if (session.termsUnlocked && session.mode !== 'text') {
-			items.push({
-				label: m.selectionToTerms({ value: shown }),
-				icon: 'plus',
-				onselect: () => {
-					window.getSelection()?.removeAllRanges();
-					void addSelectedToTerms(value);
-				}
-			});
-		}
-		return items;
-	});
 </script>
 
 {#if !view.text}
@@ -273,7 +222,6 @@
 		aria-label={m.documentLabel({ file: basename(path) })}
 		aria-describedby={keysId}
 		onkeydown={onKeydown}
-		oncontextmenu={onContextMenu}
 	>
 		{#each rows as row (row.kind === 'gap' ? `gap-${row.key}` : `block-${row.block.index}`)}
 			{#if row.kind === 'gap'}
@@ -351,15 +299,7 @@
 	<p class="sr-only" id={keysId}>{m.keyboardHelp()}</p>
 {/if}
 
-{#if menu}
-	<ContextMenu
-		x={menu.x}
-		y={menu.y}
-		label={m.selectionMenu()}
-		items={menuItems}
-		onclose={() => (menu = null)}
-	/>
-{/if}
+<SelectionMenu within={container} {path} {inspection} enabled={!placeholders} />
 
 <style>
 	.truncated {

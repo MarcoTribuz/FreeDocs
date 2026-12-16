@@ -109,3 +109,12 @@ def test_an_inspection_says_how_many_pages_it_can_draw(session: Session, pdf: Pa
     text = tmp_path / "nota.txt"
     text.write_text("Nulla.\n", encoding="utf-8")
     assert "pages" not in result_of(session, "inspect", path=str(text), detectors="l1")
+
+
+def test_a_page_carries_its_text_where_it_is_drawn(session: Session, pdf: Path):
+    page = result_of(session, "render_page", path=str(pdf), page=1, detectors="l1")
+    runs = page["text"]
+    assert runs, "a born-digital page has text to select"
+    assert "IBAN" in " ".join(run[4] for run in runs)
+    for x0, y0, x1, y1, _ in runs:
+        assert 0 <= x0 < x1 <= page["width"] and 0 <= y0 < y1 <= page["height"]

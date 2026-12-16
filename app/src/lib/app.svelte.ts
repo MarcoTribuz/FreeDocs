@@ -1345,6 +1345,19 @@ export function removeSelected(path: string, value: string): void {
 	void loadInspection(path);
 }
 
+/**
+ * A value selected in the preview, sent where the sidebar's switch says: the
+ * term list when it is unlocked and "always" is chosen, this document
+ * otherwise - the same place the add field would send it.
+ */
+export async function addSelected(path: string, value: string): Promise<void> {
+	if (session.addScope === 'list' && session.termsUnlocked && session.mode !== 'text') {
+		await addSelectedToTerms(value);
+	} else {
+		removeSelected(path, value);
+	}
+}
+
 /** A value selected in the preview, saved to the unlocked term list. */
 export async function addSelectedToTerms(value: string): Promise<void> {
 	if (!session.termsUnlocked) return;
