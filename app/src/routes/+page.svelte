@@ -254,11 +254,15 @@
 					`indeterminate` where the stage has no unit, rather than showing a
 					fraction nobody measured.
 
+					With one file the outer bar would sit empty for the whole run (file 0
+					of 1) next to a moving one, which reads as two things going on. So a
+					single file gets its name, not a bar.
+
 					No percentage in either: how long detection takes next to extraction
 					on an unseen document is not a fact anyone here has.
 				-->
 				<div class="progress">
-					{#if session.progress}
+					{#if session.progress && session.progress.total > 1}
 						<ProgressBar
 							label={m.progressLabel()}
 							value={session.progress.index}
@@ -269,6 +273,8 @@
 								total: session.progress.total
 							})}
 						/>
+					{:else if session.progress}
+						<p class="file">{basename(session.progress.file)}</p>
 					{/if}
 					{#if session.stage}
 						{@const stage = session.stage}
@@ -411,5 +417,14 @@
 
 	.progress {
 		margin-bottom: var(--space-4);
+	}
+
+	.progress .file {
+		margin-bottom: var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>
