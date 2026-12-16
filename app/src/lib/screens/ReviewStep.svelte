@@ -9,7 +9,6 @@
 		pickTermsFile,
 		saveValuesToTerms,
 		session,
-		setAddScope,
 		termsInUse,
 		summary,
 		valueSpread
@@ -89,11 +88,15 @@
 	}
 	/** The list's entries that matched here; only while the list is in use. */
 	const listOn = $derived(termsInUse());
+	/**
+	 * An unlocked list in the sidebar brings its own add field, with the
+	 * "this document / always" switch, so the sidebar's plain one goes. A locked
+	 * list cannot take a value, so until it is unlocked the plain field stays.
+	 */
+	const sidebarList = $derived(
+		session.mode !== 'text' && !!session.termsPath && session.termsUnlocked
+	);
 	const listed = $derived(listOn ? (inspection?.terms_found ?? []) : []);
-	const scopes = $derived([
-		{ value: 'document' as const, label: m.addScopeDocument() },
-		{ value: 'list' as const, label: m.addScopeList() }
-	]);
 	/** Values the person unticked in the offer; the rest are added. */
 	let unticked = $state<Set<string>>(new Set());
 	const offered = $derived(
@@ -141,7 +144,9 @@
 
 	function focusAddValue() {
 		review.detailOpen = true;
-		requestAnimationFrame(() => addField?.focus());
+		requestAnimationFrame(() =>
+			(addField ?? document.querySelector<HTMLInputElement>('#term-add input'))?.focus()
+		);
 	}
 </script>
 
@@ -357,18 +362,7 @@
 			     the person reading the preview is the only one who can add what it
 			     missed — and the engine, not this window, decides what happens to it. -->
 			<div class="add">
-				{#if listOn}
-					<!-- Only with a list in use: the choice does not exist without one.
-					     Remembered, see `session.addScope`. -->
-					<SegmentedControl
-						size="sm"
-						fill
-						label={m.addScopeLabel()}
-						options={scopes}
-						value={session.addScope}
-						onchange={setAddScope}
-					/>
-				{/if}
+				{#if !sidebarList}
 				<div class="addrow">
 					<div class="grow">
 					<TextField
@@ -387,6 +381,7 @@
 						{m.add()}
 					</Button>
 				</div>
+				{/if}
 				{#if session.termsOffer && session.termsUnlocked && session.termsOffer.path === path}
 					<!-- The list was opened from the invite, for these values. Offered,
 					     never added silently: an ordinary word in a firm-wide list is
@@ -552,6 +547,7 @@
 					<div class="terms-side">
 						<TermListPanel
 							compact
+							{path}
 							found={listed}
 							onjump={(term) => {
 								const target = indexAt(term.first);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		addFromSidebar,
 		addTerm,
 		armExport,
 		cancelNewTerms,
@@ -17,6 +18,7 @@
 		rekeyTerms,
 		removeTerm,
 		session,
+		setAddScope,
 		setTermsUse,
 		startRekey,
 		termsAvailable,
@@ -29,6 +31,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import TermTypeSelect from '$lib/components/TermTypeSelect.svelte';
 	import TextField from '$lib/components/TextField.svelte';
@@ -60,11 +63,21 @@
 		found?: TermFound[];
 		/** Show the first occurrence of an entry found here. */
 		onjump?: (term: TermFound) => void;
+		/** The document on screen, for a value added to it alone. */
+		path?: string;
 	}
-	let { compact = false, found = [], onjump }: Props = $props();
+	let { compact = false, found = [], onjump, path }: Props = $props();
+	const m = $derived(i18n.m);
+	const scopes = $derived([
+		{ value: 'document' as const, label: m.addScopeDocument() },
+		{ value: 'list' as const, label: m.addScopeList() }
+	]);
+	function add(): void {
+		if (compact && path) void addFromSidebar(path);
+		else void addTerm();
+	}
 	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
 
-	const m = $derived(i18n.m);
 
 	const available = $derived(termsAvailable());
 	const blocker = $derived(termsBlocker());
@@ -194,13 +207,24 @@
 			<span>{m.termsUse()}</span>
 		</label>
 
-		{#if !compact}
-		<div class="add">
+		{#if compact && path}
+			<!-- The sidebar's only add field once a list is open: where the value
+			     goes is the remembered switch, see `session.addScope`. -->
+			<SegmentedControl
+				size="sm"
+				fill
+				label={m.addScopeLabel()}
+				options={scopes}
+				value={session.addScope}
+				onchange={setAddScope}
+			/>
+		{/if}
+		<div class="add" id={compact ? 'term-add' : undefined}>
 			<TextField
-				label={m.termsNewValue()}
+				label={compact ? m.addValueLabel() : m.termsNewValue()}
 				bind:value={session.termsNewValue}
 				maxlength={session.caps?.term_max_characters}
-				onEnter={addTerm}
+				onEnter={add}
 			/>
 			<Select label={m.termsEntity()} bind:value={session.termsNewEntity} options={entityOptions} />
 			<Button
@@ -208,12 +232,11 @@
 				icon="plus"
 				loading={session.termsBusy}
 				disabled={session.termsNewValue.trim().length < (session.caps?.term_min_characters ?? 1)}
-				onclick={addTerm}
+				onclick={add}
 			>
 				{m.termsAdd()}
 			</Button>
 		</div>
-		{/if}
 
 		<TextField
 			type="search"

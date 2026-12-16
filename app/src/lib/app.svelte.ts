@@ -1308,6 +1308,30 @@ export function addValue(path: string): void {
 	void loadInspection(path);
 }
 
+/**
+ * The term list's own add field, in the review's sidebar: to the list, or to
+ * this document only, as the remembered switch says. The type chosen goes with
+ * it either way, so a value kept to one document gets its placeholder too.
+ */
+export async function addFromSidebar(path: string): Promise<void> {
+	const value = session.termsNewValue.trim();
+	if (!value) return;
+	if (session.addScope === 'list' && session.termsUnlocked) {
+		await addTerm();
+		return;
+	}
+	const current = session.extraValues[path] ?? [];
+	if (!current.some((item) => item.value === value)) {
+		const entity = session.termsNewEntity;
+		session.extraValues = {
+			...session.extraValues,
+			[path]: [...current, { value, path, entity }]
+		};
+	}
+	session.termsNewValue = '';
+	void loadInspection(path);
+}
+
 /** The same typed value, added to every other open document that lacks it. */
 export function addValueElsewhere(path: string, value: string): void {
 	const others = session.files.filter(
