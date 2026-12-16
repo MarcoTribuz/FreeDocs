@@ -2,8 +2,8 @@
   <title>FreeDocs</title>
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2f9e79"/>
-      <stop offset="1" stop-color="#186049"/>
+      <stop offset="0" stop-color="#1c4336"/>
+      <stop offset="1" stop-color="#0b211a"/>
     </linearGradient>
     <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
       <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#0b2e23" flood-opacity="0.35"/>
