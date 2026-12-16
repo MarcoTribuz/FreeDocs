@@ -23,6 +23,26 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 1.7.0 — 2026-12-16
+
+- **A value on the term list is always removed, whatever type it is filed
+  under.** An entry saved as a job title, a date, a postcode or an age came
+  back "flagged, not removed": it stayed in the document, and verification
+  did not search for it, so nothing said so. Those four types are only
+  flagged when a detector finds them on its own; a value a person named, on
+  the list or in the "also remove" box, is removed. The type now chooses the
+  placeholder and nothing else, and it also wins over "keep every value of
+  this type".
+- **A flagged finding can be removed from the preview.** It has two controls,
+  the mirror of the two a removed finding has: "Remove this occurrence" and
+  "Remove everywhere". Removing one of several flagged occurrences does not
+  fail verification on the ones left, because each was listed in the preview;
+  a copy no detector listed is still refused. On the keyboard, the key that
+  used to keep a flagged finding now removes that occurrence.
+- The pipe gained `remove_spans`, the mirror of `keep_spans`: one occurrence
+  by its offsets and the text it covered. A stale one is refused, and so is a
+  keep and a removal on the same characters.
+
 ## 1.6.0 — 2026-12-15
 
 - **Text inside pictures in Word, Excel and PowerPoint is redacted.** A table
