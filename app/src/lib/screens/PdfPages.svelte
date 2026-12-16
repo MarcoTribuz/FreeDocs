@@ -136,8 +136,7 @@
 			{ rootMargin: '800px 0px' }
 		);
 		observer.observe(node);
-		// A redraw replaces the runs: fit again once they are in the page.
-		return { update: () => requestAnimationFrame(fit), destroy: () => observer.disconnect() };
+		return { destroy: () => observer.disconnect() };
 	}
 
 	onDestroy(() => {
@@ -248,7 +247,8 @@
 		fit();
 		const observer = new ResizeObserver(fit);
 		observer.observe(node);
-		return { destroy: () => observer.disconnect() };
+		// A redraw replaces the runs: fit again once they are in the page.
+		return { update: () => requestAnimationFrame(fit), destroy: () => observer.disconnect() };
 	}
 </script>
 
