@@ -230,6 +230,7 @@ export const de = {
 	closeDetail: () => 'Schließen',
 	moreTypes: ({ count }) => `${count} weitere`,
 	fewerTypes: () => 'weniger',
+	chooseFiles: () => 'Dateien wählen…',
 	stepsLabel: () => 'Schritte',
 	stepFile: () => 'Datei',
 	stepReview: () => 'Prüfen',

@@ -228,6 +228,7 @@ export const it = {
 	closeDetail: () => 'Chiudi',
 	moreTypes: ({ count }) => `altri ${count}`,
 	fewerTypes: () => 'meno',
+	chooseFiles: () => 'Scegli i file…',
 	stepsLabel: () => 'Passi',
 	stepFile: () => 'File',
 	stepReview: () => 'Verifica',

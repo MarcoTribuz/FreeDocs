@@ -406,6 +406,10 @@
 	--accent-text: #1f6f54;
 	--accent-border: #b9e0d0;
 	--accent: #22785c;
+	--accent-hover: #1c6650;
+	--accent-active: #186049;
+	--on-accent: #ffffff; /* 5.4:1 on #22785c; the dark theme's dark label is 2.6:1 here */
+	--bg-subtle: #d9e3dd;
 	--surface: #ffffff;
 	--surface-hover: #edf3ef;
 	--surface-active: #e2ebe6;

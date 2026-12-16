@@ -4,7 +4,6 @@
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
-	import Logo from '$lib/components/Logo.svelte';
 	import Diagnostics from './Diagnostics.svelte';
 	import OcrRepair from './OcrRepair.svelte';
 	import { askForModel, modelMissing } from '$lib/model.svelte';
@@ -13,8 +12,46 @@
 	let heading: HTMLHeadingElement | undefined = $state();
 </script>
 
-<h2 bind:this={heading} tabindex="-1"><Logo size={36} />{m.appName()}</h2>
-<p class="lead">{m.tagline()}</p>
+<div class="file">
+<!--
+	The document's own surface: a white page, like the one the review shows it on,
+	so the first screen already says what the tool works on. The heading is the
+	invitation rather than the product name, which the bar already carries.
+-->
+<div class="sheet on-page" class:busy={session.busy !== null}>
+	<svg class="art" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+		<rect x="12" y="6" width="32" height="42" rx="3" stroke="#22785c" stroke-width="2" />
+		<rect x="18" y="16" width="20" height="4" rx="2" fill="#14161a" />
+		<rect x="18" y="25" width="13" height="4" rx="2" fill="#4b5260" />
+		<rect x="18" y="34" width="17" height="4" rx="2" fill="#22785c" />
+	</svg>
+	<h2 bind:this={heading} tabindex="-1">{m.dropTitle()}</h2>
+	<p class="lead">{m.tagline()}</p>
+	{#if session.caps}<p class="formats">{session.caps.formats.join(' · ')}</p>{/if}
+	<!--
+		Real buttons. The drop target is the whole window either way: the Tauri
+		drag-and-drop event is subscribed once, in the session. Pasting text is the
+		second way in, offered where the document is chosen: it is the same scrub
+		on a different source, not a third direction of the task.
+	-->
+	<div class="ways">
+		<Button variant="primary" icon="folder-open" disabled={session.busy !== null} onclick={pickFiles}>
+			{m.chooseFiles()}
+		</Button>
+		<Button variant="secondary" icon="file-text" onclick={() => setMode('text')}>
+			{m.modeText()}
+		</Button>
+	</div>
+</div>
+
+{#if session.files.length}
+	<div class="next">
+		<Button variant="primary" icon="arrow-right" onclick={() => goTo('review')}>
+			{m.continueToReview()}
+		</Button>
+		<span class="found">{m.findingCount({ count: totalFindings() })}</span>
+	</div>
+{/if}
 
 {#if session.caps}
 	<section class="status" aria-label={m.capabilitiesLabel()}>
@@ -77,38 +114,6 @@
 {/if}
 
 <!--
-	A real button, not a section wearing role="button". The hand-rolled handler it
-	replaces listened for Enter only, so Space — which every button answers — did
-	nothing at all. The drop target is the whole window either way: the Tauri
-	drag-and-drop event is subscribed once, in the session.
--->
-<button type="button" class="dropzone" class:busy={session.busy !== null} onclick={pickFiles}>
-	<p class="dropline"><strong>{m.dropTitle()}</strong>, {m.dropHint()}</p>
-	{#if session.caps}<p class="formats">{session.caps.formats.join(' · ')}</p>{/if}
-</button>
-
-<!--
-	The second way in. Pasting text was a third mode beside Remove and Put back,
-	which made a source of the document look like a direction of the task; it is
-	the same scrub, so it is offered where the document is chosen. The session
-	still switches to text mode, because the review borrows `files` for the paste.
--->
-<div class="paste">
-	<Button variant="secondary" icon="file-text" onclick={() => setMode('text')}>
-		{m.modeText()}
-	</Button>
-</div>
-
-{#if session.files.length}
-	<div class="next">
-		<Button variant="primary" icon="arrow-right" onclick={() => goTo('review')}>
-			{m.continueToReview()}
-		</Button>
-		<span class="found">{m.findingCount({ count: totalFindings() })}</span>
-	</div>
-{/if}
-
-<!--
 	The term list and the advanced settings moved to the bar's Options panel
 	(RunOptions.svelte), which is reachable from here before a document is
 	loaded, the reason they were on this step at all.
@@ -119,88 +124,78 @@
 	     only a terminal could show one. -->
 	<Diagnostics />
 </div>
+</div>
 
 <style>
-	h2 {
+	.file {
 		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		max-width: 47.5rem;
+		margin: 0 auto;
+		padding-top: var(--space-4);
+	}
+
+	.sheet {
+		display: flex;
+		flex-direction: column;
 		align-items: center;
 		gap: var(--space-3);
-		font-size: var(--text-2xl);
-		line-height: var(--lh-2xl);
-		letter-spacing: var(--tracking-tight);
+		padding: var(--space-7) var(--space-6);
+		border-radius: 2px;
+		box-shadow: var(--page-shadow);
+		text-align: center;
 	}
-
-	.locate {
+	.sheet.busy {
+		cursor: progress;
+	}
+	h2 {
+		font-family: var(--font-serif);
+		font-size: var(--text-xl);
+		line-height: var(--lh-xl);
+		font-weight: var(--weight-semibold);
+	}
+	.lead {
+		max-width: 34rem;
+		color: var(--page-ink-2);
+	}
+	.formats {
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		color: var(--page-ink-2);
+	}
+	.ways {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		justify-content: center;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
-	}
-
-	.lead {
-		max-width: 42rem;
-		margin: var(--space-2) 0 var(--space-4);
-		color: var(--text-2);
 	}
 
 	.status {
 		display: flex;
 		gap: var(--space-2);
 		flex-wrap: wrap;
-		margin-bottom: var(--space-4);
 	}
-
-	.paste {
+	.locate {
 		display: flex;
-		justify-content: center;
-		margin-top: var(--space-3);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
-
-	.dropzone {
-		display: block;
-		width: 100%;
-		border: 2px dashed var(--border-strong);
-		border-radius: var(--radius-4);
-		background: var(--surface);
-		color: inherit;
-		font: inherit;
-		text-align: center;
-		padding: var(--space-8) var(--space-4);
-		cursor: pointer;
-		transition:
-			border-color var(--dur-2) var(--ease-out),
-			background var(--dur-2) var(--ease-out);
-	}
-	.dropzone:hover {
-		border-color: var(--accent-line);
-		background: var(--accent-soft);
-	}
-	.dropzone.busy {
-		border-style: solid;
-		cursor: default;
-	}
-
-	.formats {
-		margin-top: var(--space-2);
-		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		color: var(--text-3);
-	}
-
 	.next {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		margin-top: var(--space-4);
 	}
-
 	.found {
 		font-size: var(--text-sm);
-		color: var(--text-3);
+		color: var(--text-2);
 	}
 
-	.advanced {
-		margin-top: var(--space-5);
+	@media (max-width: 56.25rem) {
+		.sheet {
+			padding: var(--space-6) var(--space-4);
+		}
 	}
 </style>

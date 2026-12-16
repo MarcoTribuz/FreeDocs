@@ -229,6 +229,7 @@ export const en = {
 	closeDetail: () => 'Close',
 	moreTypes: ({ count }) => `${count} more`,
 	fewerTypes: () => 'fewer',
+	chooseFiles: () => 'Choose files…',
 	stepsLabel: () => 'Steps',
 	stepFile: () => 'File',
 	stepReview: () => 'Review',

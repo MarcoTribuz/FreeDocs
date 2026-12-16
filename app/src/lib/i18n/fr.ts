@@ -236,6 +236,7 @@ export const fr = {
 	closeDetail: () => 'Fermer',
 	moreTypes: ({ count }) => `${count} de plus`,
 	fewerTypes: () => 'moins',
+	chooseFiles: () => 'Choisir des fichiers…',
 	stepsLabel: () => 'Étapes',
 	stepFile: () => 'Fichier',
 	stepReview: () => 'Relecture',

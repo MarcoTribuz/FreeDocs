@@ -217,6 +217,7 @@ export interface Messages {
 	closeDetail(): string;
 	moreTypes(a: { count: number }): string;
 	fewerTypes(): string;
+	chooseFiles(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;
