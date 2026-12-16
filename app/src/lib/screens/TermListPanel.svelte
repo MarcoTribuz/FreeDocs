@@ -24,6 +24,7 @@
 		unlockTerms
 	} from '$lib/app.svelte';
 	import { basename } from '$lib/format';
+	import type { TermFound } from '$lib/engine';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
@@ -46,6 +47,22 @@
 	 * so the first preview can already use the list, and on the review screen,
 	 * where its effect is visible.
 	 */
+
+	interface Props {
+		/**
+		 * The review's sidebar copy: unlock, the toggle and the entries, with
+		 * the entries found in this document marked and walkable. Import,
+		 * passphrase change and export stay in the run options, and the add field
+		 * is the sidebar's own, which already says where a value goes.
+		 */
+		compact?: boolean;
+		/** Entries that matched in the document on screen. */
+		found?: TermFound[];
+		/** Show the first occurrence of an entry found here. */
+		onjump?: (term: TermFound) => void;
+	}
+	let { compact = false, found = [], onjump }: Props = $props();
+	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
 
 	const m = $derived(i18n.m);
 
@@ -92,13 +109,13 @@
 </script>
 
 <!-- An id so the review's invite can open the run options right here. -->
-<div id="term-list" tabindex="-1" class="anchor">
+<div id={compact ? undefined : 'term-list'} tabindex="-1" class="anchor">
 <Card padding="tight">
 	{#snippet header()}
 		<h3>{m.termsTitle()}</h3>
 	{/snippet}
 
-	<p class="hint">{m.termsHint()}</p>
+	{#if !compact}<p class="hint">{m.termsHint()}</p>{/if}
 
 	{#if !available}
 		<!-- Disabled rather than offered and refused. The engine's sentence says
@@ -177,6 +194,7 @@
 			<span>{m.termsUse()}</span>
 		</label>
 
+		{#if !compact}
 		<div class="add">
 			<TextField
 				label={m.termsNewValue()}
@@ -195,6 +213,7 @@
 				{m.termsAdd()}
 			</Button>
 		</div>
+		{/if}
 
 		<TextField
 			type="search"
@@ -206,8 +225,16 @@
 		{#if session.termsShown.length}
 			<ul class="terms">
 				{#each session.termsShown as term (term.value)}
-					<li>
-						<code>{term.value}</code>
+					{@const here = foundBy.get(term.value)}
+					<li class:here>
+						{#if here && onjump}
+							<button type="button" class="found" onclick={() => onjump(here)}>
+								<code>{term.value}</code>
+								<span class="count">{m.addedRemoved({ count: here.removed })}</span>
+							</button>
+						{:else}
+							<code>{term.value}</code>
+						{/if}
 						<TermTypeSelect
 							value={term.entity}
 							of={term.value}
@@ -229,6 +256,7 @@
 			<p class="hint">{session.termsQuery.trim() ? m.termsNoMatch() : m.termsEmpty()}</p>
 		{/if}
 
+		{#if !compact}
 		<div class="row">
 			<Button variant="secondary" disabled={session.termsBusy} onclick={importTerms}>
 				{m.termsImport()}
@@ -311,6 +339,7 @@
 				<p class="mono path">{session.termsExported.output}</p>
 			</Callout>
 		{/if}
+		{/if}
 	{/if}
 
 	{#if session.termsProblem}
@@ -322,6 +351,30 @@
 </div>
 
 <style>
+	.found {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.found:hover code {
+		text-decoration: underline;
+	}
+	.found .count {
+		font-size: var(--text-xs);
+		color: var(--text-2);
+	}
+	li.here {
+		box-shadow: inset 2px 0 0 var(--accent);
+		padding-left: var(--space-2);
+	}
 	.anchor:focus {
 		outline: none;
 	}

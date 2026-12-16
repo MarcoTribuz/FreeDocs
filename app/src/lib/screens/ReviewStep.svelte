@@ -7,8 +7,6 @@
 		loadPlaceholders,
 		pickNewTermsFile,
 		pickTermsFile,
-		removeTerm,
-		retypeTerm,
 		saveValuesToTerms,
 		session,
 		setAddScope,
@@ -17,8 +15,7 @@
 		valueSpread
 	} from '$lib/app.svelte';
 	import type { RemovalUse } from '$lib/engine';
-	import { showTermList } from '$lib/ui.svelte';
-	import TermTypeSelect from '$lib/components/TermTypeSelect.svelte';
+	import TermListPanel from './TermListPanel.svelte';
 	import { folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -443,7 +440,7 @@
 					</div>
 				{/if}
 
-				{#if typed.length || listed.length}
+				{#if typed.length}
 					<!-- Where what was typed went. "Add" used to clear the field and
 					     re-read the file with nothing on screen to say what it did; a
 					     value that matched nothing looked exactly like one that worked. -->
@@ -495,41 +492,6 @@
 									{/if}
 								</li>
 							{/each}
-							{#each listed as term (term.value)}
-								{@const target = indexAt(term.first)}
-								<!-- An entry of the firm's list that matched here: retyped or
-								     taken out of the list from where the person is looking. -->
-								<li>
-									<div class="typed-row">
-										<button
-											type="button"
-											class="typed-value"
-											disabled={target === null}
-											onclick={() => (review.jump = target)}
-										>
-											<span class="mono">{term.value}</span>
-											<span class="typed-state">
-												<span class="badge">{m.termBadge()}</span>
-												{m.addedRemoved({ count: term.removed })}
-											</span>
-										</button>
-										<Button
-											variant="ghost"
-											size="sm"
-											icon="x"
-											label={m.termsRemoveOne({ value: term.value })}
-											disabled={session.termsBusy}
-											onclick={() => removeTerm(term.value)}
-										/>
-									</div>
-									<TermTypeSelect
-										value={term.entity}
-										of={term.value}
-										disabled={session.termsBusy}
-										onchange={(entity) => retypeTerm(term.value, entity)}
-									/>
-								</li>
-							{/each}
 						</ul>
 					</section>
 
@@ -556,7 +518,7 @@
 										icon="folder-open"
 										onclick={async () => {
 											if (path) session.termsOffer = { path, values: [...typed] };
-											if (await pickTermsFile()) showTermList();
+											await pickTermsFile();
 										}}
 									>
 										{m.termsOpen()}
@@ -567,15 +529,12 @@
 										icon="plus"
 										onclick={async () => {
 											if (path) session.termsOffer = { path, values: [...typed] };
-											if (await pickNewTermsFile()) showTermList();
+											await pickNewTermsFile();
 										}}
 									>
 										{m.termsNew()}
 									</Button>
 								</div>
-								{#if session.termsPath}
-									<Button variant="link" onclick={showTermList}>{m.termsInviteOpen()}</Button>
-								{/if}
 							{/if}
 						</div>
 					{/if}
@@ -585,6 +544,21 @@
 						{m.keptOnPurpose({ count: (session.keptSpans[path] ?? []).length })}
 						<Button variant="link" onclick={() => clearSpans(path)}>{m.undoAll()}</Button>
 					</p>
+				{/if}
+				{#if session.mode !== 'text' && session.termsPath}
+					<!-- Once a list exists it lives here, where its effect is seen:
+					     unlock, use, retype or drop an entry without opening the run
+					     options. The entries found in this document are marked. -->
+					<div class="terms-side">
+						<TermListPanel
+							compact
+							found={listed}
+							onjump={(term) => {
+								const target = indexAt(term.first);
+								if (target !== null) review.jump = target;
+							}}
+						/>
+					</div>
 				{/if}
 				{#if inspection.terms}
 					<!-- Counts only: a client register is mostly absent from any one
@@ -955,14 +929,6 @@
 	.add :global(.seg) {
 		margin-bottom: var(--space-2);
 	}
-	.badge {
-		margin-right: var(--space-1);
-		padding: 0 var(--space-1);
-		border-radius: var(--radius-1);
-		background: var(--accent-soft);
-		color: var(--accent-text, var(--text));
-		font-weight: var(--weight-semibold);
-	}
 	.offer {
 		margin: 0 0 var(--space-2);
 		padding: 0;
@@ -972,6 +938,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.terms-side {
+		margin-top: var(--space-3);
 	}
 	.invite-actions {
 		display: flex;
