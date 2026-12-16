@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
 	import type { Block } from '$lib/highlight';
-	import { nextFinding } from '$lib/highlight';
+	import { nextFinding, tidy } from '$lib/highlight';
 	import { isMine, session, toggleDecision } from '$lib/app.svelte';
 	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -256,14 +256,21 @@
 				{/if}
 				<p
 					class="block"
+					class:role={!!block.role}
 					data-pinned={pinned.has(block.index) ? 'true' : undefined}
 					style:contain-intrinsic-size={`auto ${Math.max(
 						26,
 						Math.ceil((block.end - block.start) / 90) * 26
 					)}px`}
 				>
+					{#if block.role}
+						<!-- Said in words, because it reads as a line of the page otherwise:
+						     a slide showed "Object 3" between its paragraphs, which was the
+						     shape's name and nowhere on the slide. -->
+						<span class="role-label">{m.role[block.role]?.() ?? block.role}</span>
+					{/if}
 					{#each segmentsOf(view, block) as piece}
-						{#if piece.finding === -1}{piece.text}{:else}
+						{#if piece.finding === -1}{block.role ? piece.text : tidy(piece.text)}{:else}
 							{@const finding = inspection.findings[piece.finding]}
 							{@const kept = keptSpan(piece.finding)}
 							<button
@@ -332,6 +339,22 @@
 		margin-top: 0;
 	}
 
+	/* Not the page's words: set apart, quieter, labelled. */
+	.block.role {
+		margin: var(--space-1) 0;
+		padding: 2px var(--space-2);
+		border-left: 2px solid var(--border);
+		color: var(--page-ink-2);
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		white-space: normal;
+	}
+	.role-label {
+		display: block;
+		font-size: var(--text-xs);
+		color: var(--page-ink-2);
+		text-transform: none;
+	}
 	.block {
 		/* Skips layout and paint for what is off screen. Ignored by an older
 		   webview, which then renders correctly and more slowly — never wrongly. */

@@ -27,6 +27,14 @@ export interface View {
 }
 
 const views = new WeakMap<Inspection, View>();
+
+/** A code-point range as UTF-16, for cutting the preview string. */
+function utf16<T extends { start: number; end: number }>(
+	range: T,
+	map: ReturnType<typeof codePointOffsets>
+): T {
+	return map ? { ...range, start: map.toUtf16(range.start), end: map.toUtf16(range.end) } : range;
+}
 const segments = new WeakMap<View, Map<number, Segment[]>>();
 
 /** How big a document has to be before the untouched text is folded away. */
@@ -96,7 +104,18 @@ export function viewOf(inspection: Inspection, previous?: Inspection): View {
 	const view: View = {
 		text,
 		marks,
-		blocks: reused ?? blocks(text, inspection.parts ?? [], marks),
+		blocks:
+			reused ??
+			blocks(
+				text,
+				// Parts and roles are code points too, and were passed through
+				// unconverted: after an emoji every part heading sat that many
+				// characters early. Converted here for the reason `marks` are.
+				(inspection.parts ?? []).map((part) => utf16(part, map)),
+				marks,
+				800,
+				(inspection.roles ?? []).map((role) => utf16(role, map))
+			),
 		truncated: inspection.text_truncated === true,
 		shown: inspection.text_end ?? text.length
 	};

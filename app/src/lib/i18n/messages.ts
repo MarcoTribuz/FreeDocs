@@ -129,6 +129,8 @@ export interface Messages {
 	stage: Record<string, () => string>;
 	/** `Unrestored.kind` in restore.py: a closed set of three, so it gets words. */
 	restoreKind: Record<string, () => string>;
+	/** `ANCHOR_ROLES` in formats/base.py: what a stretch is when it is not the page. */
+	role: Record<string, () => string>;
 	stageOf(a: { name: string; index: number; count: number }): string;
 	stagePages(a: { done: number; of: number }): string;
 

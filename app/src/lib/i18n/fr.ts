@@ -400,6 +400,13 @@ export const fr = {
 		}),
 	placeholderExample: ({ example }) => `écrit comme ${example}`,
 
+	role: {
+		'shape-name': () => 'nom d’une forme, invisible sur la page',
+		'alt-text': () => 'texte alternatif',
+		link: () => 'adresse du lien',
+		picture: () => 'texte dans une image',
+		'structure-name': () => 'nom dans la structure du fichier'
+	},
 	restoreKind: {
 		'picture-changed': () => 'l’image qui contenait cette valeur a changé',
 		'placeholder-survived': () => 'l’espace réservé est toujours dans le texte',

@@ -391,6 +391,13 @@ export const en = {
 		}),
 	placeholderExample: ({ example }) => `written as ${example}`,
 
+	role: {
+		'shape-name': () => 'a shape\'s name, not shown on the page',
+		'alt-text': () => 'alt text',
+		link: () => 'link address',
+		picture: () => 'text in a picture',
+		'structure-name': () => 'name in the file\'s structure'
+	},
 	restoreKind: {
 		'picture-changed': () => 'the picture with this value in it changed',
 		'placeholder-survived': () => 'the placeholder is still in the text',

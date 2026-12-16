@@ -390,6 +390,13 @@ export const it = {
 		}),
 	placeholderExample: ({ example }) => `scritto come ${example}`,
 
+	role: {
+		'shape-name': () => 'nome di una forma, non visibile sul foglio',
+		'alt-text': () => 'testo alternativo',
+		link: () => 'indirizzo del link',
+		picture: () => 'testo in un’immagine',
+		'structure-name': () => 'nome nella struttura del file'
+	},
 	restoreKind: {
 		'picture-changed': () => 'l’immagine che conteneva questo valore è cambiata',
 		'placeholder-survived': () => 'il segnaposto è ancora nel testo',

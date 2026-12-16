@@ -171,6 +171,13 @@ export interface Region {
 	number: number | null;
 }
 
+/** `ANCHOR_ROLES` in `formats/base.py`: closed, so the window translates it. */
+export interface Role {
+	role: string;
+	start: number;
+	end: number;
+}
+
 export interface Part {
 	/** The engine's own name for it: `page:3`, a sheet's part path, a slide. */
 	part: string;
@@ -212,6 +219,12 @@ export interface Inspection {
 	text_end?: number;
 	text_truncated?: boolean;
 	parts?: Part[];
+	/**
+	 * Stretches of the text that are not words on the page: a shape's name, alt
+	 * text, a link's address, text read out of a picture. Code points, like
+	 * `parts`. Absent from an older engine; body text is never listed.
+	 */
+	roles?: Role[];
 	/** Present only when the term list was used. See `TermsUse`. */
 	terms?: TermsUse;
 }
@@ -830,6 +843,36 @@ export function preview(
 	options: ScrubOptions = {}
 ): Promise<{ path: string; placeholders: PlannedPlaceholder[] }> {
 	return request('preview', toParams({ path }, options));
+}
+
+/** One PDF page as the engine draws it, and where each asked-for span sits. */
+export interface RenderedPage {
+	path: string;
+	page: number;
+	pages: number;
+	/** The page's own size, in points: the rectangles are in the same units. */
+	width: number;
+	height: number;
+	/** Base64 PNG of the unredacted page. Memory only: never a file, never a log. */
+	png: string;
+	/** One list per span sent, in order: one rectangle per line it covers. */
+	rects: [number, number, number, number][][];
+}
+
+/**
+ * Draw one page of a PDF, and outline the given spans on it.
+ *
+ * The spans are the findings' **engine** offsets, sent back as received, so the
+ * rectangles are the ones the scrub will redact. Never a rendering offset.
+ */
+export function renderPage(
+	path: string,
+	page: number,
+	spans: [number, number][],
+	scale: number,
+	options: ScrubOptions = {}
+): Promise<RenderedPage> {
+	return request('render_page', toParams({ path, page, spans, scale }, options));
 }
 
 /** `preview` over pasted text. */

@@ -398,6 +398,13 @@ export const de = {
 		}),
 	placeholderExample: ({ example }) => `geschrieben als ${example}`,
 
+	role: {
+		'shape-name': () => 'Name einer Form, auf der Seite nicht sichtbar',
+		'alt-text': () => 'Alternativtext',
+		link: () => 'Linkadresse',
+		picture: () => 'Text in einem Bild',
+		'structure-name': () => 'Name in der Dateistruktur'
+	},
 	restoreKind: {
 		'picture-changed': () => 'das Bild mit diesem Wert wurde verändert',
 		'placeholder-survived': () => 'der Platzhalter steht noch im Text',
