@@ -37,11 +37,13 @@ from ...core.errors import MalformedDocument
 from ...core.stream import Anchor, AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
+    MIN_NUMERIC_LENGTH,
     AttributeLocator,
     add_attribute,
     add_drawingml_parts,
     add_relationship_targets,
     apply_ooxml_edits,
+    warn_zeroed_numbers,
 )
 from .docprops import unextracted_properties_text
 from .media import MediaText, picture_ranges, scrub_image_metadata
@@ -53,11 +55,6 @@ from .zip_part import NS, OoxmlPackage, qn
 
 WORKBOOK = "xl/workbook.xml"
 SHARED_STRINGS = "xl/sharedStrings.xml"
-
-#: Shortest numeric cell value anchored as possibly-confidential. An AHV number
-#: is 13 digits, a partita IVA 11, a codice fiscale is text; invoice totals and
-#: quantities are shorter than this in any realistic sheet.
-MIN_NUMERIC_LENGTH = 9
 
 #: ``<t>`` in the spreadsheet namespace covers shared strings, inline strings and
 #: comment text. ``<f>`` is a formula's source, which can hold string literals.
@@ -291,6 +288,7 @@ class XlsxHandler(FormatHandler):
         anchored = {
             edit.anchor.locator.read(): edit.anchor.locator for edit in edits if _is_attribute(edit)
         }
+        warn_zeroed_numbers(self.warn, edits)
         apply_ooxml_edits(self.package, self.media.write_back(edits))
         self.redacted_pictures = list(self.media.redacted)
         renamed = self._renamed_entities(anchored)

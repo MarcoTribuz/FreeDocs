@@ -35,6 +35,7 @@ from .common import (
     add_drawingml_parts,
     add_relationship_targets,
     apply_ooxml_edits,
+    warn_zeroed_numbers,
 )
 from .docprops import unextracted_properties_text
 from .media import MediaText, picture_ranges, scrub_image_metadata
@@ -156,6 +157,7 @@ class PptxHandler(FormatHandler):
 
     def write_back(self, edits: list[AnchorEdit]) -> bytes:
         own, nested = self.embedded.split(edits)
+        warn_zeroed_numbers(self.warn, own)
         apply_ooxml_edits(self.package, self.media.write_back(own))
         self.embedded.write_back(nested)
         self.redacted_pictures = [*self.media.redacted, *self.embedded.redacted_pictures()]

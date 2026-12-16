@@ -33,6 +33,7 @@ from .common import (
     add_relationship_targets,
     apply_ooxml_edits,
     is_drawing_properties,
+    warn_zeroed_numbers,
 )
 from .docprops import unextracted_properties_text
 from .docx_hidden import scrub_docx_hidden
@@ -211,6 +212,7 @@ class DocxHandler(FormatHandler):
 
     def write_back(self, edits: list[AnchorEdit]) -> bytes:
         own, nested = self.embedded.split(edits)
+        warn_zeroed_numbers(self.warn, own)
         apply_ooxml_edits(self.package, self.media.write_back(own))
         self.embedded.write_back(nested)
         self.redacted_pictures = [*self.media.redacted, *self.embedded.redacted_pictures()]
