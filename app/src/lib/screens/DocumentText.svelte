@@ -314,8 +314,6 @@
 	.part {
 		margin: var(--space-4) 0 var(--space-1);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 		white-space: normal;
 	}

@@ -92,7 +92,6 @@
 	.provenance {
 		margin-top: var(--space-2);
 		font-size: var(--text-xs);
-		opacity: 0.85;
 	}
 
 	.info {

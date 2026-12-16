@@ -317,11 +317,8 @@
 
 <style>
 	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
 		margin-bottom: var(--space-3);
 	}
-
 	.row {
 		display: flex;
 		align-items: center;

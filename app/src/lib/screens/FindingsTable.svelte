@@ -118,8 +118,6 @@
 		text-align: left;
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 

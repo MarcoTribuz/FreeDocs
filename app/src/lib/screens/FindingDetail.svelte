@@ -172,8 +172,6 @@
 	dt {
 		color: var(--text-3);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		padding-top: 2px;
 	}
 

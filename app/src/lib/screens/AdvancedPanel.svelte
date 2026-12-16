@@ -214,18 +214,12 @@
 		margin-bottom: var(--space-1);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 
 	.hint {
 		margin-bottom: var(--space-2);
-		max-width: 42rem;
-		font-size: var(--text-xs);
-		color: var(--text-3);
 	}
-
 	.chips {
 		display: flex;
 		flex-wrap: wrap;

@@ -179,7 +179,7 @@
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
 		padding-bottom: var(--space-3);
-		border-bottom: 1px solid var(--border-subtle);
+		border-bottom: 1px solid var(--border);
 	}
 
 	.identity {
@@ -192,8 +192,6 @@
 	}
 
 	.identity .label {
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 
@@ -211,10 +209,7 @@
 
 	.hint {
 		margin-bottom: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--text-3);
 	}
-
 	.checks {
 		list-style: none;
 		display: flex;
@@ -264,8 +259,6 @@
 
 	.fix .label {
 		margin-right: var(--space-1);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 

@@ -314,11 +314,8 @@
 	}
 
 	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
 		margin-bottom: var(--space-2);
 	}
-
 	.failed {
 		color: var(--danger-text);
 		margin-bottom: var(--space-2);

@@ -130,10 +130,6 @@
 		gap: var(--space-2);
 	}
 
-	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
-	}
 
 	.failure {
 		white-space: pre-wrap;

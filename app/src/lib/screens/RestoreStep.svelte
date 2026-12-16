@@ -146,8 +146,6 @@
 
 	.caveats h3 {
 		font-size: var(--text-sm);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 		margin-bottom: var(--space-2);
 	}

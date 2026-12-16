@@ -266,8 +266,6 @@
 		margin-bottom: var(--space-2);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 

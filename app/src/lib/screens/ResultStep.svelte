@@ -292,10 +292,6 @@
 		color: var(--success-text);
 	}
 
-	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-3);
-	}
 
 	.keylabel {
 		font-size: var(--text-sm);
@@ -357,8 +353,6 @@
 		display: inline-block;
 		margin-right: var(--space-1);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 

@@ -168,12 +168,8 @@
 	}
 
 	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
 		margin-bottom: var(--space-2);
-		max-width: 46rem;
 	}
-
 	.path {
 		display: flex;
 		align-items: center;

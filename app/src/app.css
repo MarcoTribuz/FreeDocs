@@ -14,7 +14,9 @@
  *    hand-tuned hex. `:focus-visible` and `content-visibility` are used only
  *    where their absence degrades to "more visible" or "slower", never "broken".
  *  - The CSP is `default-src 'self'; style-src 'self' 'unsafe-inline'`, so no
- *    webfont can be fetched. The system stack is not a preference.
+ *    webfont can be fetched. A face shipped inside the app as a file is 'self'
+ *    and loads; a face from a font service never does, and must not, in an app
+ *    whose premise is that it makes no network call.
  *  - `ssr = false` means nothing paints before JavaScript has run, which is why
  *    dark mode is one attribute and two blocks rather than a media query plus a
  *    duplicated palette: theme.svelte.ts resolves the preference and stamps
@@ -41,25 +43,32 @@
 	--radius-full: 999px;
 
 	/* ---- type ------------------------------------------------------------- */
-	--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	/* IBM Plex Sans for the window, Source Serif 4 for the page: the serif is
+	   what tells a document from the controls around it. Both are vendored as
+	   files (see the fonts note at the top), never fetched; until a face is
+	   present the system stack after it is what renders. */
+	--font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	--font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
 	--font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
+	/* 12 / 14 / 16 / 20 / 26 / 32. The old scale stepped 12/13/15/17, one or two
+	   pixels apart, so hierarchy collapsed into weight and colour. */
 	--text-xs: 0.75rem;
-	--lh-xs: 1.4;
-	--text-sm: 0.8125rem;
+	--lh-xs: 1.45;
+	--text-sm: 0.875rem;
 	--lh-sm: 1.5;
-	--text-md: 0.9375rem; /* 15px: the size the window was written at */
+	--text-md: 1rem;
 	--lh-md: 1.55;
-	--text-lg: 1.0625rem;
-	--lh-lg: 1.5;
-	--text-xl: 1.375rem;
-	--lh-xl: 1.3;
-	--text-2xl: 1.75rem;
-	--lh-2xl: 1.2;
-	/* The document preview gets its own size, so the review pane can be zoomed
-	   without dragging the surrounding chrome with it. */
-	--text-doc: 0.9375rem;
-	--lh-doc: 1.7;
+	--text-lg: 1.25rem;
+	--lh-lg: 1.35;
+	--text-xl: 1.625rem;
+	--lh-xl: 1.2;
+	--text-2xl: 2rem;
+	--lh-2xl: 1.1;
+	/* The page gets its own size, so it can be zoomed without dragging the
+	   surrounding chrome with it. */
+	--text-doc: 1rem;
+	--lh-doc: 1.9;
 
 	--weight-normal: 400;
 	--weight-medium: 500;
@@ -83,36 +92,61 @@
 }
 
 /* ---------------------------------------------------------------------------
+ * The bar and the page
+ *
+ * Two surfaces that do not follow the theme. The top bar is the brand's deep
+ * green in both themes, which is what makes the window recognisable at a glance;
+ * the page is white in both, because it stands for a document and Word shows a
+ * document white. Everything else below is themed.
+ * ------------------------------------------------------------------------- */
+:root {
+	--bar-bg: #0f2a22;
+	--bar-raised: #173a2f;
+	--bar-border: #1f4b3c;
+	--bar-border-strong: #5a957e; /* 4.4:1 on --bar-bg: control outlines */
+	--bar-text: #e8f0ec; /* 13.2:1 on --bar-bg */
+	--bar-text-2: #8fb3a6; /*  6.7:1 on --bar-bg, 5.5:1 on --bar-raised */
+	--bar-accent: #3fbb92;
+	--bar-on-accent: #06211a; /*  7.0:1 on --bar-accent */
+
+	--page: #ffffff;
+	--page-ink: #14161a; /* 18.1:1 on --page */
+	--page-ink-2: #4b5260; /*  7.9:1 on --page */
+	--page-shadow: 0 12px 40px rgb(4 14 11 / 0.22);
+}
+
+/* ---------------------------------------------------------------------------
  * Light
  *
- * On the accent: the chosen brand green is #2f9e79, and it is not the fill.
- * Measured, a white label on it is 3.34:1 — below the 4.5:1 a button label
- * needs — so the fill is the same hue darkened to #22785c (5.37:1) and #2f9e79
- * survives as the hue everything else is tuned around. Picking the brighter
- * green and putting white on it would have been a button nobody can read.
+ * A pale green-grey ground with white panes under the deep-green bar. The
+ * accent keeps its measured history: the brand green #2f9e79 takes a white label
+ * at only 3.34:1, so the fill is the same hue darkened to #22785c (5.37:1).
+ *
+ * --border-strong outlines inputs and is held to the 3:1 a control boundary
+ * needs; the hairline --border is decoration and is not.
  * ------------------------------------------------------------------------- */
 :root,
 :root[data-theme='light'] {
 	color-scheme: light;
 
-	--bg: #f6f7f9;
-	--bg-subtle: #eceef2;
+	--bg: #e4ece7;
+	--bg-subtle: #d9e3dd;
 	--surface: #ffffff;
-	--surface-2: #fafbfc;
-	--surface-hover: #f2f4f7;
-	--surface-active: #e9ecf1;
+	--surface-2: #f4f8f6;
+	--surface-hover: #edf3ef;
+	--surface-active: #e2ebe6;
 
-	--border: #e3e6ec; /* the default hairline */
-	--border-strong: #cbd1da; /* inputs, dividers that must read */
+	--border: #cfdcd4; /* the default hairline */
+	--border-strong: #73907f; /*  3.5:1 on --surface: inputs */
 
-	--text: #14161a; /* 18.1:1 on --surface */
-	--text-2: #4b5260; /*  7.9:1 on --surface, 7.3:1 on --bg */
-	--text-3: #666e7c; /*  5.1:1 on --surface, 4.8:1 on --bg */
+	--text: #10251d; /* 16.1:1 on --surface, 13.4:1 on --bg */
+	--text-2: #34493f; /*  9.7:1 on --surface,  8.0:1 on --bg */
+	--text-3: #4f6559; /*  6.3:1 on --surface, 5.2:1 on --bg, 4.8:1 on --bg-subtle */
 
 	--accent: #22785c; /* fill; white label 5.4:1 */
 	--accent-hover: #1c6650;
 	--accent-active: #186049;
-	--accent-text: #1f6f54; /*  6.1:1 on --surface */
+	--accent-text: #1f6f54; /*  6.1:1 on --surface, 5.0:1 on --bg */
 	--accent-line: #268261; /*  4.2:1 on --accent-soft (2px graphic) */
 	--accent-soft: #e6f5ef;
 	--accent-border: #b9e0d0;
@@ -138,9 +172,9 @@
 	--info-soft: #eaf2fd;
 	--info-border: #c3d8f6;
 
-	--shadow-1: 0 1px 2px rgb(16 20 28 / 0.05), 0 1px 1px rgb(16 20 28 / 0.04);
-	--shadow-2: 0 2px 4px rgb(16 20 28 / 0.05), 0 4px 12px rgb(16 20 28 / 0.07);
-	--shadow-3: 0 8px 24px rgb(16 20 28 / 0.1), 0 2px 6px rgb(16 20 28 / 0.06);
+	--shadow-1: 0 1px 2px rgb(16 37 29 / 0.06), 0 1px 1px rgb(16 37 29 / 0.04);
+	--shadow-2: 0 2px 4px rgb(16 37 29 / 0.05), 0 4px 12px rgb(16 37 29 / 0.08);
+	--shadow-3: 0 8px 24px rgb(16 37 29 / 0.12), 0 2px 6px rgb(16 37 29 / 0.06);
 
 	--ring-color: var(--accent-line);
 	--ring-offset: var(--surface);
@@ -149,62 +183,64 @@
 /* ---------------------------------------------------------------------------
  * Dark
  *
- * Two things that are easy to get wrong and are deliberate here: the accent is
- * *lighter* than its light-mode counterpart, because it has to read on a dark
- * surface, and its label is therefore dark (#06211a, 7.0:1) rather than white,
- * which measured 2.4:1 and was unreadable. Hover goes lighter, not darker.
- * Shadows barely register on dark, so elevation is carried by --surface being
- * lighter than --bg; the shadows only stop panels bleeding into each other.
+ * The bar's green carried down into the window: the ground is --bar-bg and the
+ * panes are one step lighter, so elevation is colour rather than shadow. The
+ * accent is lighter than in light mode because it has to read on a dark pane,
+ * and its label is therefore dark (#06211a, 7.0:1); white measured 2.4:1.
+ * The danger fill takes a dark label for the same reason: white on #e05263 is
+ * 3.8:1, below what a button label needs.
  * ------------------------------------------------------------------------- */
 :root[data-theme='dark'] {
 	color-scheme: dark;
 
-	--bg: #0e1013;
-	--bg-subtle: #14171c;
-	--surface: #191d23;
-	--surface-2: #1f242b;
-	--surface-hover: #22272f;
-	--surface-active: #2a3038;
+	--bar-bg: #0b211a;
 
-	--border: #262c34;
-	--border-strong: #39414c;
+	--bg: #0f2a22;
+	--bg-subtle: #0b211a;
+	--surface: #173a2f;
+	--surface-2: #14332a;
+	--surface-hover: #1c4336;
+	--surface-active: #22503f;
 
-	--text: #e8eaee; /* 14.1:1 on --surface */
-	--text-2: #a3abb8; /*  7.3:1 on --surface */
-	--text-3: #848d9b; /*  5.1:1 on --surface, 5.7:1 on --bg */
+	--border: #1f4b3c;
+	--border-strong: #5a957e; /*  3.6:1 on --surface: inputs */
+
+	--text: #e8f0ec; /* 10.8:1 on --surface */
+	--text-2: #c8d6d0; /*  8.3:1 on --surface */
+	--text-3: #8fb3a6; /*  5.5:1 on --surface, 6.7:1 on --bg, 7.4:1 on --bg-subtle */
 
 	--accent: #3fbb92;
 	--accent-hover: #5bcaa5;
 	--accent-active: #7ad7b8;
-	--accent-text: #6fd0ab; /*  9.1:1 on --surface */
-	--accent-line: #3fbb92; /*  6.6:1 on --accent-soft */
-	--accent-soft: #0f2620;
-	--accent-border: #1f4b3c;
+	--accent-text: #6fd0ab; /*  6.7:1 on --surface */
+	--accent-line: #3fbb92; /*  6.4:1 on --bg */
+	--accent-soft: #123a2e;
+	--accent-border: #2e6653;
 	--on-accent: #06211a; /*  7.0:1 on --accent */
 
 	--danger: #e05263;
-	--danger-text: #f3a3ad; /*  8.6:1 on --surface */
-	--danger-soft: #2a1518;
-	--danger-border: #55272d;
-	--on-danger: #ffffff;
+	--danger-text: #f3a3ad; /*  6.3:1 on --surface */
+	--danger-soft: #2f1a1e;
+	--danger-border: #6a2f37;
+	--on-danger: #1a0508; /*  5.2:1 on --danger */
 
 	--warn: #d08a2a;
-	--warn-text: #e8b96a; /*  9.3:1 on --surface */
-	--warn-soft: #241c0f;
-	--warn-border: #4a3a1c;
+	--warn-text: #e8b96a; /*  6.9:1 on --surface */
+	--warn-soft: #2a2512;
+	--warn-border: #5a4a22;
 
 	--success: #2ea678;
-	--success-text: #6cd0a6; /*  9.0:1 on --surface */
-	--success-soft: #0f2118;
-	--success-border: #22452f;
+	--success-text: #6cd0a6; /*  6.7:1 on --surface */
+	--success-soft: #123a2e;
+	--success-border: #2e6653;
 
-	--info-text: #8ab4f8;
-	--info-soft: #101c2e;
-	--info-border: #233a5c;
+	--info-text: #8ab4f8; /*  5.9:1 on --surface */
+	--info-soft: #132a3a;
+	--info-border: #24496a;
 
-	--shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
-	--shadow-2: 0 2px 4px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.3);
-	--shadow-3: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+	--shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+	--shadow-2: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+	--shadow-3: 0 12px 32px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.3);
 }
 
 /* ---------------------------------------------------------------------------
@@ -222,7 +258,8 @@
  * REPORT_ONLY, and hundreds of them would otherwise turn a page into confetti.
  * ------------------------------------------------------------------------- */
 :root,
-:root[data-theme='light'] {
+:root[data-theme='light'],
+.on-page {
 	--e-person-tint: #efe9fd;
 	--e-person-line: #7c5cf0; /* 3.8:1 on its tint */
 	--e-person-text: #5b3fd0;
@@ -300,6 +337,25 @@
 	--e-other-text: var(--accent-text);
 }
 
+/*
+ * Inside the page, the page's own ink. The page is white in both themes, so the
+ * entity rule above (which `.on-page` also matches) gives it the light tints, and
+ * these give it the text and focus colours measured against white.
+ */
+.on-page {
+	--text: var(--page-ink);
+	--text-2: var(--page-ink-2);
+	--text-3: var(--page-ink-2);
+	--accent-line: #268261;
+	--accent-soft: #e6f5ef;
+	--accent-text: #1f6f54;
+	--accent-border: #b9e0d0;
+	--ring-color: #22785c;
+	--ring-offset: var(--page);
+	color: var(--page-ink);
+	background: var(--page);
+}
+
 /* ---- reset and base ------------------------------------------------------ */
 
 *,
@@ -363,6 +419,23 @@ samp {
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
 	outline: none;
+}
+
+/*
+ * The one secondary line under a control or a heading. It was redefined in eleven
+ * components with three size and colour combinations, the faintest of them 12px
+ * --text-3, which put the hints that explain a risk at the lowest weight on the
+ * screen. A component may set its margins; it does not restyle the text.
+ */
+.hint {
+	font-size: var(--text-sm);
+	line-height: var(--lh-sm);
+	color: var(--text-2);
+	max-width: 44rem;
+}
+
+.mono {
+	font-family: var(--font-mono);
 }
 
 /* Clipped rather than display:none, so it is still read aloud. */

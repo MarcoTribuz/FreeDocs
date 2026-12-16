@@ -129,10 +129,7 @@
 
 	.hint {
 		display: block;
-		font-size: var(--text-xs);
-		color: var(--text-2);
 	}
-
 	.where {
 		display: flex;
 		align-items: center;
