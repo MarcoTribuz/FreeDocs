@@ -59,6 +59,24 @@ PRIVATE_DIR_MODE = 0o700
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 
 
+#: Added to every scrubbed file's name, before the extension.
+SCRUBBED_SUFFIX = " (scrubbed)"
+
+
+def scrubbed_name(source: Path) -> str:
+    """What the scrubbed copy of ``source`` is called: never the source's own name.
+
+    The copy used to keep the name, so choosing the document's own folder as
+    the output folder replaced the original with the scrubbed copy, in silence
+    - and on a real report the original was gone. Refusing that folder was the
+    alternative; a name that cannot be the source's is the same safety without
+    a refusal, and two copies side by side read plainly in a file browser.
+    Applied in every folder, so a scrubbed file is recognisable wherever it
+    ends up.
+    """
+    return f"{source.stem}{SCRUBBED_SUFFIX}{source.suffix}"
+
+
 def write_output(path: Path, data: bytes) -> None:
     """Write a file this tool hands over. Who may read it is the umask's call."""
     _write(path, data, mode=0o666)

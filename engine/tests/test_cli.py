@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from freedocs import cli
+from freedocs.core.outputs import scrubbed_name
 from freedocs.diagnostics import engine_version
 
 from .docx_builder import DocxSpec, write_docx
@@ -451,7 +452,7 @@ def test_the_restored_document_and_its_report_are_owner_only(document, tmp_path,
         cli.main(
             [
                 "restore",
-                str(out_dir / "offerta.txt"),
+                str(out_dir / "offerta (scrubbed).txt"),
                 "--map",
                 str(keys / "offerta.fdmap"),
                 "-o",
@@ -464,7 +465,7 @@ def test_the_restored_document_and_its_report_are_owner_only(document, tmp_path,
         )
         == cli.EXIT_OK
     )
-    assert (back / "offerta.txt").stat().st_mode & 0o777 == 0o600
+    assert (back / "offerta (scrubbed).txt").stat().st_mode & 0o777 == 0o600
     assert report.stat().st_mode & 0o777 == 0o600
     assert back.stat().st_mode & 0o777 == 0o700
 
@@ -478,7 +479,7 @@ def test_the_scrubbed_document_is_left_to_the_umask(document, tmp_path):
     try:
         out_dir = tmp_path / "out"
         assert cli.main(["scrub", *L1, str(document), "-o", str(out_dir)]) == cli.EXIT_OK
-        assert (out_dir / "offerta.txt").stat().st_mode & 0o777 == 0o644
+        assert (out_dir / "offerta (scrubbed).txt").stat().st_mode & 0o777 == 0o644
     finally:
         os.umask(previous)
 
@@ -491,7 +492,7 @@ def test_a_symlink_where_the_output_belongs_is_refused(document, tmp_path, capsy
     out_dir.mkdir()
     elsewhere = tmp_path / "config"
     elsewhere.write_text("do not touch", encoding="utf-8")
-    (out_dir / "offerta.txt").symlink_to(elsewhere)
+    (out_dir / "offerta (scrubbed).txt").symlink_to(elsewhere)
 
     assert cli.main(["scrub", *L1, str(document), "-o", str(out_dir)]) == cli.EXIT_USAGE
     assert elsewhere.read_text(encoding="utf-8") == "do not touch"
@@ -522,7 +523,7 @@ def test_scrub_then_restore_returns_the_document(document, tmp_path, passphrase_
         cli.main(
             [
                 "restore",
-                str(out_dir / "offerta.txt"),
+                str(out_dir / "offerta (scrubbed).txt"),
                 "--map",
                 str(keys / "offerta.fdmap"),
                 "-o",
@@ -533,7 +534,7 @@ def test_scrub_then_restore_returns_the_document(document, tmp_path, passphrase_
         )
         == cli.EXIT_OK
     )
-    assert (back / "offerta.txt").read_text(encoding="utf-8") == original
+    assert (back / "offerta (scrubbed).txt").read_text(encoding="utf-8") == original
 
 
 def test_a_wrong_passphrase_stops_the_restore_before_any_file(tmp_path, passphrase_file):
@@ -592,7 +593,7 @@ def test_an_incomplete_restore_exits_five_and_still_writes(
     status = cli.main(
         [
             "restore",
-            str(out_dir / "offerta.txt"),
+            str(out_dir / "offerta (scrubbed).txt"),
             "--map",
             str(keys / "offerta.fdmap"),
             "-o",
@@ -603,7 +604,7 @@ def test_an_incomplete_restore_exits_five_and_still_writes(
     )
     assert status == cli.EXIT_INCOMPLETE
     assert status != cli.EXIT_LEAK
-    assert (back / "offerta.txt").is_file()
+    assert (back / "offerta (scrubbed).txt").is_file()
 
 
 def test_the_exit_code_and_the_rpc_code_are_the_same_number():
@@ -639,7 +640,8 @@ def test_remove_takes_out_a_value_no_detector_found(document: Path, tmp_path: Pa
         ["scrub", str(document), "-o", str(out), *L1, "--remove", "Realise Consulting SA"]
     )
     assert status == cli.EXIT_OK
-    assert "Realise Consulting SA" not in (out / document.name).read_text(encoding="utf-8")
+    scrubbed = (out / scrubbed_name(document)).read_text(encoding="utf-8")
+    assert "Realise Consulting SA" not in scrubbed
 
 
 def test_a_term_list_is_used_by_scrub_and_counted_in_the_report(
@@ -671,7 +673,8 @@ def test_a_term_list_is_used_by_scrub_and_counted_in_the_report(
         ]
     )
     assert status == cli.EXIT_OK
-    assert "Realise Consulting SA" not in (out / document.name).read_text(encoding="utf-8")
+    scrubbed = (out / scrubbed_name(document)).read_text(encoding="utf-8")
+    assert "Realise Consulting SA" not in scrubbed
     written = report.read_text(encoding="utf-8")
     assert '"loaded": 2' in written and '"matched": 1' in written
     assert "Progetto Aurora" not in written
@@ -687,7 +690,7 @@ def test_a_term_list_with_no_passphrase_and_no_terminal_is_a_usage_error(
     out = tmp_path / "out"
     with pytest.raises(SystemExit, match="no passphrase for the term list"):
         cli.main(["scrub", str(document), "-o", str(out), *L1, "--terms", str(tmp_path / "x")])
-    assert not (out / document.name).exists()
+    assert not (out / scrubbed_name(document)).exists()
 
 
 def test_an_export_needs_a_yes_where_nobody_can_be_asked(tmp_path: Path, monkeypatch):

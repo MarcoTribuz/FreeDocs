@@ -60,7 +60,7 @@ from .core.mapping import (
     respelled_note,
     write_key_map,
 )
-from .core.outputs import private_directory, write_output, write_private
+from .core.outputs import private_directory, scrubbed_name, write_output, write_private
 from .core.overrides import Override, StaleOverride, parse_override
 from .core.policy import (
     DEFAULT_LOCALE,
@@ -1038,7 +1038,7 @@ class Session:
         except _SCRUB_REFUSALS as exc:
             return _scrub_refusal(path, exc)
 
-        destination = output_dir / path.name
+        destination = output_dir / scrubbed_name(path)
         try:
             # Left to the umask: this is the copy the caller sends on, and stage 6
             # has already searched it for every value that was meant to be gone.

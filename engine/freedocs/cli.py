@@ -33,7 +33,13 @@ from .core.mapping import (
     refuse_inside,
     write_key_map,
 )
-from .core.outputs import private_directory, write_output, write_private, write_private_json
+from .core.outputs import (
+    private_directory,
+    scrubbed_name,
+    write_output,
+    write_private,
+    write_private_json,
+)
 from .core.overrides import Override, parse_override
 from .core.policy import DEFAULT_LOCALE, PLACEHOLDER_LOCALES, Action, Policy
 from .core.sandbox import harden
@@ -746,7 +752,7 @@ def _cmd_scrub(args: argparse.Namespace) -> int:
             status = EXIT_LEAK
             continue
 
-        destination = args.output_dir / path.name
+        destination = args.output_dir / scrubbed_name(path)
         try:
             # Left to the umask, unlike the key file and the restored document.
             # This is the one artifact whose purpose is to be sent, and stage 6

@@ -408,6 +408,14 @@ quoting form for the console and the pipe, which already carry matched text.
 guard, and it was confirmed to fail on the code before the fix. This had to
 land before a persistent term list, which would have made it the normal path.
 
+**A scrubbed copy never takes its source's name.** It used to, so choosing the
+document's own folder as the output replaced the original with the scrubbed
+copy without a word, and on a real report the original was gone.
+`outputs.scrubbed_name` gives `NAME (scrubbed).EXT` in every folder, not only
+the source's: refusing that folder was the alternative, and a name that cannot
+collide is the same safety with nothing to refuse. A restore still keeps the
+name of the file it was given.
+
 **Who may read an output is decided by what is in it, and one module decides.**
 `core/outputs.py` answers both halves. A file from which the document could be
 reconstructed is owner-only — the key file, a restored document, and the report,
@@ -1401,6 +1409,16 @@ rejects the text. GLiNER2 labelled two adjacent chart amounts a credit card at
 0.87 — no threshold separates that from a real finding. `validators.confirms`
 checks the checksum only, not the regex, so a model can still contribute a real
 identifier written in a format the L1 pattern would not nominate.
+
+**A chart's numbers are numbers.** `c:numCache` caches the plotted values as
+`xsd:double`, and a placeholder written there made Word refuse a real report
+outright ("Word experienced an error trying to open the file") with every part
+well-formed: 39 cached percentages, seventeen digits after the point, had
+passed a phone plan, a Luhn check or a national-ID checksum. So a cached value
+is anchored only when it is a whole number of `MIN_NUMERIC_LENGTH` digits —
+no identifier covered here has a decimal point — and a removed one is written
+as `0` through `NumberLocator`, with a warning that counts them, because a zero
+in a chart reads as data. A restore cannot put such a value back.
 
 **Separator choice is not cosmetic.** Cache values get `\n`, spreadsheet cells
 within a row get `\t`. Joining two independent cached amounts with a tab is what
