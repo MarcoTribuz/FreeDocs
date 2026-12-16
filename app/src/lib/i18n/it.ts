@@ -231,6 +231,15 @@ export const it = {
 	chooseFiles: () => 'Scegli i file…',
 	filesCleared: ({ count }) => plural(L, count, { one: 'Documento tolto.', other: '{n} documenti tolti.' }),
 	undo: () => 'Annulla',
+	offPage: ({ count }) =>
+		plural(L, count, {
+			one: '{n} valore è stato trovato fuori dalle pagine (proprietà del documento o un allegato); l’Elenco lo mostra.',
+			other: '{n} valori sono stati trovati fuori dalle pagine (proprietà del documento o un allegato); l’Elenco li mostra.'
+		}),
+	pageImage: ({ page, pages }) => `Pagina ${page} di ${pages}, come la mostra il documento`,
+	pageOf: ({ page, pages }) => `${page} / ${pages}`,
+	viewPages: () => 'Pagine',
+	viewText: () => 'Testo estratto',
 	stepsLabel: () => 'Passi',
 	stepFile: () => 'File',
 	stepReview: () => 'Verifica',

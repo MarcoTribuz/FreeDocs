@@ -2,6 +2,7 @@
 	import type { Inspection } from '$lib/engine';
 	import type { Block } from '$lib/highlight';
 	import { nextFinding, tidy } from '$lib/highlight';
+	import { reviewKey } from '$lib/keys';
 	import { isMine, session, toggleDecision } from '$lib/app.svelte';
 	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -148,56 +149,32 @@
 	}
 
 	function onKeydown(event: KeyboardEvent) {
-		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		const target = event.target as HTMLElement | null;
-		if (
-			target &&
-			(target.tagName === 'INPUT' ||
-				target.tagName === 'TEXTAREA' ||
-				target.tagName === 'SELECT' ||
-				target.isContentEditable)
-		) {
-			return;
-		}
-
-		switch (event.key) {
-			case 'ArrowDown':
-			case 'ArrowRight':
-			case 'j':
-			case 'n':
-				event.preventDefault();
+		const action = reviewKey(event);
+		if (action === null) return;
+		if (action !== 'clear') event.preventDefault();
+		switch (action) {
+			case 'next':
 				move(1);
 				break;
-			case 'ArrowUp':
-			case 'ArrowLeft':
-			case 'k':
-			case 'p':
-				event.preventDefault();
+			case 'previous':
 				move(-1);
 				break;
-			case 'Home':
-				event.preventDefault();
+			case 'first':
 				choose(inspection.findings.length ? 0 : null);
 				break;
-			case 'End':
-				event.preventDefault();
+			case 'last':
 				choose(inspection.findings.length ? inspection.findings.length - 1 : null);
 				break;
-			// Not `k`, despite the mnemonic: anyone who uses vim will press it for
-			// "previous", and the two would fight. `x` is "cross this one out".
-			case 'x':
-				event.preventDefault();
+			case 'toggle':
 				toggleSelected();
 				break;
-			case 'a':
-				event.preventDefault();
+			case 'add':
 				focusAddValue();
 				break;
-			case 'f':
-				event.preventDefault();
+			case 'fold':
 				review.onlyFindings = !folding(view);
 				break;
-			case 'Escape':
+			case 'clear':
 				choose(null, false);
 				break;
 		}

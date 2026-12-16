@@ -224,6 +224,11 @@ export interface Messages {
 	chooseFiles(): string;
 	filesCleared(a: { count: number }): string;
 	undo(): string;
+	offPage(a: { count: number }): string;
+	pageImage(a: { page: number; pages: number }): string;
+	pageOf(a: { page: number; pages: number }): string;
+	viewPages(): string;
+	viewText(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

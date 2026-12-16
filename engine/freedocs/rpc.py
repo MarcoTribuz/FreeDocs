@@ -1804,6 +1804,11 @@ def _inspection_payload(
             for finding in inspection.findings
         ],
     }
+    if isinstance(extraction.handler, PdfTextHandler):
+        # Present only where `render_page` can answer, so the window offers the
+        # drawn pages by asking whether there are any, never by reading a format
+        # name - which would be a rule about the engine's naming.
+        payload["pages"] = extraction.handler._doc.page_count
     if inspection.terms is not None:
         payload["terms"] = {
             "loaded": inspection.terms.loaded,

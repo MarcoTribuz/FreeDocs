@@ -13,6 +13,7 @@
 	import Skeleton from '$lib/components/Skeleton.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import DocumentText from './DocumentText.svelte';
+	import PdfPages from './PdfPages.svelte';
 	import FindingDetail from './FindingDetail.svelte';
 	import FindingsTable from './FindingsTable.svelte';
 	import HiddenList from './HiddenList.svelte';
@@ -58,6 +59,19 @@
 		{ value: 'document' as const, label: m.viewDocument() },
 		{ value: 'list' as const, label: m.viewList() }
 	]);
+	const surfaces = $derived([
+		{ value: 'pages' as const, label: m.viewPages() },
+		{ value: 'text' as const, label: m.viewText() }
+	]);
+	/** The engine could not draw this file's first page: show its text instead. */
+	let pagesFailed = $state(false);
+	$effect(() => {
+		void path;
+		pagesFailed = false;
+	});
+	const showPages = $derived(
+		review.mode === 'document' && !!inspection?.pages && review.pages && !pagesFailed
+	);
 	const readings = $derived([
 		{ value: 'original' as const, label: m.viewOriginal() },
 		{ value: 'model' as const, label: m.viewAsModel() }
@@ -182,7 +196,16 @@
 						value={review.mode}
 						onchange={(value) => (review.mode = value)}
 					/>
-					{#if review.mode === 'document' && inspection.text}
+					{#if review.mode === 'document' && inspection.pages && !pagesFailed}
+						<SegmentedControl
+							size="sm"
+							label={m.viewPages()}
+							options={surfaces}
+							value={review.pages ? 'pages' : 'text'}
+							onchange={(value) => (review.pages = value === 'pages')}
+						/>
+					{/if}
+					{#if review.mode === 'document' && inspection.text && !showPages}
 						{@const view = viewFor(path ?? '', inspection)}
 						<button
 							type="button"
@@ -243,9 +266,20 @@
 							/>
 						</div>
 					{/if}
-					<article class="page on-page">
-						<DocumentText {path} {inspection} {placeholders} {focusAddValue} />
-					</article>
+					{#if showPages && path}
+						<PdfPages
+							{path}
+							{inspection}
+							pages={inspection.pages ?? 0}
+							{placeholders}
+							{focusAddValue}
+							onfail={() => (pagesFailed = true)}
+						/>
+					{:else}
+						<article class="page on-page">
+							<DocumentText {path} {inspection} {placeholders} {focusAddValue} />
+						</article>
+					{/if}
 				{:else}
 					<Card padding="normal"><FindingsTable {path} {inspection} /></Card>
 				{/if}

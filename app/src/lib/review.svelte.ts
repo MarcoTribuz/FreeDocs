@@ -58,6 +58,8 @@ export const review = $state({
 	 * decision about one document.
 	 */
 	asModel: false,
+	/** A document with pages is shown as them, or as its extracted text. */
+	pages: true,
 	/**
 	 * Below 900px the detail is a panel over the page. Open when a value is
 	 * selected, or when the person asked to add one with nothing selected.

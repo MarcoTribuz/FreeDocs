@@ -10,6 +10,8 @@ import {
 	type Inspection,
 	type KeptSpan,
 	type RemovedSpan,
+	type RenderedPage,
+	renderPage,
 	type Progress,
 	type Stage,
 	type RemovedValue,
@@ -1135,6 +1137,25 @@ function inspectionOptions(path: string): ScrubOptions {
  * what it shows while waiting anyway, and an error box over a view that is a
  * convenience would be louder than the problem.
  */
+/**
+ * One drawn page of a PDF with its findings outlined. The spans are the
+ * engine's own offsets from `inspection.findings`, never a rendering copy.
+ */
+export async function loadPage(
+	path: string,
+	page: number,
+	spans: [number, number][],
+	scale: number
+): Promise<RenderedPage> {
+	try {
+		return await renderPage(path, page, spans, scale, inspectionOptions(path));
+	} finally {
+		// A page drawn from a file the cache no longer holds is read again, and
+		// that reading reports its stages; see `loadPlaceholders`.
+		session.stage = null;
+	}
+}
+
 export async function loadPlaceholders(path: string): Promise<void> {
 	const inspection = session.inspections[path];
 	if (!inspection || session.placeholders[path]?.inspection === inspection) return;

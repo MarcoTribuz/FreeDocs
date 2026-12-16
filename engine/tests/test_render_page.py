@@ -41,7 +41,9 @@ def pdf(tmp_path: Path) -> Path:
 
 def _iban(session: Session, path: Path) -> dict:
     inspection = result_of(session, "inspect", path=str(path), detectors="l1")
-    return next(f for f in inspection["findings"] if f["entity"] == "IBAN" and f["part"] == "page:1")
+    return next(
+        f for f in inspection["findings"] if f["entity"] == "IBAN" and f["part"] == "page:1"
+    )
 
 
 def test_the_page_is_a_png_of_the_page_size(session: Session, pdf: Path):
@@ -100,3 +102,10 @@ def test_a_format_without_pages_is_refused(session: Session, tmp_path: Path):
 @pytest.mark.parametrize("spans", [[[5]], [[3, 1]], [["a", 2]], "0-4", [[True, 2]]])
 def test_malformed_spans_are_refused(session: Session, pdf: Path, spans):
     error_of(session, "render_page", path=str(pdf), page=1, detectors="l1", spans=spans)
+
+
+def test_an_inspection_says_how_many_pages_it_can_draw(session: Session, pdf: Path, tmp_path: Path):
+    assert result_of(session, "inspect", path=str(pdf), detectors="l1")["pages"] == 2
+    text = tmp_path / "nota.txt"
+    text.write_text("Nulla.\n", encoding="utf-8")
+    assert "pages" not in result_of(session, "inspect", path=str(text), detectors="l1")

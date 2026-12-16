@@ -232,6 +232,15 @@ export const en = {
 	chooseFiles: () => 'Choose files…',
 	filesCleared: ({ count }) => plural(L, count, { one: 'Document removed.', other: '{n} documents removed.' }),
 	undo: () => 'Undo',
+	offPage: ({ count }) =>
+		plural(L, count, {
+			one: '{n} value was found outside the pages (document properties or an attachment); the List shows it.',
+			other: '{n} values were found outside the pages (document properties or an attachment); the List shows them.'
+		}),
+	pageImage: ({ page, pages }) => `Page ${page} of ${pages}, as the document shows it`,
+	pageOf: ({ page, pages }) => `${page} / ${pages}`,
+	viewPages: () => 'Pages',
+	viewText: () => 'Extracted text',
 	stepsLabel: () => 'Steps',
 	stepFile: () => 'File',
 	stepReview: () => 'Review',

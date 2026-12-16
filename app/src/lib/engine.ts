@@ -225,6 +225,8 @@ export interface Inspection {
 	 * `parts`. Absent from an older engine; body text is never listed.
 	 */
 	roles?: Role[];
+	/** How many pages `render_page` can draw. Present only for a format that has them. */
+	pages?: number;
 	/** Present only when the term list was used. See `TermsUse`. */
 	terms?: TermsUse;
 }
