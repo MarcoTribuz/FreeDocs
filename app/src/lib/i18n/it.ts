@@ -229,6 +229,8 @@ export const it = {
 	moreTypes: ({ count }) => `altri ${count}`,
 	fewerTypes: () => 'meno',
 	chooseFiles: () => 'Scegli i file…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Documento tolto.', other: '{n} documenti tolti.' }),
+	undo: () => 'Annulla',
 	stepsLabel: () => 'Passi',
 	stepFile: () => 'File',
 	stepReview: () => 'Verifica',
@@ -388,6 +390,11 @@ export const it = {
 		}),
 	placeholderExample: ({ example }) => `scritto come ${example}`,
 
+	restoreKind: {
+		'picture-changed': () => 'l’immagine che conteneva questo valore è cambiata',
+		'placeholder-survived': () => 'il segnaposto è ancora nel testo',
+		'value-missing': () => 'il segnaposto non c’è più ma il valore non è arrivato'
+	},
 	stage: {
 		router: () => 'scelgo il lettore',
 		extract: () => 'leggo il documento',

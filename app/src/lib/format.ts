@@ -52,3 +52,15 @@ export function buildDate(seconds: number, locale = 'en'): string {
 		timeStyle: 'short'
 	}).format(new Date(seconds * 1000));
 }
+
+/**
+ * A two-place decimal in the reader's notation: 0,87 in Italian, German and
+ * French, 0.87 in English. `toFixed` always writes the point, which put an
+ * English number in the middle of an Italian sentence.
+ */
+export function decimal(value: number, locale = 'en'): string {
+	return new Intl.NumberFormat(locale, {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	}).format(value);
+}

@@ -237,6 +237,8 @@ export const fr = {
 	moreTypes: ({ count }) => `${count} de plus`,
 	fewerTypes: () => 'moins',
 	chooseFiles: () => 'Choisir des fichiers…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Document retiré.', other: '{n} documents retirés.' }),
+	undo: () => 'Annuler',
 	stepsLabel: () => 'Étapes',
 	stepFile: () => 'Fichier',
 	stepReview: () => 'Relecture',
@@ -398,6 +400,11 @@ export const fr = {
 		}),
 	placeholderExample: ({ example }) => `écrit comme ${example}`,
 
+	restoreKind: {
+		'picture-changed': () => 'l’image qui contenait cette valeur a changé',
+		'placeholder-survived': () => 'l’espace réservé est toujours dans le texte',
+		'value-missing': () => 'l’espace réservé a disparu mais la valeur n’est pas arrivée'
+	},
 	stage: {
 		router: () => 'choix du lecteur',
 		extract: () => 'lecture du document',

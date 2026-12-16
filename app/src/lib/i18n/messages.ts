@@ -127,6 +127,8 @@ export interface Messages {
 	progressFile(a: { file: string; index: number; total: number }): string;
 	/** Stage names: enumerable on the wire, so translated rather than quoted. */
 	stage: Record<string, () => string>;
+	/** `Unrestored.kind` in restore.py: a closed set of three, so it gets words. */
+	restoreKind: Record<string, () => string>;
 	stageOf(a: { name: string; index: number; count: number }): string;
 	stagePages(a: { done: number; of: number }): string;
 
@@ -218,6 +220,8 @@ export interface Messages {
 	moreTypes(a: { count: number }): string;
 	fewerTypes(): string;
 	chooseFiles(): string;
+	filesCleared(a: { count: number }): string;
+	undo(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

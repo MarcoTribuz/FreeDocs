@@ -262,11 +262,15 @@ reach a report. A `forget` method releases them, named or all, and the window
 calls it on every path that drops a document: removing one file, clearing them
 all, changing mode. Fire and forget from the window — nothing the user is doing
 depends on the answer, and a tidy-up that can fail a screen transition is worse
-than one occasionally skipped. Passphrases are not in this list because they never
-reach the engine's memory beyond the request that carried them. Two things are,
-and each is released only when named: the unlocked term list (`forget {terms}`,
-`terms_lock`), and a pasted text's mapping held under a handle
-(`forget {text_maps}`) — see *Pasted text* under *The reverse path*.
+than one occasionally skipped. Clearing every document is the one delayed path:
+the window offers Undo for eight seconds and sends `forget` when that closes (or
+when new documents or a mode change end it early), because Undo needs the
+extractions to come back to without re-reading — for a scan, re-OCRing — every
+file. Passphrases are not in this list because they never reach the engine's
+memory beyond the request that carried them. Two things are, and each is released
+only when named: the unlocked term list (`forget {terms}`, `terms_lock`), and a
+pasted text's mapping held under a handle (`forget {text_maps}`) — see *Pasted
+text* under *The reverse path*.
 
 **Extractions are cached per `(path, mtime, size)`, four at a time.** Every kept
 occurrence re-inspects, because propagation means one decision can change other

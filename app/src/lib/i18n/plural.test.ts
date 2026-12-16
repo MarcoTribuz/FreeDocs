@@ -127,6 +127,7 @@ describe('the catalogues', () => {
 		keyRespelled: { count: 3 },
 		filePosition: { index: 1, total: 2 },
 		moreTypes: { count: 4 },
+		filesCleared: { count: 2 },
 		resultVerified: { files: 2 },
 		resultRefused: { count: 1 },
 		removeAndRescrub: { count: 2 },

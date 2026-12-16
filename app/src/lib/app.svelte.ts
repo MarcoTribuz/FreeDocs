@@ -141,6 +141,8 @@ export const session = $state({
 	 * are stale. Fetched only while that view is open.
 	 */
 	placeholders: {} as Record<string, { inspection: Inspection; byFinding: (string | null)[] }>,
+	/** "Undo" after clearing the documents, while it is still offered. */
+	undo: null as null | { count: number; files: string[]; restore: () => void },
 	/** The path being read, or 'scrub' during a run, or null. */
 	busy: null as string | null,
 	progress: null as Progress | null,
@@ -736,6 +738,9 @@ export function forgetModels(): void {
 }
 
 export function addFiles(paths: string[]): void {
+	// New documents close the undo window: restoring the old list over them
+	// would drop what was just added.
+	finishUndo();
 	// Text mode borrows `files` for its one paste; a file dropped on the window
 	// there would join a list that is not a batch. Ignored rather than switching
 	// mode under the person's hands.
@@ -774,8 +779,37 @@ export function removeFile(path: string): void {
 	if (!session.files.length) session.step = 'file';
 }
 
+/** How long "Undo" is offered after the documents are cleared. */
+const UNDO_MS = 8000;
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Drop every document and every decision about them, with a moment to take it
+ * back.
+ *
+ * One click used to throw away a whole review — every kept occurrence, every
+ * value added by hand — with no confirmation and no way back. Now the window
+ * clears at once and offers Undo for a few seconds; the engine is told to
+ * forget the extracted text when that time is up rather than immediately,
+ * because Undo has to have something to come back to without re-reading
+ * (and, for a scan, re-OCRing) every file. Secrets are not part of the undo:
+ * they are forgotten now, as before.
+ */
 export function clearFiles(): void {
-	forgetExtractions(session.files);
+	finishUndo();
+	const snapshot = {
+		files: session.files,
+		inspections: session.inspections,
+		placeholders: session.placeholders,
+		keptSpans: session.keptSpans,
+		removedSpans: session.removedSpans,
+		extraValues: session.extraValues,
+		results: session.results,
+		outputDir: session.outputDir,
+		keyFiles: session.keyFiles,
+		activePath: session.activePath,
+		step: session.step
+	};
 	session.files = [];
 	session.inspections = {};
 	session.placeholders = {};
@@ -788,6 +822,24 @@ export function clearFiles(): void {
 	select(null);
 	session.step = 'file';
 	forgetSecrets();
+	if (!snapshot.files.length) return;
+	session.undo = {
+		count: snapshot.files.length,
+		restore: () => {
+			Object.assign(session, snapshot);
+			session.undo = null;
+			clearTimeout(undoTimer);
+		},
+		files: snapshot.files
+	};
+	undoTimer = setTimeout(finishUndo, UNDO_MS);
+}
+
+/** The undo window closed: now the engine may let go of the extractions. */
+function finishUndo(): void {
+	clearTimeout(undoTimer);
+	if (session.undo) forgetExtractions(session.undo.files);
+	session.undo = null;
 }
 
 export function goTo(step: Step): void {
@@ -804,6 +856,7 @@ export function goTo(step: Step): void {
  */
 export function setMode(mode: Mode): void {
 	if (session.mode === mode) return;
+	finishUndo();
 	if (session.mode === 'text') {
 		endText();
 		unstashFiles();

@@ -231,6 +231,8 @@ export const de = {
 	moreTypes: ({ count }) => `${count} weitere`,
 	fewerTypes: () => 'weniger',
 	chooseFiles: () => 'Dateien wählen…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Dokument entfernt.', other: '{n} Dokumente entfernt.' }),
+	undo: () => 'Rückgängig',
 	stepsLabel: () => 'Schritte',
 	stepFile: () => 'Datei',
 	stepReview: () => 'Prüfen',
@@ -396,6 +398,11 @@ export const de = {
 		}),
 	placeholderExample: ({ example }) => `geschrieben als ${example}`,
 
+	restoreKind: {
+		'picture-changed': () => 'das Bild mit diesem Wert wurde verändert',
+		'placeholder-survived': () => 'der Platzhalter steht noch im Text',
+		'value-missing': () => 'der Platzhalter ist weg, aber der Wert ist nicht angekommen'
+	},
 	stage: {
 		router: () => 'wähle den Leser',
 		extract: () => 'lese das Dokument',

@@ -34,10 +34,20 @@
 	const restored = $derived(session.textRestored);
 	const source = $derived(textRestoreSource());
 
-	async function copy(text: string): Promise<void> {
+	/** Which copy button last answered, and how, shown beside it for a moment. */
+	let copied = $state<{ which: 'scrubbed' | 'restored'; ok: boolean } | null>(null);
+	let clearCopied: ReturnType<typeof setTimeout> | undefined;
+
+	async function copy(text: string, which: 'scrubbed' | 'restored'): Promise<void> {
 		// Said either way: a copy button that fails silently is a paste of the
-		// previous clipboard into a model, which is the worst text to send.
-		announce((await copyText(text)) ? m.textCopied() : m.textCopyFailed(), { assertive: true });
+		// previous clipboard into a model, which is the worst text to send. Shown
+		// as well as announced: the confirmation used to reach a screen reader and
+		// nobody else.
+		const ok = await copyText(text);
+		announce(ok ? m.textCopied() : m.textCopyFailed(), { assertive: true });
+		copied = { which, ok };
+		clearTimeout(clearCopied);
+		clearCopied = setTimeout(() => (copied = null), 3000);
 	}
 </script>
 
@@ -77,7 +87,14 @@
 			<textarea class="out" readonly rows="10" aria-label={m.textScrubbedTitle()} value={result.text}
 			></textarea>
 			<div class="row">
-				<Button variant="primary" onclick={() => copy(result.text ?? '')}>{m.textCopy()}</Button>
+				<Button variant="primary" onclick={() => copy(result.text ?? '', 'scrubbed')}
+					>{m.textCopy()}</Button
+				>
+				{#if copied?.which === 'scrubbed'}
+					<span class="copied" class:bad={!copied.ok} aria-hidden="true"
+						>{copied.ok ? m.textCopied() : m.textCopyFailed()}</span
+					>
+				{/if}
 			</div>
 
 			{#if result.report}
@@ -170,7 +187,14 @@
 			<textarea class="out" readonly rows="10" aria-label={m.textRestoredTitle()} value={restored.text}
 			></textarea>
 			<div class="row">
-				<Button variant="primary" onclick={() => copy(restored.text)}>{m.textCopy()}</Button>
+				<Button variant="primary" onclick={() => copy(restored.text, 'restored')}
+					>{m.textCopy()}</Button
+				>
+				{#if copied?.which === 'restored'}
+					<span class="copied" class:bad={!copied.ok} aria-hidden="true"
+						>{copied.ok ? m.textCopied() : m.textCopyFailed()}</span
+					>
+				{/if}
 			</div>
 
 			{#if !restored.ok}
@@ -247,6 +271,7 @@
 	.actions,
 	.row {
 		display: flex;
+		align-items: center;
 		gap: var(--space-2);
 	}
 
@@ -330,5 +355,13 @@
 	code {
 		font-family: var(--font-mono);
 		font-size: var(--text-xs);
+	}
+	/* aria-hidden: the live region already said it, and saying it twice is noise. */
+	.copied {
+		font-size: var(--text-sm);
+		color: var(--success-text);
+	}
+	.copied.bad {
+		color: var(--danger-text);
 	}
 </style>

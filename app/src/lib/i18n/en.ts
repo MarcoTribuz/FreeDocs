@@ -230,6 +230,8 @@ export const en = {
 	moreTypes: ({ count }) => `${count} more`,
 	fewerTypes: () => 'fewer',
 	chooseFiles: () => 'Choose files…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Document removed.', other: '{n} documents removed.' }),
+	undo: () => 'Undo',
 	stepsLabel: () => 'Steps',
 	stepFile: () => 'File',
 	stepReview: () => 'Review',
@@ -389,6 +391,11 @@ export const en = {
 		}),
 	placeholderExample: ({ example }) => `written as ${example}`,
 
+	restoreKind: {
+		'picture-changed': () => 'the picture with this value in it changed',
+		'placeholder-survived': () => 'the placeholder is still in the text',
+		'value-missing': () => 'the placeholder is gone but the value did not arrive'
+	},
 	stage: {
 		router: () => 'choosing a reader',
 		extract: () => 'reading the document',

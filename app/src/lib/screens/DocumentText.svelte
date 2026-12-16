@@ -398,6 +398,12 @@
 		text-decoration: line-through;
 		text-decoration-color: var(--text-3);
 	}
+	/* The dashed outline that marks a kept value must not replace the focus ring:
+	   it did, so a kept mark reached by the arrows showed no focus at all. */
+	.mark[data-kept]:focus-visible {
+		outline: 2px solid var(--ring-color);
+		outline-offset: 2px;
+	}
 	.mark[data-mine] {
 		box-shadow: inset 0 -2px 0 var(--accent);
 	}

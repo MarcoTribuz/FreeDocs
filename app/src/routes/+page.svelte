@@ -317,6 +317,17 @@
 				</div>
 			{/key}
 		</main>
+
+		{#if session.undo}
+			<!-- role=status, so the offer is announced without taking focus away
+			     from wherever the person was. -->
+			<div class="toast" role="status">
+				<span>{m.filesCleared({ count: session.undo.count })}</span>
+				<Button variant="secondary" size="sm" onclick={() => session.undo?.restore()}>
+					{m.undo()}
+				</Button>
+			</div>
+		{/if}
 	</div>
 {/if}
 
@@ -373,6 +384,23 @@
 		main:not(.fill) {
 			padding: var(--space-4) var(--space-4) var(--space-6);
 		}
+	}
+
+	.toast {
+		position: fixed;
+		left: 50%;
+		bottom: var(--space-5);
+		z-index: var(--z-tooltip);
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border-radius: var(--radius-3);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		box-shadow: var(--shadow-3);
+		font-size: var(--text-sm);
+		transform: translateX(-50%);
 	}
 
 	.terminal {
