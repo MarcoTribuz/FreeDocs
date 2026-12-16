@@ -1289,6 +1289,37 @@ export function addValue(path: string): void {
 	void loadInspection(path);
 }
 
+/** The same typed value, added to every other open document that lacks it. */
+export function addValueElsewhere(path: string, value: string): void {
+	const others = session.files.filter(
+		(other) => other !== path && !(session.extraValues[other] ?? []).some((v) => v.value === value)
+	);
+	if (!others.length) return;
+	const next = { ...session.extraValues };
+	for (const other of others) next[other] = [...(next[other] ?? []), { value, path: other }];
+	session.extraValues = next;
+	for (const other of others) void loadInspection(other);
+}
+
+/** How many open documents a typed value was added to. */
+export function valueSpread(value: string): number {
+	return Object.values(session.extraValues).filter((values) =>
+		values.some((item) => item.value === value)
+	).length;
+}
+
+/**
+ * Put typed values into the open term list, so the next document has them too.
+ * Needs the list unlocked: the passphrase is what saves it.
+ */
+export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
+	if (!session.termsUnlocked || !values.length) return;
+	await changeTerms(
+		{ add: values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })) },
+		(done) => (done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere())
+	);
+}
+
 export function dropValue(path: string, value: string): void {
 	session.extraValues = {
 		...session.extraValues,

@@ -180,6 +180,14 @@
 		}
 	}
 
+	// "Show me" from the list of typed values, or anywhere outside this pane.
+	$effect(() => {
+		const target = review.jump;
+		if (target === null) return;
+		review.jump = null;
+		choose(target);
+	});
+
 	const keysId = $props.id();
 </script>
 

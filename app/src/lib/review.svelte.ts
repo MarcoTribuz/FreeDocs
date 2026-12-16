@@ -58,6 +58,11 @@ export const review = $state({
 	 * decision about one document.
 	 */
 	asModel: false,
+	/**
+	 * A request from outside the document to select a finding and bring it
+	 * into view, answered by whichever surface is showing. Cleared once done.
+	 */
+	jump: null as number | null,
 	/** A document with pages is shown as them, or as its extracted text. */
 	pages: true,
 	/**

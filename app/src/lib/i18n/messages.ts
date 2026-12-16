@@ -229,6 +229,17 @@ export interface Messages {
 	pageOf(a: { page: number; pages: number }): string;
 	viewPages(): string;
 	viewText(): string;
+	addedByYou(): string;
+	addedRemoved(a: { count: number }): string;
+	addedNotFound(): string;
+	addedCovered(): string;
+	addedElsewhere(): string;
+	dropAdded(a: { value: string }): string;
+	termsInviteTitle(): string;
+	termsInviteBody(): string;
+	termsInviteSave(a: { count: number }): string;
+	termsInviteOpen(): string;
+	showFiles(a: { count: number }): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

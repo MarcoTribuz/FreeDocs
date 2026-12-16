@@ -171,6 +171,19 @@ export interface Region {
 	number: number | null;
 }
 
+/**
+ * One typed value's effect on one document. `removed` is how many occurrences
+ * it will replace; `present` false means the text does not contain it at all,
+ * so 0 with `present` true means a longer value or a kept span covers it.
+ * `first` is the engine's own offset (code points) of the first one.
+ */
+export interface RemovalUse {
+	value: string;
+	removed: number;
+	first: number | null;
+	present: boolean;
+}
+
 /** `ANCHOR_ROLES` in `formats/base.py`: closed, so the window translates it. */
 export interface Role {
 	role: string;
@@ -225,6 +238,14 @@ export interface Inspection {
 	 * `parts`. Absent from an older engine; body text is never listed.
 	 */
 	roles?: Role[];
+	/**
+	 * Aligned with `warnings`: for one that names a list of parts, the same
+	 * sentence without the list (written by the engine) and the list. Null for
+	 * the rest; absent from an older engine.
+	 */
+	warning_parts?: ({ brief: string; parts: string[] } | null)[];
+	/** What each value the person typed did here. Values: never logged. */
+	removals?: RemovalUse[];
 	/** How many pages `render_page` can draw. Present only for a format that has them. */
 	pages?: number;
 	/** Present only when the term list was used. See `TermsUse`. */

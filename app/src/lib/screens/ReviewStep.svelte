@@ -1,5 +1,16 @@
 <script lang="ts">
-	import { addValue, clearSpans, loadPlaceholders, session, summary } from '$lib/app.svelte';
+	import {
+		addValue,
+		addValueElsewhere,
+		clearSpans,
+		dropValue,
+		loadPlaceholders,
+		saveValuesToTerms,
+		session,
+		summary,
+		valueSpread
+	} from '$lib/app.svelte';
+	import type { RemovalUse } from '$lib/engine';
 	import { folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -59,6 +70,16 @@
 		{ value: 'document' as const, label: m.viewDocument() },
 		{ value: 'list' as const, label: m.viewList() }
 	]);
+	/** What the person typed for this file, and what each did, by value. */
+	const typed = $derived(path ? (session.extraValues[path] ?? []) : []);
+	const usage = $derived(new Map((inspection?.removals ?? []).map((use) => [use.value, use])));
+	/** The finding at a typed value's first occurrence: the engine's offsets. */
+	function firstOf(use: RemovalUse | undefined): number | null {
+		if (!use || use.first === null || !inspection) return null;
+		const index = inspection.findings.findIndex((finding) => finding.start === use.first);
+		return index === -1 ? null : index;
+	}
+
 	const surfaces = $derived([
 		{ value: 'pages' as const, label: m.viewPages() },
 		{ value: 'text' as const, label: m.viewText() }
@@ -233,8 +254,25 @@
 				<Card><Skeleton label={m.reading()} lines={8} /></Card>
 			{:else if inspection}
 				{#if inspection.warnings.length}
-					<Callout tone="warn" verbatim>
-						{#each inspection.warnings as warning (warning)}<p>{warning}</p>{/each}
+					<!-- Quoted in English, each in its own lang="en" paragraph so the
+					     translated toggle beside it is not announced as English. A
+					     warning that lists parts comes with the engine's brief form;
+					     the list folds behind the toggle instead of filling the screen. -->
+					<Callout tone="warn">
+						{#each inspection.warnings as warning, at (warning)}
+							{@const listed = inspection.warning_parts?.[at]}
+							{#if listed}
+								<p lang="en">{listed.brief}</p>
+								<details class="parts">
+									<summary>{m.showFiles({ count: listed.parts.length })}</summary>
+									<ul lang="en">
+										{#each listed.parts as part (part)}<li class="mono">{part}</li>{/each}
+									</ul>
+								</details>
+							{:else}
+								<p lang="en">{warning}</p>
+							{/if}
+						{/each}
 					</Callout>
 				{/if}
 
@@ -317,6 +355,80 @@
 						{m.add()}
 					</Button>
 				</div>
+				{#if typed.length}
+					<!-- Where what was typed went. "Add" used to clear the field and
+					     re-read the file with nothing on screen to say what it did; a
+					     value that matched nothing looked exactly like one that worked. -->
+					<section class="typed" aria-label={m.addedByYou()}>
+						<h4>{m.addedByYou()}</h4>
+						<ul>
+							{#each typed as item (item.value)}
+								{@const use = usage.get(item.value)}
+								{@const target = firstOf(use)}
+								<li>
+									<div class="typed-row">
+										<button
+											type="button"
+											class="typed-value"
+											disabled={target === null}
+											onclick={() => (review.jump = target)}
+										>
+											<span class="mono">{item.value}</span>
+											<span
+												class="typed-state"
+												class:missing={use && !use.present}
+											>
+												{#if !use}
+													…
+												{:else if use.removed}
+													{m.addedRemoved({ count: use.removed })}
+												{:else if use.present}
+													{m.addedCovered()}
+												{:else}
+													{m.addedNotFound()}
+												{/if}
+											</span>
+										</button>
+										<Button
+											variant="ghost"
+											size="sm"
+											icon="x"
+											label={m.dropAdded({ value: item.value })}
+											onclick={() => dropValue(path, item.value)}
+										/>
+									</div>
+									{#if session.mode !== 'text' && session.files.length > 1 && valueSpread(item.value) < session.files.length}
+										<Button
+											variant="link"
+											onclick={() => addValueElsewhere(path, item.value)}
+										>
+											{m.addedElsewhere()}
+										</Button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</section>
+
+					{#if session.mode !== 'text' && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
+						<!-- A list typed again for every document is a register. The
+						     encrypted term list is where a register belongs. -->
+						<div class="invite">
+							<p><strong>{m.termsInviteTitle()}</strong> {m.termsInviteBody()}</p>
+							{#if session.termsUnlocked}
+								<Button
+									size="sm"
+									loading={session.termsBusy}
+									onclick={() => saveValuesToTerms(typed)}
+								>
+									{m.termsInviteSave({ count: typed.length })}
+								</Button>
+							{:else}
+								<p class="hint">{m.termsInviteOpen()}</p>
+							{/if}
+						</div>
+					{/if}
+				{/if}
 				{#if (session.keptSpans[path] ?? []).length > 0}
 					<p class="hint">
 						{m.keptOnPurpose({ count: (session.keptSpans[path] ?? []).length })}
@@ -618,5 +730,78 @@
 		display: flex;
 		justify-content: center;
 		margin-bottom: var(--space-3);
+	}
+	.parts summary {
+		cursor: pointer;
+		font-size: var(--text-sm);
+	}
+	.parts ul {
+		max-height: 12rem;
+		overflow: auto;
+		margin: var(--space-1) 0 0;
+		padding-left: var(--space-4);
+		font-size: var(--text-xs);
+	}
+
+	.typed h4 {
+		margin: var(--space-3) 0 var(--space-1);
+		font-size: var(--text-sm);
+	}
+	.typed ul {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.typed-row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.typed-value {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		flex-direction: column;
+		align-items: flex-start;
+		padding: var(--space-1) var(--space-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-2);
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.typed-value:disabled {
+		cursor: default;
+	}
+	.typed-value:not(:disabled):hover {
+		border-color: var(--accent-line);
+	}
+	.typed-value .mono {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.typed-state {
+		font-size: var(--text-xs);
+		color: var(--text-2);
+	}
+	.typed-state.missing {
+		color: var(--warn-text);
+	}
+	.invite {
+		margin-top: var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-2);
+		background: var(--accent-soft);
+		font-size: var(--text-sm);
+	}
+	.invite p {
+		margin: 0 0 var(--space-2);
 	}
 </style>
