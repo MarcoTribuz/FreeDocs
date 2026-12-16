@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.pictures import PicturePatch, RedactedPicture  # noqa: F401 - re-exported
-from ..core.stream import AnchorEdit, TextStream
+from ..core.stream import Anchor, AnchorEdit, TextStream
 
 
 @dataclass(frozen=True)
@@ -122,6 +122,22 @@ REGION_KINDS = frozenset(
         "notes",
         "page",
         "other",
+    }
+)
+
+
+#: What a stretch of extracted text *is*, where it is not the readable body.
+#: Closed, because the window translates it. A slide's text reads
+#: "Object 3 / Text Placeholder 2" between its paragraphs without this: those are
+#: the shapes' names, extracted because a name hides there, and nobody sees
+#: them on the slide.
+ANCHOR_ROLES = frozenset(
+    {
+        "shape-name",  # a drawing's name in the selection pane
+        "alt-text",  # a drawing's description or title
+        "link",  # where a hyperlink points
+        "picture",  # text read out of a picture by OCR
+        "structure-name",  # a sheet, table, column or defined name
     }
 )
 
@@ -271,6 +287,15 @@ class FormatHandler(ABC):
         font, when the key file holds the original pixels. Default: none.
         """
         return []
+
+    def anchor_role(self, anchor: Anchor) -> str | None:
+        """What this anchor's text is, from ``ANCHOR_ROLES``, or None for body text.
+
+        For the preview alone: it tells the reader that a stretch is a shape's
+        name or a link's address rather than words on the page. It decides
+        nothing - every anchor is detected and scrubbed the same whatever it is.
+        """
+        return None
 
     def region_of(self, part: str) -> Region:
         """Name the part an anchor came from in the reader's words.

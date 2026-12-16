@@ -26,6 +26,7 @@ reach a report, a warning or an error's ``data`` block.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import json
 import os
@@ -45,7 +46,7 @@ from .core.errors import (
     ModelNotFound,
     OutputRefused,
 )
-from .core.findings import EntityType
+from .core.findings import EntityType, Span
 from .core.limits import MAX_TERM_CHARS, MAX_TERMS, MAX_TEXT_CHARS
 from .core.mapping import (
     MIN_PASSPHRASE,
@@ -73,6 +74,7 @@ from .core.policy import (
 from .core.sandbox import describe as describe_sandbox
 from .core.sandbox import harden
 from .core.stdio import utf8
+from .core.stream import TextStream
 from .core.terms import (
     MIN_TERM_CHARS,
     TermList,
@@ -100,9 +102,12 @@ from .detect.validators import SUPPORTED_COUNTRIES
 from .diagnostics import _module_present, engine_version, install_plan, run_checks, run_install
 from .formats.base import FormatHandler
 from .formats.pdf import (
+    PdfTextHandler,
     ScannedPdfNotSupported,
     adopt_tesseract,
     ocr_unavailable_reason,
+    render_page,
+    span_rects,
     tesseract_binary,
 )
 from .formats.router import UnsupportedFormat
@@ -895,6 +900,60 @@ class Session:
         path, scrubber, _extraction, inspection = self._inspected_file(params)
         return _placeholders_payload(str(path), scrubber, inspection)
 
+    def render_page(self, params: dict[str, Any]) -> dict[str, Any]:
+        """One page of a PDF as a picture, and where each given span sits on it.
+
+        The window draws the page and puts a mark over each finding, which needs
+        two things it must not work out for itself: the pixels, and the geometry.
+        The spans are the findings' own engine offsets, sent back as received, so
+        the answer is the rectangles `write_back` would redact - one geometry,
+        not a second one in the window that could disagree with the scrub.
+
+        The picture is the page as it stands, so it carries what `include_text`
+        does: every value no detector found. Down the pipe and nowhere else; it
+        is never cached here, and never part of a report or an error.
+
+        Reads through the extraction cache, so a page of a scan is not OCRed
+        again to be drawn. Formats without pages are refused rather than
+        approximated: a Word document has no pages until Word lays it out.
+        """
+        path = _require_path(params, "path")
+        page = params.get("page")
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            raise RpcError(INVALID_REQUEST, "'page' must be a page number from 1")
+        scale = params.get("scale", 1.5)
+        if not isinstance(scale, int | float) or isinstance(scale, bool):
+            raise RpcError(INVALID_REQUEST, "'scale' must be a number")
+        spans = _spans_from(params.get("spans"))
+
+        scrubber = Scrubber(
+            policy=_policy_from(params),
+            registry=self.registry(  # type: ignore[arg-type]
+                params.get("detectors"), _countries_from(params)
+            ),
+            progress=self.stage_reporter(str(path)),
+        )
+        extraction = self.extraction(scrubber, path)
+        handler = extraction.handler
+        if not isinstance(handler, PdfTextHandler):
+            raise RpcError(INVALID_REQUEST, f"{path.name} has no pages to render")
+        try:
+            png, width, height = render_page(handler, page - 1, float(scale))
+        except ValueError as exc:
+            raise RpcError(INVALID_REQUEST, str(exc)) from exc
+        stream = extraction.stream
+        return {
+            "path": str(path),
+            "page": page,
+            "pages": handler._doc.page_count,
+            "width": width,
+            "height": height,
+            "png": base64.b64encode(png).decode("ascii"),
+            "rects": [
+                [list(rect) for rect in span_rects(stream, span, page - 1)] for span in spans
+            ],
+        }
+
     def _inspected_file(self, params: dict[str, Any]) -> tuple[Path, Scrubber, Extraction, Any]:
         """`inspect`'s stages for a file, shared with `preview` so they cannot differ."""
         path = _require_path(params, "path")
@@ -1258,6 +1317,30 @@ def _as_path(value: Any) -> Path:
     return Path(value).expanduser()
 
 
+#: How many spans one `render_page` may ask about. A page has at most a few
+#: hundred findings; the bound is against a request, not a document.
+MAX_RENDER_SPANS = 20_000
+
+
+def _spans_from(value: Any) -> list[Span]:
+    """`[[start, end], ...]` in the engine's code points, as `inspect` sent them."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_RENDER_SPANS:
+        raise RpcError(INVALID_REQUEST, "'spans' must be a list of [start, end] pairs")
+    spans: list[Span] = []
+    for item in value:
+        if (
+            not isinstance(item, list)
+            or len(item) != 2
+            or not all(isinstance(n, int) and not isinstance(n, bool) for n in item)
+            or not 0 <= item[0] <= item[1]
+        ):
+            raise RpcError(INVALID_REQUEST, "'spans' must be a list of [start, end] pairs")
+        spans.append(Span(item[0], item[1]))
+    return spans
+
+
 def _require_path(params: dict[str, Any], key: str, *, must_exist: bool = True) -> Path:
     if key not in params:
         raise RpcError(INVALID_REQUEST, f"missing required parameter {key!r}")
@@ -1619,7 +1702,41 @@ def _preview(stream: Any, handler: FormatHandler) -> dict[str, Any]:
             for segment in stream.part_segments()
             if segment.start < end
         ],
+        # Stretches that are not words on the page - a shape's name, alt text,
+        # a link's address, text read out of a picture - so the preview can say
+        # so instead of running them into the body. Body text is absent, which
+        # is most of every document.
+        "roles": _roles(stream, handler, end),
     }
+
+
+def _roles(stream: TextStream, handler: FormatHandler, end: int) -> list[dict[str, Any]]:
+    """Each run of anchors sharing a role, joined across the filler between them.
+
+    One entry per run rather than per anchor: a picture read by OCR is one
+    anchor per word, and the reader needs "text in a picture" once, not once a
+    word. Runs never join across a part, so a role never straddles a heading.
+    """
+    runs: list[dict[str, Any]] = []
+    for anchor in stream.anchors:
+        if anchor.start >= end:
+            break
+        role = handler.anchor_role(anchor)
+        if role is None:
+            continue
+        last = runs[-1] if runs else None
+        if (
+            last is not None
+            and last["role"] == role
+            and last["part"] == anchor.part
+            and not stream.text[last["end"] : anchor.start].strip()
+        ):
+            last["end"] = min(anchor.end, end)
+            continue
+        runs.append(
+            {"part": anchor.part, "role": role, "start": anchor.start, "end": min(anchor.end, end)}
+        )
+    return [{"role": r["role"], "start": r["start"], "end": r["end"]} for r in runs]
 
 
 def _inspection_payload(
@@ -1829,6 +1946,7 @@ def _handlers(session: Session) -> dict[str, Callable[[dict[str, Any]], dict[str
         "model_fetch": session.model_fetch,
         "inspect": session.inspect,
         "preview": session.preview,
+        "render_page": session.render_page,
         "scrub": session.scrub,
         "restore": session.restore,
         "forget": session.forget,

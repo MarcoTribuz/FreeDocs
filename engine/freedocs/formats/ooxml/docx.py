@@ -25,7 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...core.errors import MalformedDocument
-from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
+from ...core.stream import Anchor, AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
     add_drawing_properties,
@@ -39,6 +39,7 @@ from .docx_hidden import scrub_docx_hidden
 from .media import MediaText, picture_ranges, scrub_image_metadata
 from .nested import EmbeddedPackages
 from .regions import ooxml_region
+from .roles import ooxml_anchor_role
 from .zip_part import OoxmlPackage, qn
 
 #: The part holding the document body.
@@ -191,6 +192,9 @@ class DocxHandler(FormatHandler):
         mine, theirs = self.embedded.verification_extras(stream)
         chunks = [unextracted_properties_text(self.package, mine), *theirs]
         return "\n".join(chunk for chunk in chunks if chunk)
+
+    def anchor_role(self, anchor: Anchor) -> str | None:
+        return ooxml_anchor_role(anchor)
 
     def region_of(self, part: str) -> Region:
         if part.startswith("xl/"):

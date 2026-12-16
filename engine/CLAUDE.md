@@ -238,6 +238,26 @@ field because most inspections are never shown that way. `tests/test_preview.py`
 pins the one property that makes it honest: the placeholders put in at their
 spans give exactly the text the scrub writes.
 
+**A PDF page is drawn from `render_page`, and its geometry is the scrub's.**
+The window shows a PDF as its pages and outlines each finding on them. Both
+halves come from here: the page as a PNG (scale capped so its longer side stays
+within `MAX_RENDER_SIDE`), and, for spans the caller sends back exactly as
+`inspect` gave them, the rectangles `write_back` would redact — one per anchor
+touched, built from the same `char_boxes`. A second geometry in the window would
+be a second answer to "where is this value" that could disagree with the
+redaction. The picture is the unredacted page, so it is `include_text`'s
+exposure: down the pipe only, read through the extraction cache (a scan is not
+OCRed again to be drawn) and never kept. A format without pages is refused, not
+approximated — a Word document has none until Word lays it out.
+
+**The preview's `roles` say which text is not the page.** A slide's extraction
+carries each shape's name between its paragraphs, and alt text, link targets and
+OCR'd picture text sit in the same flat stream, because a value can hide in any
+of them. Rendered as body text they read as words nobody can find on the slide.
+`FormatHandler.anchor_role` names them from the closed `ANCHOR_ROLES`, and
+`_roles` joins runs across filler so a picture is one "text in a picture", not
+one per word. It decides nothing: every anchor is still detected and scrubbed.
+
 **One read-and-detect path, used by the preview and the scrub.**
 `Scrubber.read` and `Scrubber.detect_in` replaced a second copy of those stages
 that lived in `rpc.py`. Two copies is how a preview comes to show findings the

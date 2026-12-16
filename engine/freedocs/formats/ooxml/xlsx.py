@@ -34,7 +34,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...core.errors import MalformedDocument
-from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
+from ...core.stream import Anchor, AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
     AttributeLocator,
@@ -47,6 +47,7 @@ from .docprops import unextracted_properties_text
 from .media import MediaText, picture_ranges, scrub_image_metadata
 from .nested import EmbeddedPackages
 from .regions import ooxml_region, ordered_parts
+from .roles import ooxml_anchor_role
 from .xlsx_hidden import scrub_xlsx_hidden
 from .zip_part import NS, OoxmlPackage, qn
 
@@ -266,6 +267,9 @@ class XlsxHandler(FormatHandler):
 
     def verification_extras(self, stream: TextStream) -> str:
         return unextracted_properties_text(self.package, stream.anchors)
+
+    def anchor_role(self, anchor: Anchor) -> str | None:
+        return ooxml_anchor_role(anchor)
 
     def region_of(self, part: str) -> Region:
         region = ooxml_region(part)
