@@ -1710,6 +1710,11 @@ def _preview(stream: Any, handler: FormatHandler) -> dict[str, Any]:
     }
 
 
+def _warning_parts(handler: FormatHandler, warning: str) -> dict[str, Any] | None:
+    found = handler.warning_parts.get(warning)
+    return None if found is None else {"brief": found[0], "parts": list(found[1])}
+
+
 def _roles(stream: TextStream, handler: FormatHandler, end: int) -> list[dict[str, Any]]:
     """Each run of anchors sharing a role, joined across the filler between them.
 
@@ -1761,7 +1766,17 @@ def _inspection_payload(
         # checksum layer narrowed to two countries looks exactly like a
         # preview taken with all thirteen, and the difference is the whole
         # point of the option.
-        "warnings": inspection.warnings,
+        # Without the "not found" sentences: `removals` below says the same of
+        # each typed value, beside the value, so it is not said twice.
+        "warnings": [*extraction.warnings, *inspection.notes],
+        # Aligned with `warnings`: for one that names a list of parts, the same
+        # sentence without the list, and the list - so a preview can say "37
+        # pictures were read by OCR" and fold the thirty-seven names. Null for
+        # the rest. The handler wrote both forms; nothing here edits a sentence.
+        "warning_parts": [
+            _warning_parts(extraction.handler, warning)
+            for warning in [*extraction.warnings, *inspection.notes]
+        ],
         # Occurrences the detection layer will deliberately leave behind, so
         # the preview can say why a value it shows as confidential is still
         # visible three lines further down.
@@ -1809,6 +1824,13 @@ def _inspection_payload(
         # drawn pages by asking whether there are any, never by reading a format
         # name - which would be a rule about the engine's naming.
         payload["pages"] = extraction.handler._doc.page_count
+    # What each value the person typed did here, so the window can list them
+    # with a count instead of swallowing what was typed. Values, so the pipe
+    # only: `build_report` reads none of this.
+    payload["removals"] = [
+        {"value": r.value, "removed": r.removed, "first": r.first, "present": r.present}
+        for r in inspection.removals
+    ]
     if inspection.terms is not None:
         payload["terms"] = {
             "loaded": inspection.terms.loaded,

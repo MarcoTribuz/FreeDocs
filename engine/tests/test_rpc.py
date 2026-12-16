@@ -647,12 +647,20 @@ def test_a_requested_value_appears_in_the_preview_as_human(session: Session, doc
     assert added[0]["entity"] == EntityType.OTHER.value
 
 
-def test_a_requested_value_that_is_absent_is_reported_as_a_warning(
+def test_a_requested_value_that_is_absent_is_reported_beside_the_value(
     session: Session, document: Path
 ):
-    """ "Removed" and "was not there" look identical in the output."""
+    """ "Removed" and "was not there" look identical in the output.
+
+    Said once, as a field on the value rather than a sentence in `warnings`:
+    the window lists every typed value with what it did, and a second English
+    sentence about the same value would be the same fact twice.
+    """
     found = result_of(session, "inspect", path=str(document), remove=["Cognome Assente"])
-    assert any("Cognome Assente" in warning for warning in found["warnings"])
+    assert found["removals"] == [
+        {"value": "Cognome Assente", "removed": 0, "first": None, "present": False}
+    ]
+    assert not any("Cognome Assente" in warning for warning in found["warnings"])
 
 
 def test_a_scrub_names_an_absent_value_on_the_pipe_and_not_in_its_report(

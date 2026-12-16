@@ -13,7 +13,7 @@ pptx and two flavours of PDF tractable.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -180,6 +180,10 @@ class FormatHandler(ABC):
         #: rather than being swallowed, so the report surfaces whatever lands
         #: here.
         self.warnings: list[str] = []
+        #: For a warning that enumerates parts: the sentence without the list,
+        #: and the list. The preview shows the first and folds the second; the
+        #: report and the console keep the whole sentence in ``warnings``.
+        self.warning_parts: dict[str, tuple[str, tuple[str, ...]]] = {}
         #: Where to report extraction progress, when anyone is listening.
         self._progress: Callable[[int, int, str], None] | None = None
         #: Pictures whose pixels ``write_back`` redacted, for a key file to undo.
@@ -187,7 +191,7 @@ class FormatHandler(ABC):
         #: written only where ``--map`` asks and only encrypted.
         self.redacted_pictures: list[RedactedPicture] = []
 
-    def warn(self, message: str) -> None:
+    def warn(self, message: str, *, brief: str | None = None, parts: Sequence[str] = ()) -> None:
         """Record a degradation. The message is a description, never a value.
 
         Same rule as :class:`HiddenItem`, and for the same reason: this list
@@ -205,6 +209,12 @@ class FormatHandler(ABC):
         """
         if message not in self.warnings:
             self.warnings.append(message)
+        # A list of thirty-seven part names filled half the review screen above
+        # the document. `brief` is the same sentence without it, written by the
+        # handler that wrote the sentence - the window cutting the list out of
+        # an English string would be a rule about this wording.
+        if brief is not None and parts:
+            self.warning_parts[message] = (brief, tuple(parts))
 
     def set_progress(self, report: Callable[[int, int, str], None] | None) -> None:
         """Take somewhere to report progress to, or nowhere.

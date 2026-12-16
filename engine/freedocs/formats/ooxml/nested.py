@@ -52,7 +52,7 @@ class EmbeddedPackages:
         self,
         package: OoxmlPackage,
         prefix: str,
-        warn: Callable[[str], None],
+        warn: Callable[..., None],
         *,
         nest: bool = True,
     ) -> None:
@@ -107,11 +107,11 @@ class EmbeddedPackages:
         unread = [name for name in self.package.matching(self.prefix, "") if name not in opened]
         if unread:
             noun = "1 embedded object" if len(unread) == 1 else f"{len(unread)} embedded objects"
-            self.warn(
-                f"{noun} ({', '.join(unread)}) could not be read by this build, so "
-                "their contents were NOT redacted; open the original and check them, "
-                "or remove them before sending"
+            tail = (
+                " could not be read by this build, so their contents were NOT "
+                "redacted; open the original and check them, or remove them before sending"
             )
+            self.warn(f"{noun} ({', '.join(unread)}){tail}", brief=f"{noun}{tail}", parts=unread)
 
     def add_to(self, builder: TextStreamBuilder) -> None:
         """Fold each embedded workbook's own stream into this one.

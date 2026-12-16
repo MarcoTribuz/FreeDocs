@@ -256,3 +256,28 @@ class TestScoping:
         )
         assert override.keep[0].path == "/a.txt"
         assert override.remove[0].path == "/a.txt"
+
+
+def test_a_typed_value_reports_what_it_removed_and_where():
+    text = "Acme SA firma. ACME SA paga. Nessun Rossi qui."
+    override = Override(
+        remove=(
+            RemovedValue(value="Acme SA"),
+            RemovedValue(value="Bianchi"),
+        )
+    )
+    findings = override.apply(text, [])
+    uses = {use.value: use for use in override.removal_use(text, findings)}
+    assert uses["Acme SA"].removed == 2
+    assert uses["Acme SA"].first == 0
+    assert uses["Acme SA"].present
+    assert uses["Bianchi"].removed == 0
+    assert not uses["Bianchi"].present
+
+
+def test_a_value_inside_a_longer_one_is_present_and_removes_nothing():
+    text = "Acme Corp firma."
+    override = Override(remove=(RemovedValue(value="Acme"), RemovedValue(value="Acme Corp")))
+    uses = {u.value: u for u in override.removal_use(text, override.apply(text, []))}
+    assert uses["Acme Corp"].removed == 1
+    assert uses["Acme"].removed == 0 and uses["Acme"].present

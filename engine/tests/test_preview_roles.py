@@ -58,3 +58,21 @@ def test_plain_text_has_no_roles(tmp_path: Path):
     path = tmp_path / "nota.txt"
     path.write_text("Solo testo.\n", encoding="utf-8")
     assert _preview(path)["roles"] == []
+
+
+def test_a_warning_listing_parts_comes_with_a_brief_form(deck: Path):
+    """37 part names filled half the review; the preview gets them apart."""
+    import zipfile
+
+    with zipfile.ZipFile(deck, "a") as package:
+        for n in (1, 2):
+            package.writestr(f"ppt/embeddings/oleObject{n}.bin", b"\xd0\xcf\x11\xe0legacy")
+    preview = _preview(deck)
+    assert len(preview["warning_parts"]) == len(preview["warnings"])
+    at = next(i for i, w in enumerate(preview["warnings"]) if "embedded objects" in w)
+    listed = preview["warning_parts"][at]
+    assert listed["parts"] == ["ppt/embeddings/oleObject1.bin", "ppt/embeddings/oleObject2.bin"]
+    assert "oleObject" not in listed["brief"]
+    assert listed["brief"].startswith("2 embedded objects could not be read")
+    # The report and the console keep the whole sentence.
+    assert "ppt/embeddings/oleObject1.bin" in preview["warnings"][at]

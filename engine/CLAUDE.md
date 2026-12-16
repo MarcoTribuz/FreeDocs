@@ -258,6 +258,19 @@ of them. Rendered as body text they read as words nobody can find on the slide.
 `_roles` joins runs across filler so a picture is one "text in a picture", not
 one per word. It decides nothing: every anchor is still detected and scrubbed.
 
+**A typed value says what it did, and a long warning comes in two forms.**
+`inspect` carries `removals` — each value the caller typed, how many
+occurrences it will replace, the first one's offset, and whether the text holds
+it at all — read from the final findings like `terms_use`, so the window can
+list what was typed instead of swallowing it. The "not found" sentence left
+`warnings` on the pipe for the same reason the inside-a-word one did: the field
+says it once, beside the value. The report is unchanged and counts. And a
+handler warning that enumerates parts (`warn(..., brief=, parts=)`) also gives
+the sentence without the list; `warning_parts` carries it aligned with
+`warnings`, so the preview folds thirty-seven part names behind a toggle while
+the report and the console keep the whole sentence. The handler writes both
+forms — the window cutting a list out of English would be a rule about wording.
+
 **One read-and-detect path, used by the preview and the scrub.**
 `Scrubber.read` and `Scrubber.detect_in` replaced a second copy of those stages
 that lived in `rpc.py`. Two copies is how a preview comes to show findings the
