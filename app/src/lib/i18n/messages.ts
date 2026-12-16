@@ -171,7 +171,11 @@ export interface Messages {
 
 	// ---- the result ---------------------------------------------------------
 	resultTitle(): string;
-	removedAndFlagged(a: { removed: number; flagged: number }): string;
+	resultVerified(a: { files: number }): string;
+	resultRefused(a: { count: number }): string;
+	removeAndRescrub(a: { count: number }): string;
+	caveatsTitle(): string;
+	removedAndFlagged(a: { removed: number; flagged: number; distinct?: number }): string;
 	hiddenRemovedTitle(): string;
 	/** The same list before the scrub, so the preview is not silent about it. */
 	hiddenPendingTitle(): string;
@@ -343,6 +347,7 @@ export interface Messages {
 	// ---- the result --------------------------------------------------------
 	verificationPassed(): string;
 	verificationPassedHint(a: { checked: number }): string;
+	verificationTooShort(a: { count: number }): string;
 	/**
 	 * Verification found values still in the output. On a refused file nothing was
 	 * written; on a file written anyway the badge replaces "Verified".

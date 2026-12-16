@@ -13,6 +13,7 @@
 		type Step
 	} from '$lib/app.svelte';
 	import RunOptions from '$lib/screens/RunOptions.svelte';
+	import { revealItemInDir } from '@tauri-apps/plugin-opener';
 	import { reachable as reachableIn } from '$lib/steps';
 	import { NEEDS_OCR } from '$lib/engine';
 	import Button from '$lib/components/Button.svelte';
@@ -73,6 +74,9 @@
 	);
 
 	const step = $derived<Step>(reachable[session.step] ? session.step : 'file');
+
+	/** The first file the run wrote: revealing it opens the folder it is in. */
+	const firstWritten = $derived(session.results.find((result) => result.ok)?.output ?? null);
 
 	const labels = $derived<Record<Step, string>>({
 		file:
@@ -174,6 +178,16 @@
 			options={session.mode !== 'restore' && step !== 'result' ? runOptions : undefined}
 		>
 			{#snippet action()}
+				{#if step === 'result' && session.mode === 'scrub' && firstWritten}
+					<!-- The result's one next step, on the bar where the scrub was. -->
+					<Button
+						variant="primary"
+						icon="folder-open"
+						onclick={() => revealItemInDir(firstWritten)}
+					>
+						{m.openFolder()}
+					</Button>
+				{/if}
 				{#if step === 'review'}
 					<!--
 						In the bar, so it is on screen at every scroll position and every

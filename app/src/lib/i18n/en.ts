@@ -149,8 +149,29 @@ export const en = {
 	modelDeferredTitle: () => 'Names and addresses are not being looked for',
 	modelDeferredLead: () => 'The model that finds them has not been downloaded yet.',
 	resultTitle: () => 'Result',
-	removedAndFlagged: ({ removed, flagged }) => {
-		const gone = plural(L, removed, { one: '{n} value removed', other: '{n} values removed' });
+	resultVerified: ({ files }) =>
+		plural(L, files, { one: 'The file is clean and verified', other: '{n} files clean and verified' }),
+	resultRefused: ({ count }) =>
+		plural(L, count, { one: '{n} file was not written', other: '{n} files were not written' }),
+	removeAndRescrub: ({ count }) =>
+		plural(L, count, { one: 'Remove it and scrub again', other: 'Remove these {n} and scrub again' }),
+	caveatsTitle: () =>
+		'What this does not guarantee',
+	removedAndFlagged: ({ removed, flagged, distinct }) => {
+		// Occurrences, not values: a name written five times is five removals and
+		// one value. Verification counts values, so the two numbers differed on
+		// screen with nothing saying why ("137 removed", "all 121 are gone").
+		let gone = plural(L, removed, {
+			one: '{n} occurrence removed',
+			other: '{n} occurrences removed'
+		});
+		if (distinct !== undefined && distinct !== removed) {
+			const values = plural(L, distinct, {
+				one: '{n} distinct value',
+				other: '{n} distinct values'
+			});
+			gone += ` (${values})`;
+		}
 		if (flagged === 0) return `${gone}.`;
 		const seen = plural(L, flagged, {
 			one: '{n} flagged for review',
@@ -158,6 +179,7 @@ export const en = {
 		});
 		return `${gone}, ${seen}.`;
 	},
+
 	hiddenRemovedTitle: () => 'Hidden content removed',
 	hiddenPendingTitle: () => 'Hidden content that will be removed',
 	hiddenParts: ({ count }) =>
@@ -274,10 +296,15 @@ export const en = {
 		'Which layers run. Fewer layers find less; the engine states what each one covers.',
 
 	verificationPassed: () => 'Verified',
+	verificationTooShort: ({ count }) =>
+		plural(L, count, {
+			one: '{n} value was too short to search for, so it was not checked.',
+			other: '{n} values were too short to search for, so they were not checked.'
+		}),
 	verificationPassedHint: ({ checked }) =>
 		plural(L, checked, {
-			one: 'The output was re-opened and searched: {n} value is gone.',
-			other: 'The output was re-opened and searched: all {n} values are gone.'
+			one: 'The output was re-opened and searched: the value is no longer in it.',
+			other: 'The output was re-opened and searched: none of the {n} values is in it any more.'
 		}),
 	leftTitle: ({ count }) =>
 		plural(L, count, {

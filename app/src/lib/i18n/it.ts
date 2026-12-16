@@ -145,18 +145,37 @@ export const it = {
 	modelDeferredTitle: () => 'Nomi e indirizzi non vengono cercati',
 	modelDeferredLead: () => 'Il modello che li trova non è ancora stato scaricato.',
 	resultTitle: () => 'Risultato',
-	removedAndFlagged: ({ removed, flagged }) => {
-		const gone = plural(L, removed, {
-			one: '{n} valore rimosso',
-			other: '{n} valori rimossi'
+	resultVerified: ({ files }) =>
+		plural(L, files, { one: 'Il file è pulito e verificato', other: '{n} file puliti e verificati' }),
+	resultRefused: ({ count }) =>
+		plural(L, count, { one: '{n} file non è stato scritto', other: '{n} file non sono stati scritti' }),
+	removeAndRescrub: ({ count }) =>
+		plural(L, count, { one: 'Rimuovilo e ripulisci', other: 'Rimuovi questi {n} e ripulisci' }),
+	caveatsTitle: () =>
+		'Cosa questo non garantisce',
+	removedAndFlagged: ({ removed, flagged, distinct }) => {
+		// Occurrences, not values: a name written five times is five removals and
+		// one value. Verification counts values, so the two numbers differed on
+		// screen with nothing saying why ("137 removed", "all 121 are gone").
+		let gone = plural(L, removed, {
+			one: '{n} occorrenza rimossa',
+			other: '{n} occorrenze rimosse'
 		});
+		if (distinct !== undefined && distinct !== removed) {
+			const values = plural(L, distinct, {
+				one: '{n} valore diverso',
+				other: '{n} valori diversi'
+			});
+			gone += ` (${values})`;
+		}
 		if (flagged === 0) return `${gone}.`;
 		const seen = plural(L, flagged, {
-			one: '{n} segnalato per la revisione',
-			other: '{n} segnalati per la revisione'
+			one: '{n} segnalata per la revisione',
+			other: '{n} segnalate per la revisione'
 		});
 		return `${gone}, ${seen}.`;
 	},
+
 	hiddenRemovedTitle: () => 'Contenuto nascosto rimosso',
 	hiddenPendingTitle: () => 'Contenuto nascosto che verrà rimosso',
 	hiddenParts: ({ count }) =>
@@ -276,10 +295,15 @@ export const it = {
 		'Quali livelli girano. Meno livelli trovano meno; il motore dichiara cosa copre ognuno.',
 
 	verificationPassed: () => 'Verificato',
+	verificationTooShort: ({ count }) =>
+		plural(L, count, {
+			one: '{n} valore era troppo corto per essere cercato e non è stato controllato.',
+			other: '{n} valori erano troppo corti per essere cercati e non sono stati controllati.'
+		}),
 	verificationPassedHint: ({ checked }) =>
 		plural(L, checked, {
-			one: 'Il risultato è stato riaperto e cercato: {n} valore non c’è più.',
-			other: 'Il risultato è stato riaperto e cercato: tutti i {n} valori non ci sono più.'
+			one: 'Il file è stato riaperto e cercato: il valore non c’è più.',
+			other: 'Il file è stato riaperto e cercato: nessuno dei {n} valori c’è più.'
 		}),
 	leftTitle: ({ count }) =>
 		plural(L, count, {

@@ -1320,10 +1320,42 @@ export function writeAnywayBlocker(): 'passphrase' | null {
  * default changes - a scrub that finds a survivor still writes nothing.
  */
 export async function writeAnyway(path: string): Promise<void> {
+	await rerunOne(path, true);
+}
+
+/**
+ * The refused screen's way forward: remove every value verification found left,
+ * everywhere in that document, and scrub that one file again into the same
+ * folder. The same two actions the screen already offered one value at a time
+ * ("Remove everywhere", then a new run), done together because a refusal with
+ * two survivors meant three clicks and a folder dialog to reach the obvious
+ * next state. The engine decides what the values match and verifies the new
+ * output; a survivor still writes nothing.
+ */
+export async function removeSurvivorsAndRerun(
+	path: string,
+	items: { value: string; entity: string }[]
+): Promise<void> {
+	if (!session.outputDir || writeAnywayBlocker()) return;
+	const current = session.extraValues[path] ?? [];
+	const added = items
+		.filter((item) => !current.some((existing) => existing.value === item.value))
+		.map((item) => ({ value: item.value, entity: item.entity, path }));
+	session.extraValues = { ...session.extraValues, [path]: [...current, ...added] };
+	// The preview has to agree with the run, so the review shows the new values
+	// if the person goes back to it.
+	await loadInspection(path);
+	await rerunOne(path, false);
+}
+
+/** Scrub one file of the last run again, into the folder that run used. */
+async function rerunOne(path: string, allowLeaks: boolean): Promise<void> {
 	if (!session.outputDir || writeAnywayBlocker()) return;
 	session.busy = 'scrub';
 	try {
-		const [result] = (await scrub([path], session.outputDir, scrubOptions([path], true))).results;
+		const [result] = (
+			await scrub([path], session.outputDir, scrubOptions([path], allowLeaks))
+		).results;
 		session.results = session.results.map((existing) =>
 			existing.path === path ? result : existing
 		);
