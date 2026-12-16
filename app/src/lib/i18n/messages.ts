@@ -205,6 +205,14 @@ export interface Messages {
 	settings(): string;
 	filePosition(a: { index: number; total: number }): string;
 	stepPosition(a: { position: number; total: number }): string;
+	runOptions(): string;
+	runOptionsShort(): string;
+	viewOriginal(): string;
+	viewAsModel(): string;
+	valuesFound(): string;
+	closeDetail(): string;
+	moreTypes(a: { count: number }): string;
+	fewerTypes(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

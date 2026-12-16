@@ -19,13 +19,15 @@
 		label?: string;
 		/** Which edge of the trigger the panel lines up with. */
 		align?: 'start' | 'end';
+		/** For a panel holding a form rather than a short list. */
+		wide?: boolean;
 		/** Class for the trigger, so the caller styles it for where it sits. */
 		triggerClass?: string;
 		trigger: Snippet;
 		children: Snippet<[() => void]>;
 	}
 
-	let { label, align = 'end', triggerClass = '', trigger, children }: Props = $props();
+	let { label, align = 'end', wide = false, triggerClass = '', trigger, children }: Props = $props();
 
 	let open = $state(false);
 	let root: HTMLElement | undefined = $state();
@@ -65,7 +67,7 @@
 		{@render trigger()}
 	</button>
 	{#if open}
-		<div class="panel {align}" id={panelId}>
+		<div class="panel {align}" class:wide id={panelId}>
 			{@render children(() => close(true))}
 		</div>
 	{/if}
@@ -92,6 +94,10 @@
 		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--shadow-3);
+	}
+	.panel.wide {
+		width: min(34rem, calc(100vw - 2rem));
+		max-width: none;
 	}
 	.panel.end {
 		right: 0;

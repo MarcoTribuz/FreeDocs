@@ -1,14 +1,6 @@
 <script lang="ts">
-	import {
-		addValue,
-		clearSpans,
-		textKeepBlocker,
-		runScrub,
-		session,
-		summary,
-		totalFindings
-	} from '$lib/app.svelte';
-	import { folding, review, typesPresent, viewFor } from '$lib/review.svelte';
+	import { addValue, clearSpans, loadPlaceholders, session, summary } from '$lib/app.svelte';
+	import { folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -17,17 +9,33 @@
 	import Callout from '$lib/components/Callout.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
-	import Select from '$lib/components/Select.svelte';
+	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import Skeleton from '$lib/components/Skeleton.svelte';
 	import TextField from '$lib/components/TextField.svelte';
-	import AdvancedPanel from './AdvancedPanel.svelte';
-	import KeyFilePanel from './KeyFilePanel.svelte';
-	import TermListPanel from './TermListPanel.svelte';
-	import TextKeepPanel from './TextKeepPanel.svelte';
 	import DocumentText from './DocumentText.svelte';
 	import FindingDetail from './FindingDetail.svelte';
 	import FindingsTable from './FindingsTable.svelte';
 	import HiddenList from './HiddenList.svelte';
+
+	/**
+	 * The review: what was found, on the page, with one value's decision beside it.
+	 *
+	 * Three panes that scroll themselves. The previous layout was one long page
+	 * with a sticky side column, and both halves of that failed on a real
+	 * document: the column was 1101px tall in a 760px window, so its bottom could
+	 * not be reached, and below 62rem it stacked under a 6300px document, which
+	 * put the decision for a value 5801px below the value (measured, see
+	 * docs/plans/ui-redesign.md). Now:
+	 *
+	 *  - ≥1180px: the values found on the left as filters, the page, the detail.
+	 *  - 900–1180px: the filters become a row of chips above the page.
+	 *  - <900px: the detail is a panel over the page, opened by choosing a value
+	 *    (or by `a`) and closed by Escape or its button.
+	 *
+	 * Everything that shapes the run rather than one value — key file, term
+	 * list, advanced settings — is in the bar's Options panel (RunOptions), and
+	 * the scrub itself is the bar's primary action.
+	 */
 
 	const m = $derived(i18n.m);
 
@@ -37,142 +45,222 @@
 	let heading: HTMLHeadingElement | undefined = $state();
 	let addField: HTMLInputElement | undefined = $state();
 
-	const typeOptions = $derived([
-		{ value: '', label: m.allTypes() },
-		...(inspection ? typesPresent(inspection) : []).map((name) => ({
-			value: name,
-			label: m.entity[name]?.() ?? name
-		}))
+	/* Most frequent first: the long tail of a type with one value is what a
+	   person looks at last. */
+	const groups = $derived(
+		inspection ? [...summary(inspection)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) : []
+	);
+	/** How many types the chip row shows before "N more". */
+	const CHIPS = 6;
+	let allChips = $state(false);
+
+	const views = $derived([
+		{ value: 'document' as const, label: m.viewDocument() },
+		{ value: 'list' as const, label: m.viewList() }
 	]);
+	const readings = $derived([
+		{ value: 'original' as const, label: m.viewOriginal() },
+		{ value: 'model' as const, label: m.viewAsModel() }
+	]);
+
+	/* The placeholders for the view as the model reads it, asked of the engine
+	   only while that view is showing and again after every decision. */
+	$effect(() => {
+		if (review.asModel && path && inspection) void loadPlaceholders(path);
+	});
+	const placeholders = $derived.by(() => {
+		if (!review.asModel || !path || !inspection) return null;
+		const planned = session.placeholders[path];
+		return planned?.inspection === inspection ? planned.byFinding : null;
+	});
+
+	/* A value chosen opens the detail where it is a panel; nothing chosen closes it. */
+	$effect(() => {
+		if (review.selected !== null) review.detailOpen = true;
+	});
+
+	function closeDetail() {
+		review.selected = null;
+		review.detailOpen = false;
+	}
+
+	function focusAddValue() {
+		review.detailOpen = true;
+		requestAnimationFrame(() => addField?.focus());
+	}
 </script>
 
-<div class="head">
-	<div>
-		<!-- tabindex so the page can move focus here on a step change: an SPA has no
-		     page load, and without it a step change is silent and leaves focus
-		     wherever the last click was. -->
-		<h2 bind:this={heading} tabindex="-1">
-			{session.mode === 'text'
-				? m.textReviewTitle()
-				: path
-					? m.reviewOf({ file: basename(path) })
-					: m.stepReview()}
-		</h2>
-		{#if inspection}
-			<p class="counts">
-				{m.findingCount({ count: inspection.findings.length })}
-				<span class="dot">·</span>
-				{m.fileSummary({
-					format: inspection.format,
-					characters: inspection.characters
-				})}
-			</p>
-		{/if}
-	</div>
-
-	<div class="actions">
-		{#if session.reviewModel}
-			<Badge tone="accent">{m.reviewBadge({ model: session.reviewModel })}</Badge>
-		{/if}
-		<Button
-			variant="primary"
-			onclick={runScrub}
-			loading={session.busy === 'scrub'}
-			disabled={session.busy !== null ||
-				totalFindings() === 0 ||
-				(session.mode === 'text' && textKeepBlocker() !== null)}
-		>
-			{session.busy === 'scrub'
-				? m.scrubbing()
-				: session.mode === 'text'
-					? m.textScrub()
-					: m.scrub({ files: session.files.length })}
-		</Button>
-	</div>
-</div>
-
-{#if !path}
-	<EmptyState icon="file-text" title={m.stepReviewLocked()} level={3} />
-{:else if session.busy === path && !inspection}
-	<Card>
-		<Skeleton label={m.reading()} lines={8} />
-	</Card>
-{:else if inspection}
-	<div class="toolbar">
-		<div class="modes" role="group" aria-label={m.stepReview()}>
+{#snippet filters(kind: 'list' | 'chips')}
+	<ul class={kind} aria-label={m.filterByType()}>
+		<li>
 			<button
 				type="button"
-				class="mode"
-				class:on={review.mode === 'document'}
-				aria-pressed={review.mode === 'document'}
-				onclick={() => (review.mode = 'document')}
+				class="filter all"
+				aria-pressed={review.filter === ''}
+				onclick={() => (review.filter = '')}
 			>
-				{m.viewDocument()}
+				<span class="label">{m.allTypes()}</span>
+				<span class="n">{inspection?.findings.length ?? 0}</span>
 			</button>
-			<button
-				type="button"
-				class="mode"
-				class:on={review.mode === 'list'}
-				aria-pressed={review.mode === 'list'}
-				onclick={() => (review.mode = 'list')}
+		</li>
+		{#each groups as [entity, total], index (entity)}
+			<li
+				class:extra={kind === 'chips' &&
+					!allChips &&
+					index >= CHIPS &&
+					review.filter !== entity}
 			>
-				{m.viewList()}
-			</button>
-		</div>
-
-		{#if review.mode === 'document' && inspection.text}
-			{@const view = viewFor(path, inspection)}
-			<button
-				type="button"
-				class="mode"
-				class:on={folding(view)}
-				aria-pressed={folding(view)}
-				onclick={() => (review.onlyFindings = !folding(view))}
-			>
-				{folding(view) ? m.onlyFindings() : m.wholeDocument()}
-			</button>
-		{:else}
-			<Select
-				label={m.filterByType()}
-				inline
-				bind:value={review.filter}
-				options={typeOptions}
-			/>
-			<TextField label={m.searchValues()} inline bind:value={review.query} />
+				<button
+					type="button"
+					class="filter"
+					aria-pressed={review.filter === entity}
+					style:--e-line={`var(--e-${categoryOf(entity)}-line)`}
+					onclick={() => (review.filter = review.filter === entity ? '' : entity)}
+				>
+					<span class="swatch" aria-hidden="true"></span>
+					<span class="label">{m.entity[entity]?.() ?? entity}</span>
+					<span class="n">{total}</span>
+				</button>
+			</li>
+		{/each}
+		{#if kind === 'chips' && groups.length > CHIPS}
+			<li>
+				<button type="button" class="filter more" onclick={() => (allChips = !allChips)}>
+					{allChips ? m.fewerTypes() : m.moreTypes({ count: groups.length - CHIPS })}
+				</button>
+			</li>
 		{/if}
-	</div>
+	</ul>
+{/snippet}
 
-	{#if inspection.findings.length === 0}
-		<Card>
-			<EmptyState icon="shield-check" title={m.nothingMatched()} level={3} />
-		</Card>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class="review"
+	class:open={review.detailOpen}
+	onkeydown={(event) => {
+		if (event.key === 'Escape' && review.detailOpen) closeDetail();
+	}}
+>
+	{#if inspection && inspection.findings.length}
+		<aside class="groups">
+			<h3>{m.valuesFound()}</h3>
+			{@render filters('list')}
+		</aside>
 	{/if}
 
-	<div class="pane">
-		<Card padding="normal">
-			{#if review.mode === 'document'}
-				<DocumentText
-					{path}
-					{inspection}
-					focusAddValue={() => {
-						addField?.focus();
-						addField?.scrollIntoView({ block: 'center' });
-					}}
-				/>
-			{:else}
-				<FindingsTable {path} {inspection} />
-			{/if}
-		</Card>
+	<section class="center">
+		<div class="head">
+			<div class="title">
+				<!-- tabindex so the page can move focus here on a step change: an SPA
+				     has no page load, and without it a step change is silent. -->
+				<h2 bind:this={heading} tabindex="-1">
+					{session.mode === 'text'
+						? m.textReviewTitle()
+						: path
+							? m.reviewOf({ file: basename(path) })
+							: m.stepReview()}
+				</h2>
+				{#if inspection}
+					<p class="counts">
+						{m.findingCount({ count: inspection.findings.length })} · {m.fileSummary({
+							format: inspection.format,
+							characters: inspection.characters
+						})}
+						{#if session.reviewModel}
+							<Badge tone="accent">{m.reviewBadge({ model: session.reviewModel })}</Badge>
+						{/if}
+					</p>
+				{/if}
+			</div>
 
-		<div class="side">
+			{#if inspection}
+				<div class="tools">
+					<SegmentedControl
+						size="sm"
+						label={m.stepReview()}
+						options={views}
+						value={review.mode}
+						onchange={(value) => (review.mode = value)}
+					/>
+					{#if review.mode === 'document' && inspection.text}
+						{@const view = viewFor(path ?? '', inspection)}
+						<SegmentedControl
+							size="sm"
+							label={m.viewAsModel()}
+							options={readings}
+							value={review.asModel ? 'model' : 'original'}
+							onchange={(value) => (review.asModel = value === 'model')}
+						/>
+						<button
+							type="button"
+							class="fold"
+							aria-pressed={folding(view)}
+							onclick={() => (review.onlyFindings = !folding(view))}
+						>
+							{m.onlyFindings()}
+						</button>
+					{:else if review.mode === 'list'}
+						<TextField label={m.searchValues()} inline bind:value={review.query} />
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		{#if inspection && inspection.findings.length}
+			<div class="chiprow">{@render filters('chips')}</div>
+		{/if}
+
+		<div class="scroller">
+			{#if !path}
+				<EmptyState icon="file-text" title={m.stepReviewLocked()} level={3} />
+			{:else if session.busy === path && !inspection}
+				<Card><Skeleton label={m.reading()} lines={8} /></Card>
+			{:else if inspection}
+				{#if inspection.warnings.length}
+					<Callout tone="warn" verbatim>
+						{#each inspection.warnings as warning (warning)}<p>{warning}</p>{/each}
+					</Callout>
+				{/if}
+
+				{#if inspection.hidden?.length}
+					<!-- The leak users do not expect, said before the scrub rather than
+					     after. `kind` is a closed vocabulary with real words; `detail` is
+					     an engine f-string, quoted behind a toggle. Neither is a value. -->
+					<div class="hidden-note">
+						<h4>{m.hiddenPendingTitle()}</h4>
+						<HiddenList items={inspection.hidden} />
+					</div>
+				{/if}
+
+				{#if inspection.findings.length === 0}
+					<Card><EmptyState icon="shield-check" title={m.nothingMatched()} level={3} /></Card>
+				{/if}
+
+				{#if review.mode === 'document'}
+					<article class="page on-page">
+						<DocumentText {path} {inspection} {placeholders} {focusAddValue} />
+					</article>
+				{:else}
+					<Card padding="normal"><FindingsTable {path} {inspection} /></Card>
+				{/if}
+			{/if}
+		</div>
+	</section>
+
+	{#if path && inspection}
+		<aside class="detail">
+			<div class="close">
+				<Button variant="ghost" size="sm" icon="x" label={m.closeDetail()} onclick={closeDetail} />
+			</div>
+
 			<FindingDetail {path} {inspection} />
 
 			<!-- The other half of the loop. Detection is measured, not complete, so
 			     the person reading the preview is the only one who can add what it
-			     missed — and the engine, not this window, decides what happens to
-			     it. -->
-			<Card padding="tight">
+			     missed — and the engine, not this window, decides what happens to it. -->
+			<div class="add">
 				<div class="addrow">
+					<div class="grow">
 					<TextField
 						bind:element={addField}
 						label={m.addValueLabel()}
@@ -180,6 +268,7 @@
 						bind:value={session.pending[path]}
 						onEnter={() => addValue(path)}
 					/>
+					</div>
 					<Button
 						icon="plus"
 						onclick={() => addValue(path)}
@@ -189,202 +278,300 @@
 					</Button>
 				</div>
 				{#if (session.keptSpans[path] ?? []).length > 0}
-					<p class="kept">
+					<p class="hint">
 						{m.keptOnPurpose({ count: (session.keptSpans[path] ?? []).length })}
 						<Button variant="link" onclick={() => clearSpans(path)}>{m.undoAll()}</Button>
 					</p>
 				{/if}
-			</Card>
+				{#if inspection.terms}
+					<!-- Counts only: a client register is mostly absent from any one
+					     document, so which entries did not match is named nowhere. -->
+					<p class="hint">{m.termsMatched(inspection.terms)}</p>
+				{/if}
+			</div>
 
-			<!-- The reverse path, decided before the run: the engine writes the key
-			     file inside the scrub request, which is what keeps the mapping from
-			     ever crossing the pipe into this window. -->
-			{#if session.mode === 'text'}
-				<!-- A paste's mapping goes one of three ways, chosen here per text. -->
-				<TextKeepPanel />
-			{:else}
-				<KeyFilePanel />
-			{/if}
-
-			<!-- Here as well as on the file step: this is where its effect shows. -->
-			<TermListPanel />
-
-			{#if inspection.terms}
-				<!-- Counts only. Which entries did not match is named nowhere: a
-				     client register is mostly absent from any one document. -->
-				<p class="terms-used">{m.termsMatched(inspection.terms)}</p>
-			{/if}
-
-			{#if inspection.findings.length}
-				<Card padding="tight">
-					<ul class="tally">
-						{#each summary(inspection) as [entity, total] (entity)}
-							<li>
-								<Badge tone="entity" category={categoryOf(entity)}>
-									{m.entity[entity]?.() ?? entity}
-								</Badge>
-								<span class="mono">{total}</span>
-							</li>
-						{/each}
-					</ul>
-				</Card>
-			{/if}
-		</div>
-	</div>
-
-	{#if inspection.hidden?.length}
-		<!-- The leak users do not expect, said before the scrub rather than after.
-		     The terminal has named these since `15ee0e1` and this screen did not,
-		     so the only place to learn that a thumbnail or a comment was going was
-		     the result page — after the decision had been made.
-
-		     `kind` is a closed vocabulary, so HiddenList gives it real words and
-		     groups it; `detail` is an engine f-string and is quoted behind a
-		     toggle. Neither is a value, which is the engine's own contract for
-		     this type and what makes showing it here reasonable at all. -->
-		<Card padding="tight">
-			<h4>{m.hiddenPendingTitle()}</h4>
-			<HiddenList items={inspection.hidden} />
-		</Card>
+			<!-- The keys, said where they are used. They were in a hidden element
+			     only a screen reader could find. -->
+			<p class="hint keys">{m.keyboardHelp()}</p>
+		</aside>
 	{/if}
-
-	{#if inspection.warnings.length}
-		<Callout tone="warn" verbatim>
-			{#each inspection.warnings as warning (warning)}<p>{warning}</p>{/each}
-		</Callout>
-	{/if}
-
-	<AdvancedPanel />
-{/if}
+</div>
 
 <style>
-	.terms-used {
+	.review {
+		position: relative;
+		display: grid;
+		grid-template-columns: 15rem minmax(0, 1fr) 20rem;
+		height: 100%;
+	}
+
+	/* ---- the values found ----------------------------------------------- */
+	.groups {
+		overflow: auto;
+		padding: var(--space-4) var(--space-3);
+		border-right: 1px solid var(--border);
+	}
+	.groups h3 {
+		margin: 0 var(--space-2) var(--space-2);
 		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
 		color: var(--text-2);
 	}
-
-	.head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-4);
-		flex-wrap: wrap;
-		margin-bottom: var(--space-4);
-	}
-
-	h2 {
-		font-size: var(--text-xl);
-		line-height: var(--lh-xl);
-		letter-spacing: var(--tracking-tight);
-	}
-
-	.counts {
-		margin-top: var(--space-1);
-		font-size: var(--text-sm);
-		color: var(--text-3);
-	}
-
-	.dot {
-		margin: 0 var(--space-1);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-	}
-
-	.toolbar {
-		display: flex;
-		align-items: flex-end;
-		gap: var(--space-3);
-		flex-wrap: wrap;
-		margin-bottom: var(--space-3);
-	}
-
-	.modes {
-		display: inline-flex;
-		padding: 2px;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-full);
-		background: var(--bg-subtle);
-	}
-
-	.mode {
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid transparent;
-		border-radius: var(--radius-full);
-		background: none;
-		color: var(--text-3);
-		font: var(--weight-medium) var(--text-xs) / var(--lh-xs) var(--font-sans);
-		cursor: pointer;
-	}
-	.mode:hover {
-		color: var(--text);
-	}
-	.mode.on {
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: var(--shadow-1);
-	}
-
-	.pane {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 20rem;
-		gap: var(--space-4);
-		align-items: start;
-	}
-
-	/* One column below the width where a 20rem panel stops leaving room to read.
-	   No container queries: the oldest webview this app claims does not have them. */
-	@media (max-width: 62rem) {
-		.pane {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	.side {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		position: sticky;
-		top: var(--space-4);
-	}
-
-	.addrow {
-		display: flex;
-		align-items: flex-end;
-		gap: var(--space-2);
-	}
-
-	.addrow :global(.field) {
-		flex: 1;
-	}
-
-	.kept {
-		margin-top: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--text-3);
-	}
-
-	.tally {
+	.list {
 		list-style: none;
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
+		flex-direction: column;
+		gap: 2px;
 	}
-
-	.tally li {
-		display: inline-flex;
+	.filter {
+		display: flex;
 		align-items: center;
-		gap: var(--space-1);
+		gap: var(--space-2);
+		width: 100%;
+		padding: 6px var(--space-2);
+		border: 0;
+		border-radius: var(--radius-2);
+		background: none;
+		color: var(--text-2);
+		font: inherit;
 		font-size: var(--text-sm);
+		text-align: left;
+		cursor: pointer;
 	}
-
-	.mono {
-		font-family: var(--font-mono);
+	.filter:hover {
+		background: var(--surface-hover);
+		color: var(--text);
+	}
+	.filter[aria-pressed='true'] {
+		background: var(--surface);
+		color: var(--text);
+		font-weight: var(--weight-medium);
+		box-shadow: var(--shadow-1);
+	}
+	.filter .label {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.all .label::first-letter {
+		text-transform: uppercase;
+	}
+	.swatch {
+		width: 10px;
+		height: 10px;
+		flex: none;
+		border-radius: 3px;
+		background: var(--e-line);
+	}
+	.n {
+		font-variant-numeric: tabular-nums;
 		font-size: var(--text-xs);
 		color: var(--text-3);
 	}
 
+	.chiprow {
+		display: none;
+		padding: 0 var(--space-5) var(--space-2);
+	}
+	.chips {
+		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.chips .filter {
+		width: auto;
+		padding: 4px 10px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+	}
+	.chips .extra {
+		display: none;
+	}
+	.chips .more {
+		border-style: dashed;
+		color: var(--accent-text);
+	}
+	.chips .filter[aria-pressed='true'] {
+		border-color: var(--accent-line);
+	}
+
+	/* ---- the page ------------------------------------------------------- */
+	.center {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	.head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+		padding: var(--space-4) var(--space-5) var(--space-3);
+	}
+	h2 {
+		font-size: var(--text-lg);
+		line-height: var(--lh-lg);
+		font-weight: var(--weight-semibold);
+		overflow-wrap: anywhere;
+	}
+	.counts {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+		margin-top: 2px;
+		font-size: var(--text-sm);
+		color: var(--text-2);
+	}
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+	}
+	.fold {
+		min-height: 1.75rem;
+		padding: 4px 10px;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-2);
+		background: none;
+		color: var(--text-2);
+		font: inherit;
+		font-size: var(--text-xs);
+		cursor: pointer;
+	}
+	.fold[aria-pressed='true'] {
+		background: var(--accent-soft);
+		border-color: var(--accent-line);
+		color: var(--accent-text);
+	}
+
+	.scroller {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-5) var(--space-6);
+	}
+	.page {
+		width: 100%;
+		max-width: 46rem;
+		margin: 0 auto;
+		padding: 3.25rem 4rem;
+		border-radius: 2px;
+		box-shadow: var(--page-shadow);
+	}
+	.hidden-note {
+		max-width: 46rem;
+		width: 100%;
+		margin: 0 auto;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-3);
+		background: var(--surface);
+		border: 1px solid var(--border);
+	}
+	.hidden-note h4 {
+		font-size: var(--text-sm);
+		margin-bottom: var(--space-1);
+	}
+
+	/* ---- the detail ----------------------------------------------------- */
+	.detail {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		overflow: auto;
+		padding: var(--space-4);
+		border-left: 1px solid var(--border);
+		background: var(--surface-2);
+	}
+	.close {
+		display: none;
+		justify-content: flex-end;
+	}
+	.add {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	.addrow {
+		display: flex;
+		align-items: flex-end;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.grow {
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+	.keys {
+		margin-top: auto;
+		font-size: var(--text-xs);
+	}
+
+	/* ---- widths (docs/plans/ui-redesign.md) ----------------------------- */
+	@media (max-width: 73.75rem) {
+		.review {
+			grid-template-columns: minmax(0, 1fr) 20rem;
+		}
+		.groups {
+			display: none;
+		}
+		.chiprow {
+			display: block;
+		}
+	}
+	@media (max-width: 56.25rem) {
+		.review {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.head,
+		.chiprow {
+			padding-left: var(--space-4);
+			padding-right: var(--space-4);
+		}
+		.scroller {
+			padding: var(--space-2) var(--space-3) var(--space-5);
+		}
+		.page {
+			padding: 2rem 1.75rem;
+		}
+		/* The detail slides over the page instead of taking a column from it. */
+		.detail {
+			position: absolute;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			z-index: var(--z-panel);
+			width: min(22rem, 92%);
+			box-shadow: var(--shadow-3);
+			transform: translateX(105%);
+			visibility: hidden;
+			transition:
+				transform var(--dur-2) var(--ease-out),
+				visibility 0s linear var(--dur-2);
+		}
+		.open .detail {
+			transform: none;
+			visibility: visible;
+			transition: transform var(--dur-2) var(--ease-out);
+		}
+		.close {
+			display: flex;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.detail,
+		.open .detail {
+			transition: none;
+		}
+	}
 </style>

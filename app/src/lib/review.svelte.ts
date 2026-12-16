@@ -43,7 +43,18 @@ export const review = $state({
 	/** Blocks the user asked to see inside a folded stretch. */
 	expanded: new Set<number>(),
 	/** Document or list. Both show the same findings. */
-	mode: 'document' as 'document' | 'list'
+	mode: 'document' as 'document' | 'list',
+	/**
+	 * Show each value as the placeholder that will replace it, as the model will
+	 * read the document. Kept across files: it is a way of looking, not a
+	 * decision about one document.
+	 */
+	asModel: false,
+	/**
+	 * Below 900px the detail is a panel over the page. Open when a value is
+	 * selected, or when the person asked to add one with nothing selected.
+	 */
+	detailOpen: false
 });
 
 export function resetReview(): void {

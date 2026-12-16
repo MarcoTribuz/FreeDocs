@@ -43,11 +43,21 @@
 		order?: Step[];
 		labels?: Record<Step, string>;
 		minimal?: boolean;
+		/** The run's options panel, when the step has one. */
+		options?: Snippet;
 		/** The step's forward action, rendered at the end of the bar. */
 		action?: Snippet;
 	}
 
-	let { reachable, current, order = [], labels, minimal = false, action }: Props = $props();
+	let {
+		reachable,
+		current,
+		order = [],
+		labels,
+		minimal = false,
+		options,
+		action
+	}: Props = $props();
 
 	const m = $derived(i18n.m);
 
@@ -99,14 +109,16 @@
 	</div>
 
 	{#if !minimal}
-		<SegmentedControl
-			tone="bar"
-			size="sm"
-			label={m.modeLabel()}
-			options={directions}
-			value={direction}
-			onchange={(value) => setMode(value)}
-		/>
+		<div class="wide-only">
+			<SegmentedControl
+				tone="bar"
+				size="sm"
+				label={m.modeLabel()}
+				options={directions}
+				value={direction}
+				onchange={(value) => setMode(value)}
+			/>
+		</div>
 
 		{#if reachable && current && labels}
 			<!--
@@ -180,9 +192,12 @@
 		<div class="files-menu">
 			<Popover triggerClass="bar-btn files-trigger" align="end">
 				{#snippet trigger()}
-					<span class="file">{basename(session.files[activeIndex] ?? '')}</span>
-					<span class="muted">
-						· {m.filePosition({ index: activeIndex + 1, total: session.files.length })}</span
+					<span class="file wide-name">{basename(session.files[activeIndex] ?? '')}</span>
+					<span class="muted wide-name">·</span>
+					<span class="muted">{m.filePosition({
+							index: activeIndex + 1,
+							total: session.files.length
+						})}</span
 					>
 					<Icon name="chevron-down" size={14} />
 				{/snippet}
@@ -223,41 +238,90 @@
 		</div>
 	{/if}
 
-	<Popover label={m.settings()} triggerClass="bar-btn icon" align="end">
-		{#snippet trigger()}
-			<Icon name="settings" size={18} />
-		{/snippet}
-		{#snippet children()}
-			<div class="settings">
-				<label class="setting">
-					<span>{m.language()}</span>
-					<!--
-						Each language in its own name. Four, because the engine's NER layer
-						reads four: a person scrubbing an Italian contract is the person who
-						wants an Italian window.
-					-->
-					<select
-						value={i18n.locale}
-						onchange={(event) => i18n.set(event.currentTarget.value as Locale)}
-					>
-						{#each LOCALES as code}
-							<option value={code}>{languageName(code, code)}</option>
-						{/each}
-					</select>
-				</label>
-				<div class="setting">
-					<span>{m.appearance()}</span>
-					<SegmentedControl
-						size="sm"
-						label={m.appearance()}
-						options={appearance}
-						value={theme.preference}
-						onchange={(value) => theme.set(value)}
-					/>
-				</div>
+	{#snippet settingsBody()}
+		<div class="settings">
+			<label class="setting">
+				<span>{m.language()}</span>
+				<!--
+					Each language in its own name. Four, because the engine's NER layer
+					reads four: a person scrubbing an Italian contract is the person who
+					wants an Italian window.
+				-->
+				<select
+					value={i18n.locale}
+					onchange={(event) => i18n.set(event.currentTarget.value as Locale)}
+				>
+					{#each LOCALES as code}
+						<option value={code}>{languageName(code, code)}</option>
+					{/each}
+				</select>
+			</label>
+			<div class="setting">
+				<span>{m.appearance()}</span>
+				<SegmentedControl
+					size="sm"
+					label={m.appearance()}
+					options={appearance}
+					value={theme.preference}
+					onchange={(value) => theme.set(value)}
+				/>
 			</div>
-		{/snippet}
-	</Popover>
+		</div>
+	{/snippet}
+
+	<div class="wide-only" class:always={minimal}>
+		<Popover label={m.settings()} triggerClass="bar-btn icon" align="end">
+			{#snippet trigger()}
+				<Icon name="settings" size={18} />
+			{/snippet}
+			{#snippet children()}{@render settingsBody()}{/snippet}
+		</Popover>
+	</div>
+
+	{#if options}
+		<div class="wide-only">
+			<Popover triggerClass="bar-btn" align="end" wide>
+				{#snippet trigger()}
+					<span class="long">{m.runOptions()}</span><span class="short">{m.runOptionsShort()}</span>
+					<Icon name="chevron-down" size={14} />
+				{/snippet}
+				{#snippet children()}{@render options()}{/snippet}
+			</Popover>
+		</div>
+	{/if}
+
+	{#if !minimal}
+		<!-- Below 900px: direction, options and settings behind one button, as the
+		     approved narrow preview has it, so the bar keeps one line. -->
+		<div class="narrow-only">
+			<Popover label={m.settings()} triggerClass="bar-btn icon" align="end" wide>
+				{#snippet trigger()}
+					<Icon name="menu" size={18} />
+				{/snippet}
+				{#snippet children()}
+					<div class="menu">
+						<div class="setting">
+							<span>{m.modeLabel()}</span>
+							<SegmentedControl
+								size="sm"
+								label={m.modeLabel()}
+								options={directions}
+								value={direction}
+								onchange={(value) => setMode(value)}
+							/>
+						</div>
+						{#if options}
+							<div class="setting">
+								<span>{m.runOptions()}</span>
+								{@render options()}
+							</div>
+						{/if}
+						{@render settingsBody()}
+					</div>
+				{/snippet}
+			</Popover>
+		</div>
+	{/if}
 
 	{#if action}
 		<div class="action">{@render action()}</div>
@@ -280,6 +344,24 @@
 		   ground: the theme's ring colour is tuned for the panes below. */
 		--ring-color: var(--bar-accent);
 		--ring-offset: var(--bar-bg);
+	}
+
+	.brand,
+	.wide-only,
+	.wide-steps,
+	.narrow-only {
+		flex: none;
+	}
+	.narrow-only {
+		display: none;
+	}
+	.short {
+		display: none;
+	}
+	.menu {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 	}
 
 	.brand {
@@ -558,6 +640,12 @@
 		.files-menu {
 			display: flex;
 		}
+		.long {
+			display: none;
+		}
+		.short {
+			display: inline;
+		}
 	}
 	@media (max-width: 56.25rem) {
 		/* below 900px: no wordmark, steps as a position */
@@ -567,13 +655,19 @@
 		}
 		.narrow-steps {
 			display: block;
+			flex: 0 1 auto;
+		}
+		.wide-only:not(.always),
+		.wide-name {
+			display: none;
+		}
+		.narrow-only {
+			display: block;
 		}
 		.bar {
 			gap: var(--space-3);
 			padding: var(--space-2) var(--space-3);
 		}
-		.bar :global(.files-trigger) {
-			max-width: 11rem;
-		}
+
 	}
 </style>

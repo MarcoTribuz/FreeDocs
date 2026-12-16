@@ -5,8 +5,6 @@
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
 	import Logo from '$lib/components/Logo.svelte';
-	import AdvancedPanel from './AdvancedPanel.svelte';
-	import TermListPanel from './TermListPanel.svelte';
 	import Diagnostics from './Diagnostics.svelte';
 	import OcrRepair from './OcrRepair.svelte';
 	import { askForModel, modelMissing } from '$lib/model.svelte';
@@ -111,20 +109,15 @@
 {/if}
 
 <!--
-	Reachable before a document is loaded, which is the whole reason it is here as
-	well as on the review screen. The panel it replaced was inside the file list,
-	so an empty window looked like a build with no review layer in it at all —
-	that was the original complaint, and moving the controls must not reintroduce
-	it. Same component, same state: the two are one panel in two places.
+	The term list and the advanced settings moved to the bar's Options panel
+	(RunOptions.svelte), which is reachable from here before a document is
+	loaded, the reason they were on this step at all.
 -->
 <div class="advanced">
 	<!-- What this machine can do, with the engine's own fix beside each thing it
 	     cannot. Every `Check.fix` was written to be read by a person and until now
 	     only a terminal could show one. -->
 	<Diagnostics />
-	<!-- Before a file is loaded, so the first preview can already use it. -->
-	<TermListPanel />
-	<AdvancedPanel />
 </div>
 
 <style>

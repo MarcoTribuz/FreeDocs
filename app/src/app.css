@@ -405,6 +405,12 @@
 	--accent-soft: #e6f5ef;
 	--accent-text: #1f6f54;
 	--accent-border: #b9e0d0;
+	--accent: #22785c;
+	--surface: #ffffff;
+	--surface-hover: #edf3ef;
+	--surface-active: #e2ebe6;
+	--border: #cfdcd4;
+	--border-strong: #73907f;
 	--ring-color: #22785c;
 	--ring-offset: var(--page);
 	color: var(--page-ink);

@@ -125,6 +125,7 @@ describe('the catalogues', () => {
 		insideWordsLead: { value: 'Acteurs', count: 7 },
 		keyRespelled: { count: 3 },
 		filePosition: { index: 1, total: 2 },
+		moreTypes: { count: 4 },
 		stepPosition: { position: 2, total: 3 },
 		modelSampleAfter: {
 			person: '[PERSON_1]',

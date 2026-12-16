@@ -1,7 +1,18 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { ORDER, goTo, locateTesseract, session, start, type Step } from '$lib/app.svelte';
+	import {
+		ORDER,
+		goTo,
+		locateTesseract,
+		runScrub,
+		session,
+		start,
+		textKeepBlocker,
+		totalFindings,
+		type Step
+	} from '$lib/app.svelte';
+	import RunOptions from '$lib/screens/RunOptions.svelte';
 	import { reachable as reachableIn } from '$lib/steps';
 	import { NEEDS_OCR } from '$lib/engine';
 	import Button from '$lib/components/Button.svelte';
@@ -132,6 +143,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#snippet runOptions()}<RunOptions />{/snippet}
+
 {#if session.engineProblem}
 	<!-- Terminal, and deliberately alone on the screen: every control below it
 	     would be a control that cannot work. -->
@@ -153,9 +166,41 @@
 	</div>
 {:else}
 	<div class="frame">
-		<TopBar {reachable} current={step} {order} {labels} />
+		<TopBar
+			{reachable}
+			current={step}
+			{order}
+			{labels}
+			options={session.mode !== 'restore' && step !== 'result' ? runOptions : undefined}
+		>
+			{#snippet action()}
+				{#if step === 'review'}
+					<!--
+						In the bar, so it is on screen at every scroll position and every
+						window size: it used to sit at the top of the review and scroll
+						away with it. Disabled with its reason as the button's title, since
+						a greyed button that does not say why is a dead end.
+					-->
+					<Button
+						variant="primary"
+						onclick={runScrub}
+						loading={session.busy === 'scrub'}
+						disabled={session.busy !== null ||
+							totalFindings() === 0 ||
+							(session.mode === 'text' && textKeepBlocker() !== null)}
+						title={totalFindings() === 0 ? m.nothingMatched() : undefined}
+					>
+						{session.busy === 'scrub'
+							? m.scrubbing()
+							: session.mode === 'text'
+								? m.textScrub()
+								: m.scrub({ files: session.files.length })}
+					</Button>
+				{/if}
+			{/snippet}
+		</TopBar>
 
-		<main id="main" class="scroll" bind:this={main}>
+		<main id="main" class="scroll" class:fill={step === 'review'} bind:this={main}>
 			{#if session.problem}
 				<Callout tone="danger" live verbatim>
 					<p>{session.problem}</p>
@@ -237,7 +282,7 @@
 				rather than the contents cross-fading in place.
 			-->
 			{#key `${session.mode}/${step}`}
-				<div in:fly={{ y: 8, duration: duration(DUR.slow) }}>
+				<div class="screen" in:fly={{ y: 8, duration: duration(DUR.slow) }}>
 					{#if session.mode === 'restore'}
 						{#if step === 'result'}
 							<RestoreResult />
@@ -291,10 +336,27 @@
 	}
 
 	main {
+		display: flex;
+		flex-direction: column;
 		padding: var(--space-5) var(--space-6) var(--space-8);
 	}
+	/* The review has panes that scroll themselves, so it takes exactly the room
+	   under the bar and the page does not scroll around it. */
+	main.fill {
+		padding: 0;
+		overflow: hidden;
+	}
+	main.fill .screen {
+		flex: 1;
+		min-height: 0;
+	}
+	main.fill .progress,
+	main.fill > :global(.callout) {
+		margin: var(--space-3) var(--space-4) 0;
+	}
+
 	@media (max-width: 56.25rem) {
-		main {
+		main:not(.fill) {
 			padding: var(--space-4) var(--space-4) var(--space-6);
 		}
 	}

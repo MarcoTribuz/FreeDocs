@@ -46,6 +46,8 @@ import {
 	termsUpdate,
 	forgetTextMaps,
 	inspectText,
+	preview,
+	previewText,
 	restoreText,
 	scrubText
 } from './engine';
@@ -53,6 +55,7 @@ import { announce } from './announce.svelte';
 import { basename } from './format';
 import { i18n } from './i18n/index.svelte';
 import { resetReview } from './review.svelte';
+import { placeholdersByFinding } from './placeholders';
 import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
@@ -131,6 +134,13 @@ export const session = $state({
 
 	files: [] as string[],
 	inspections: {} as Record<string, Inspection>,
+	/**
+	 * What each finding of a document will become, for the "as the model will
+	 * read it" view. Tied to the inspection object it was asked for: a decision
+	 * re-inspects, which hands back a new object, and that is exactly when these
+	 * are stale. Fetched only while that view is open.
+	 */
+	placeholders: {} as Record<string, { inspection: Inspection; byFinding: (string | null)[] }>,
 	/** The path being read, or 'scrub' during a run, or null. */
 	busy: null as string | null,
 	progress: null as Progress | null,
@@ -747,6 +757,7 @@ export function select(path: string | null): void {
 export function removeFile(path: string): void {
 	session.files = session.files.filter((item) => item !== path);
 	delete session.inspections[path];
+	delete session.placeholders[path];
 	// And in the engine, which is holding the extracted text — a superset of the
 	// findings, since it contains whatever no layer detected. The window dropping
 	// its copy while the sidecar keeps one is half a tidy-up.
@@ -767,6 +778,7 @@ export function clearFiles(): void {
 	forgetExtractions(session.files);
 	session.files = [];
 	session.inspections = {};
+	session.placeholders = {};
 	session.keptSpans = {};
 	session.removedSpans = {};
 	session.extraValues = {};
@@ -1016,19 +1028,11 @@ export async function loadInspection(path: string): Promise<void> {
 	session.problem = null;
 	try {
 		const options = {
-			keep: [...session.kept],
-			keepSpans: session.keptSpans[path] ?? [],
-			removeSpans: session.removedSpans[path] ?? [],
-			remove: session.extraValues[path] ?? [],
-			minConfidence: session.minConfidence,
-			countries: activeCountries(),
-			// Checksums only while the model is missing; see `detectorSpec`.
-			detectors: detectorSpec(),
+			...inspectionOptions(path),
 			// The review pane renders the document, so it asks for it. Opt-in on the
 			// wire because this text contains the confidential values no layer
 			// detected, which is more than the findings alone.
-			includeText: true,
-			useTerms: termsInUse()
+			includeText: true
 		};
 		// A paste is the one "file" of text mode, and it has no path on disk.
 		const inspection =
@@ -1049,6 +1053,52 @@ export async function loadInspection(path: string): Promise<void> {
 	} finally {
 		session.busy = null;
 		session.stage = null;
+	}
+}
+
+/**
+ * The options an inspection of one document is asked with, shared by `inspect`
+ * and `preview` so the placeholders shown belong to the findings shown.
+ */
+function inspectionOptions(path: string): ScrubOptions {
+	return {
+		keep: [...session.kept],
+		keepSpans: session.keptSpans[path] ?? [],
+		removeSpans: session.removedSpans[path] ?? [],
+		remove: session.extraValues[path] ?? [],
+		minConfidence: session.minConfidence,
+		countries: activeCountries(),
+		// Checksums only while the model is missing; see `detectorSpec`.
+		detectors: detectorSpec(),
+		useTerms: termsInUse(),
+		placeholderLanguage: session.placeholderLanguage
+	};
+}
+
+/**
+ * Ask the engine what each finding of the document showing will become.
+ *
+ * Quiet on failure: the view falls back to the values as they stand, which is
+ * what it shows while waiting anyway, and an error box over a view that is a
+ * convenience would be louder than the problem.
+ */
+export async function loadPlaceholders(path: string): Promise<void> {
+	const inspection = session.inspections[path];
+	if (!inspection || session.placeholders[path]?.inspection === inspection) return;
+	try {
+		const options = inspectionOptions(path);
+		const answer =
+			session.mode === 'text' && path === PASTED
+				? await previewText(session.pastedText, options)
+				: await preview(path, options);
+		// Another decision may have re-inspected while this was in flight.
+		if (session.inspections[path] !== inspection) return;
+		session.placeholders[path] = {
+			inspection,
+			byFinding: placeholdersByFinding(inspection.findings, answer.placeholders)
+		};
+	} catch {
+		// See above: the values stay as they stand.
 	}
 }
 

@@ -15,9 +15,15 @@
 		inspection: Inspection;
 		/** Focus the "also remove" field. Owned by the parent, which renders it. */
 		focusAddValue: () => void;
+		/**
+		 * The engine's planned placeholder per finding, by index, for the "as the
+		 * model will read it" view; null shows the values themselves. A finding
+		 * with no placeholder (kept, excused) is shown as it stands either way.
+		 */
+		placeholders?: (string | null)[] | null;
 	}
 
-	let { path, inspection, focusAddValue }: Props = $props();
+	let { path, inspection, focusAddValue, placeholders = null }: Props = $props();
 
 	const m = $derived(i18n.m);
 	const view = $derived(viewFor(path, inspection));
@@ -267,6 +273,7 @@
 								data-action={finding.action}
 								data-kept={kept ? 'true' : undefined}
 								data-mine={isMine(finding) ? 'true' : undefined}
+								data-ph={placeholders?.[piece.finding] ? 'true' : undefined}
 								style:--e-line={`var(--e-${categoryOf(finding.entity)}-line)`}
 								style:--e-tint={`var(--e-${categoryOf(finding.entity)}-tint)`}
 								tabindex={piece.finding === tabbable ? 0 : -1}
@@ -284,7 +291,9 @@
 										action: m.action[finding.action]?.() ?? finding.action,
 										kept
 									})} —
-								</span><mark>{piece.text}</mark>
+								</span>{#if placeholders?.[piece.finding]}<mark class="ph"
+										>{placeholders[piece.finding]}</mark
+									>{:else}<mark>{piece.text}</mark>{/if}
 							</button>
 						{/if}
 					{/each}
@@ -304,7 +313,9 @@
 	}
 
 	.doc {
-		font-family: var(--font-sans);
+		/* The serif is the page's: it is what tells the document from the
+		   controls around it. */
+		font-family: var(--font-serif);
 		font-size: var(--text-doc);
 		line-height: var(--lh-doc);
 		white-space: pre-wrap;
@@ -398,5 +409,28 @@
 		box-shadow:
 			inset 0 -2px 0 var(--e-line),
 			0 0 0 2px var(--accent);
+	}
+
+	/* A placeholder is drawn as what it is — a label standing where a value was —
+	   in the page's ink with the entity's colour underneath, never as a black
+	   censor bar (assets/brand/README.md says why). White on #14161a is 18:1. */
+	/* The chip is the mark; the tint around it would draw it twice. An attribute
+	   rather than :has(), which the oldest webview this app claims lacks. */
+	.mark[data-ph] {
+		padding: 0;
+		background: none;
+		box-shadow: none;
+	}
+	.mark[data-ph][aria-current='true'] {
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+	mark.ph {
+		padding: 0 0.3em;
+		border-radius: 3px;
+		background: var(--page-ink);
+		color: #ffffff;
+		box-shadow: inset 0 -2px 0 var(--e-line);
+		font-family: var(--font-mono);
+		font-size: 0.82em;
 	}
 </style>
