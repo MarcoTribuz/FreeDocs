@@ -200,6 +200,9 @@ export const de = {
 	errorMissingComponent: ({ message }) => `Eine Komponente fehlt. ${message}`,
 	errorInFile: ({ file, message }) => `${file}: ${message}`,
 
+	settings: () => 'Einstellungen',
+	filePosition: ({ index, total }) => `Datei ${index} von ${total}`,
+	stepPosition: ({ position, total }) => `Schritt ${position} von ${total}`,
 	stepsLabel: () => 'Schritte',
 	stepFile: () => 'Datei',
 	stepReview: () => 'Prüfen',

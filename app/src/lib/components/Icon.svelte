@@ -72,6 +72,13 @@
 	{:else if name === 'monitor'}
 		<rect x="2" y="4" width="20" height="13" rx="2" />
 		<path d="M8 21h8M12 17v4" />
+	{:else if name === 'settings'}
+		<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+		<circle cx="16" cy="6" r="2" />
+		<circle cx="10" cy="12" r="2" />
+		<circle cx="18" cy="18" r="2" />
+	{:else if name === 'menu'}
+		<path d="M4 6h16M4 12h16M4 18h16" />
 	{/if}
 </svg>
 

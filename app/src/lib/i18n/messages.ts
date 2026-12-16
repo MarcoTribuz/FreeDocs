@@ -202,6 +202,9 @@ export interface Messages {
 	errorInFile(a: { file: string; message: string }): string;
 
 	// ---- the three steps ----------------------------------------------------
+	settings(): string;
+	filePosition(a: { index: number; total: number }): string;
+	stepPosition(a: { position: number; total: number }): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;

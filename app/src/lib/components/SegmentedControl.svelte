@@ -24,13 +24,15 @@
 		/** Accessible name for the group. */
 		label: string;
 		size?: 'sm' | 'md';
+		/** On the deep-green bar, which keeps its colours in both themes. */
+		tone?: 'surface' | 'bar';
 		onchange: (value: T) => void;
 	}
 
-	let { options, value, label, size = 'md', onchange }: Props = $props();
+	let { options, value, label, size = 'md', tone = 'surface', onchange }: Props = $props();
 </script>
 
-<div class="seg {size}" role="group" aria-label={label}>
+<div class="seg {size} {tone}" role="group" aria-label={label}>
 	{#each options as option (option.value)}
 		<button
 			type="button"
@@ -87,5 +89,21 @@
 		color: var(--text);
 		font-weight: var(--weight-semibold);
 		box-shadow: var(--shadow-1);
+	}
+
+	.bar {
+		background: var(--bar-bg);
+		box-shadow: inset 0 0 0 1px var(--bar-border);
+	}
+	.bar button {
+		color: var(--bar-text-2);
+	}
+	.bar button:hover {
+		color: var(--bar-text);
+	}
+	.bar button.on {
+		background: var(--bar-raised);
+		color: var(--bar-text);
+		box-shadow: inset 0 0 0 1px var(--bar-border-strong);
 	}
 </style>

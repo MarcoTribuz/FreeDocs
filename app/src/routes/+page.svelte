@@ -11,7 +11,7 @@
 	import { DUR, duration } from '$lib/motion';
 	import Callout from '$lib/components/Callout.svelte';
 	import ProgressBar from '$lib/components/Progress.svelte';
-	import StepRail from '$lib/components/StepRail.svelte';
+	import TopBar from '$lib/components/TopBar.svelte';
 	import FileStep from '$lib/screens/FileStep.svelte';
 	import ResultStep from '$lib/screens/ResultStep.svelte';
 	import RestoreResult from '$lib/screens/RestoreResult.svelte';
@@ -135,21 +135,27 @@
 {#if session.engineProblem}
 	<!-- Terminal, and deliberately alone on the screen: every control below it
 	     would be a control that cannot work. -->
-	<div class="terminal">
-		<Callout tone="danger" title={m.engineNotStarted()} live verbatim>
-			<p>{session.engineProblem}</p>
-		</Callout>
+	<div class="frame">
+		<TopBar minimal />
+		<div class="terminal">
+			<Callout tone="danger" title={m.engineNotStarted()} live verbatim>
+				<p>{session.engineProblem}</p>
+			</Callout>
+		</div>
 	</div>
 {:else if model.phase}
 	<!-- Alone on the screen, like the terminal failure: until the user has
 	     chosen, every step behind it would run without the layer that finds
 	     names, or would start the download with nobody watching. -->
-	<FirstRun />
+	<div class="frame">
+		<TopBar minimal />
+		<div class="scroll"><FirstRun /></div>
+	</div>
 {:else}
-	<div class="shell">
-		<StepRail {reachable} current={step} />
+	<div class="frame">
+		<TopBar {reachable} current={step} {order} {labels} />
 
-		<main id="main" bind:this={main}>
+		<main id="main" class="scroll" bind:this={main}>
 			{#if session.problem}
 				<Callout tone="danger" live verbatim>
 					<p>{session.problem}</p>
@@ -262,24 +268,35 @@
 		margin-top: var(--space-2);
 	}
 
-	.shell {
-		display: grid;
-		grid-template-columns: 15rem minmax(0, 1fr);
-		align-items: start;
-		min-height: calc(100vh - 3rem);
+	/*
+	 * The bar, then everything else, in exactly the window's height. The page
+	 * itself never scrolls: the region under the bar does, so the bar — and the
+	 * action that moves the task on — is on screen at every scroll position and
+	 * every window size. A screen with panes of its own (the review) gives them
+	 * their own scrolling inside this.
+	 */
+	.frame {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
 	}
-
-	/* One column where a 15rem rail stops leaving room to read. No container
-	   queries: the oldest webview this app claims does not have them. */
-	@media (max-width: 52rem) {
-		.shell {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.scroll {
+		/* Positioned, so absolutely placed things inside (the sr-only text, a
+		   panel) are contained by the scroller rather than stretching the page
+		   underneath it, which the first run of this layout measured at 6000px. */
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
 	}
 
 	main {
 		padding: var(--space-5) var(--space-6) var(--space-8);
-		max-width: 76rem;
+	}
+	@media (max-width: 56.25rem) {
+		main {
+			padding: var(--space-4) var(--space-4) var(--space-6);
+		}
 	}
 
 	.terminal {

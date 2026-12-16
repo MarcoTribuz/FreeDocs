@@ -206,6 +206,9 @@ export const fr = {
 	errorMissingComponent: ({ message }) => `Un composant manque. ${message}`,
 	errorInFile: ({ file, message }) => `${file} : ${message}`,
 
+	settings: () => 'Réglages',
+	filePosition: ({ index, total }) => `Fichier ${index} sur ${total}`,
+	stepPosition: ({ position, total }) => `Étape ${position} sur ${total}`,
 	stepsLabel: () => 'Étapes',
 	stepFile: () => 'Fichier',
 	stepReview: () => 'Relecture',
