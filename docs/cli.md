@@ -150,7 +150,7 @@ risposta.md  [plaintext]
   not in this document: [EMAIL_1]
   placeholder-shaped and unknown to this key file: [PERSONA_1]
   verify: restored: 6 occurrence(s) of 4 value(s) against 1841 characters of output
-  written: back/risposta.md
+  written: back/risposta (restored).md
 ```
 
 Both extra lines matter. `not in this document` is a placeholder the key file knows

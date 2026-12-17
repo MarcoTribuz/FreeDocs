@@ -79,7 +79,7 @@ offerta-esempio.docx  [docx]
     word/document.xml revision-save-ids          3 rsid attribute(s) fingerprinting the editing session
     word/settings.xml revision-save-id-table     10 recorded editing session(s)
   verify: no leak: 12 distinct values checked against 564 characters of output
-  written: clean/offerta-esempio.docx
+  written: clean/offerta-esempio (scrubbed).docx
 ```
 
 That run is reproducible — the file is [`examples/offerta-esempio.docx`](examples/) —

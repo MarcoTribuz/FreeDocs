@@ -18,7 +18,7 @@ offerta.docx  [docx]
     IBAN                   1
     PERSON                 3
   verify: no leak: 4 distinct values checked against 612 characters of output
-  written: clean/offerta.docx
+  written: clean/offerta (scrubbed).docx
   key file: keys/offerta.fdmap
 
 $ freedocs restore risposta.md --map keys/offerta.fdmap -o back/
@@ -28,7 +28,7 @@ risposta.md  [plaintext]
     PERSON                 5
   placeholder-shaped and unknown to this key file: [PERSONA_1]
   verify: restored: 6 occurrence(s) of 4 value(s) against 1841 characters of output
-  written: back/risposta.md
+  written: back/risposta (restored).md
 ```
 
 Note what the second run was given: not the document that was sent, but **whatever
