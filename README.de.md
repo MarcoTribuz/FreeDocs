@@ -55,7 +55,7 @@ feindlichen Code; [SECURITY.md](SECURITY.md) sagt genau, wie weit es reicht.
   <img src="docs/images/result.png" alt="Der Result-Schritt: zwölf entfernte Werte, die entfernten verborgenen Teile und die Prüfzeile, die bestätigt, dass die Ausgabe erneut geöffnet und durchsucht wurde" width="900">
 </p>
 
-<p align="center"><sub><b>Result.</b> Was weg ist, welche verborgenen Teile entfernt wurden, und die Zeile, auf die es ankommt: die Ausgabe wurde erneut geöffnet und durchsucht, und alle zwölf Werte sind verschwunden. Der Ausgabepfad ist in diesem Screenshot überdeckt — ein unretuschierter würde einen Benutzernamen veröffentlichen, also genau die Art von Sache, für deren Entfernung dieses Werkzeug existiert. Sonst ist nichts bearbeitet.</sub></p>
+<p align="center"><sub><b>Result.</b> Was weg ist, welche verborgenen Teile entfernt wurden, und die Zeile, auf die es ankommt: die Ausgabe wurde erneut geöffnet und durchsucht, und alle zwölf Werte sind verschwunden. Der Ordner im Ausgabepfad ist in diesem Screenshot überdeckt, der Dateiname steht so da, wie er geschrieben wurde — ein unretuschierter würde einen Benutzernamen veröffentlichen, also genau die Art von Sache, für deren Entfernung dieses Werkzeug existiert. Sonst ist nichts bearbeitet.</sub></p>
 
 ## Die Kurzfassung
 
@@ -83,7 +83,7 @@ offerta-esempio.docx  [docx]
     word/document.xml revision-save-ids          3 rsid attribute(s) fingerprinting the editing session
     word/settings.xml revision-save-id-table     10 recorded editing session(s)
   verify: no leak: 12 distinct values checked against 564 characters of output
-  written: clean/offerta-esempio.docx
+  written: clean/offerta-esempio (scrubbed).docx
 ```
 
 Dieser Lauf ist reproduzierbar — die Datei ist

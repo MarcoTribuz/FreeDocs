@@ -38,6 +38,10 @@ def document(tmp_path: Path) -> Path:
         f"IBAN: {CANARIES['IBAN']}\n"
         f"Accredito su {CANARIES['IBAN']}.\n",
         encoding="utf-8",
+        # newline="" for the reason test_leak.py gives: on Windows write_text would
+        # write CRLF, read_text would fold it back, and every offset the engine
+        # returns would sit one character per line away from the test's copy.
+        newline="",
     )
     return path
 

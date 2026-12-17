@@ -55,7 +55,7 @@ codice ostile; [SECURITY.md](SECURITY.md) dice esattamente fin dove arriva.
   <img src="docs/images/result.png" alt="Lo step Result: dodici valori rimossi, le parti nascoste eliminate e la riga di verifica che conferma che l'output è stato riaperto e cercato" width="900">
 </p>
 
-<p align="center"><sub><b>Result.</b> Cosa è andato via, quali parti nascoste sono state eliminate, e la riga che conta: l'output è stato riaperto e cercato, e tutti e dodici i valori non ci sono più. Il percorso di output in questo screenshot è coperto — uno non ritoccato pubblicherebbe uno username, cioè esattamente la categoria di cose che questo strumento esiste per rimuovere. Nient'altro è modificato.</sub></p>
+<p align="center"><sub><b>Result.</b> Cosa è andato via, quali parti nascoste sono state eliminate, e la riga che conta: l'output è stato riaperto e cercato, e tutti e dodici i valori non ci sono più. La cartella nel percorso di output in questo screenshot è coperta, il nome del file è quello scritto — uno non ritoccato pubblicherebbe uno username, cioè esattamente la categoria di cose che questo strumento esiste per rimuovere. Nient'altro è modificato.</sub></p>
 
 ## In trenta secondi
 
@@ -83,7 +83,7 @@ offerta-esempio.docx  [docx]
     word/document.xml revision-save-ids          3 rsid attribute(s) fingerprinting the editing session
     word/settings.xml revision-save-id-table     10 recorded editing session(s)
   verify: no leak: 12 distinct values checked against 564 characters of output
-  written: clean/offerta-esempio.docx
+  written: clean/offerta-esempio (scrubbed).docx
 ```
 
 Quell'esecuzione è riproducibile — il file è
