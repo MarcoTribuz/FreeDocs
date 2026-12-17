@@ -75,6 +75,16 @@
 
 	const step = $derived<Step>(reachable[session.step] ? session.step : 'file');
 
+	/* A file being read for the first time on the review step shows its stages
+	   on the page it will appear on (ReadingSheet); a bar above it would say
+	   the same thing twice. Every other run keeps the bar. */
+	const firstRead = $derived.by(() => {
+		const path = session.activePath ?? session.files[0];
+		return (
+			step === 'review' && !!path && session.busy === path && !session.inspections[path]
+		);
+	});
+
 	/** The first file the run wrote: revealing it opens the folder it is in. */
 	const firstWritten = $derived(session.results.find((result) => result.ok)?.output ?? null);
 
@@ -245,7 +255,7 @@
 				</Callout>
 			{/if}
 
-			{#if session.progress || session.stage}
+			{#if (session.progress || session.stage) && !firstRead}
 				<!--
 					Two bars, because the engine counts two different things and
 					conflating them would mean inventing a number. The outer one counts

@@ -26,6 +26,7 @@
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import Skeleton from '$lib/components/Skeleton.svelte';
+	import ReadingSheet from '$lib/components/ReadingSheet.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import DocumentText from './DocumentText.svelte';
 	import PdfPages from './PdfPages.svelte';
@@ -57,6 +58,9 @@
 
 	const path = $derived(session.activePath ?? session.files[0] ?? null);
 	const inspection = $derived(path ? (session.inspections[path] ?? null) : null);
+	/* The columns stand in place while a file is read, so the page does not
+	   collapse into the first one and jump when the answer arrives. */
+	const reading = $derived(!!path && session.busy === path && !inspection);
 
 	let heading: HTMLHeadingElement | undefined = $state();
 	let addField: HTMLInputElement | undefined = $state();
@@ -206,6 +210,11 @@
 			<h3>{m.valuesFound()}</h3>
 			{@render filters('list')}
 		</aside>
+	{:else if reading}
+		<aside class="groups" aria-hidden="true">
+			<h3>{m.valuesFound()}</h3>
+			<Skeleton label={m.reading()} lines={7} />
+		</aside>
 	{/if}
 
 	<section class="center">
@@ -275,8 +284,8 @@
 		<div class="scroller">
 			{#if !path}
 				<EmptyState icon="file-text" title={m.stepReviewLocked()} level={3} />
-			{:else if session.busy === path && !inspection}
-				<Card><Skeleton label={m.reading()} lines={8} /></Card>
+			{:else if reading}
+				<ReadingSheet stage={session.stage} />
 			{:else if inspection}
 				{#if inspection.warnings.length}
 					<!-- Quoted in English, each in its own lang="en" paragraph so the
@@ -350,6 +359,12 @@
 		</div>
 	</section>
 
+	{#if reading}
+		<aside class="detail placeholder" aria-hidden="true">
+			<Skeleton label={m.reading()} lines={4} />
+			<Skeleton label={m.reading()} lines={3} />
+		</aside>
+	{/if}
 	{#if path && inspection}
 		<aside class="detail">
 			<div class="close">
@@ -769,6 +784,9 @@
 	.close {
 		display: none;
 		justify-content: flex-end;
+	}
+	.placeholder {
+		gap: var(--space-6);
 	}
 	.add {
 		display: flex;
