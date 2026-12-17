@@ -27,6 +27,14 @@ export interface View {
 }
 
 const views = new WeakMap<Inspection, View>();
+
+/** A code-point range as UTF-16, for cutting the preview string. */
+function utf16<T extends { start: number; end: number }>(
+	range: T,
+	map: ReturnType<typeof codePointOffsets>
+): T {
+	return map ? { ...range, start: map.toUtf16(range.start), end: map.toUtf16(range.end) } : range;
+}
 const segments = new WeakMap<View, Map<number, Segment[]>>();
 
 /** How big a document has to be before the untouched text is folded away. */
@@ -43,7 +51,25 @@ export const review = $state({
 	/** Blocks the user asked to see inside a folded stretch. */
 	expanded: new Set<number>(),
 	/** Document or list. Both show the same findings. */
-	mode: 'document' as 'document' | 'list'
+	mode: 'document' as 'document' | 'list',
+	/**
+	 * Show each value as the placeholder that will replace it, as the model will
+	 * read the document. Kept across files: it is a way of looking, not a
+	 * decision about one document.
+	 */
+	asModel: false,
+	/**
+	 * A request from outside the document to select a finding and bring it
+	 * into view, answered by whichever surface is showing. Cleared once done.
+	 */
+	jump: null as number | null,
+	/** A document with pages is shown as them, or as its extracted text. */
+	pages: true,
+	/**
+	 * Below 900px the detail is a panel over the page. Open when a value is
+	 * selected, or when the person asked to add one with nothing selected.
+	 */
+	detailOpen: false
 });
 
 export function resetReview(): void {
@@ -85,7 +111,18 @@ export function viewOf(inspection: Inspection, previous?: Inspection): View {
 	const view: View = {
 		text,
 		marks,
-		blocks: reused ?? blocks(text, inspection.parts ?? [], marks),
+		blocks:
+			reused ??
+			blocks(
+				text,
+				// Parts and roles are code points too, and were passed through
+				// unconverted: after an emoji every part heading sat that many
+				// characters early. Converted here for the reason `marks` are.
+				(inspection.parts ?? []).map((part) => utf16(part, map)),
+				marks,
+				800,
+				(inspection.roles ?? []).map((role) => utf16(role, map))
+			),
 		truncated: inspection.text_truncated === true,
 		shown: inspection.text_end ?? text.length
 	};

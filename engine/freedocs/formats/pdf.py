@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.errors import InputTooLarge, MalformedDocument, MissingDependency
+from ..core.findings import Span
 from ..core.limits import refuse_too_many_pages
 from ..core.stream import AnchorEdit, TextStream, TextStreamBuilder
 from .base import FormatHandler, HiddenItem, Region
@@ -1022,6 +1023,88 @@ class PdfTextHandler(FormatHandler):
         # the new version and leaves the original objects, redacted values
         # included, earlier in the same file.
         return self._doc.tobytes(garbage=4, clean=True, deflate=True)
+
+
+#: The longest side of a rendered page, in pixels. A page may legally be two
+#: hundred inches square, and a scale chosen for A4 would make that one picture
+#: a gigapixel; the scale is lowered to fit instead of refusing the page.
+MAX_RENDER_SIDE = 4096
+
+
+def render_page(handler: PdfTextHandler, index: int, scale: float) -> tuple[bytes, float, float]:
+    """One page as a PNG, with the page's own size in points.
+
+    For the preview only, and only down the pipe: the picture is the page as it
+    stands, every value no detector found included, so it carries the same
+    exposure as ``include_text`` and must never reach a report or a file.
+    """
+    doc = handler._doc
+    if not 0 <= index < doc.page_count:
+        raise ValueError(f"page {index + 1} is outside 1..{doc.page_count}")
+    page = doc[index]
+    width, height = page.rect.width, page.rect.height
+    scale = max(0.25, min(scale, 4.0, MAX_RENDER_SIDE / max(width, height, 1.0)))
+    with _translating(handler.path.name, "render this page"):
+        pixmap = page.get_pixmap(matrix=handler._fitz.Matrix(scale, scale), alpha=False)
+        return pixmap.tobytes("png"), width, height
+
+
+def span_rects(
+    stream: TextStream, span: Span, index: int
+) -> list[tuple[float, float, float, float]]:
+    """Where a span sits on one page: one rectangle per anchor it touches.
+
+    The same rectangles ``write_back`` redacts, built the same way, so what the
+    preview outlines is what the scrub will blank - not a second geometry that
+    could drift from it. In page points, top-left origin.
+    """
+    rects: list[tuple[float, float, float, float]] = []
+    for anchor, local_start, local_end in stream.resolve(span):
+        locator = anchor.locator
+        if not isinstance(locator, PdfSpanLocator) or locator.page != index:
+            continue
+        boxes = locator.char_boxes[local_start:local_end]
+        if not boxes:
+            continue
+        rects.append(
+            (
+                min(box[0] for box in boxes),
+                min(box[1] for box in boxes),
+                max(box[2] for box in boxes),
+                max(box[3] for box in boxes),
+            )
+        )
+    return rects
+
+
+def page_runs(stream: TextStream, index: int) -> list[tuple[float, float, float, float, str]]:
+    """The text of one page and where each run of it sits, for a selectable layer.
+
+    One entry per anchor - a span of one font on one line, or one OCR'd word -
+    with the box around its characters, in page points, top-left origin. Read
+    from the same ``char_boxes`` as ``span_rects``, so a selection lands on the
+    characters a removal would blank. Superset of the findings, like the picture
+    it lies over: down the pipe only.
+    """
+    runs: list[tuple[float, float, float, float, str]] = []
+    for anchor in stream.anchors:
+        locator = anchor.locator
+        if not isinstance(locator, PdfSpanLocator) or locator.page != index:
+            continue
+        boxes = locator.char_boxes
+        text = stream.text[anchor.start : anchor.end]
+        if not boxes or not text.strip():
+            continue
+        runs.append(
+            (
+                min(box[0] for box in boxes),
+                min(box[1] for box in boxes),
+                max(box[2] for box in boxes),
+                max(box[3] for box in boxes),
+                text,
+            )
+        )
+    return runs
 
 
 def add_placeholder_redaction(

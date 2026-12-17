@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basename, buildDate, countryName, languageName } from './format';
+import { basename, buildDate, countryName, languageName, decimal } from './format';
 
 describe('basename', () => {
 	it('takes the filename on either platform separator', () => {
@@ -47,5 +47,14 @@ describe('buildDate', () => {
 		// The four locales must not agree, or the formatting is doing nothing.
 		const rendered = new Set(['en', 'it', 'de', 'fr'].map((l) => buildDate(when, l)));
 		expect(rendered.size).toBeGreaterThan(1);
+	});
+});
+
+describe('decimal', () => {
+	it('writes the decimal sign the reader writes', () => {
+		expect(decimal(0.875, 'en')).toBe('0.88');
+		expect(decimal(0.5, 'it')).toBe('0,50');
+		expect(decimal(1, 'de')).toBe('1,00');
+		expect(decimal(0.25, 'fr')).toBe('0,25');
 	});
 });

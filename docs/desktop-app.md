@@ -275,6 +275,17 @@ response says so; **the finding list is never truncated with it**, because a
 finding hidden to make the numbers agree is the failure this feature must not
 introduce.
 
+**The document as the model will read it comes from `preview`.** `preview` and
+`preview_text` take `inspect`'s parameters, run its stages, then the scrub's own
+`_decide` through `Scrubber.placeholders`, and answer with each rewritten
+finding's span and placeholder — no value, no write. The window shows that view
+without composing a placeholder, which would be a rule: its numbering is the
+allocator's, and a preview that numbered on its own would promise `[PERSON_2]`
+where the file says `[PERSON_1]`. A separate request rather than an `inspect`
+field because most inspections are never shown that way. `tests/test_preview.py`
+pins the one property that makes it honest: the placeholders put in at their
+spans give exactly the text the scrub writes.
+
 **Extractions are cached per `(path, mtime, size)`, four at a time.** Every kept
 occurrence re-inspects, because propagation means one decision can change other
 findings and the window is not allowed to guess the new answer — and without the

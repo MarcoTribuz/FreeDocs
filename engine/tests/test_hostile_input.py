@@ -379,7 +379,7 @@ def test_the_cli_names_the_file_and_keeps_going(tmp_path: Path, monkeypatch, cap
     status = cli.main(["scrub", "--detectors", "l1", str(hostile), str(ordinary), "-o", str(out)])
     assert status == cli.EXIT_UNSUPPORTED
     assert "huge.txt" in capsys.readouterr().err
-    assert (out / "small.txt").is_file()
+    assert (out / "small (scrubbed).txt").is_file()
     assert not (out / "huge.txt").exists()
 
 

@@ -177,6 +177,51 @@ def test_long_numbers_are_anchored(tmp_path: Path):
     assert str(long_number) in stream.text
 
 
+def _removing(value: str):
+    from freedocs.core.findings import EntityType
+    from freedocs.core.overrides import Override, RemovedValue
+
+    return l1_scrubber(overrides=Override(remove=(RemovedValue(value, EntityType.OTHER),)))
+
+
+def test_a_removed_number_turns_its_cell_into_text(tmp_path: Path):
+    """A placeholder in a numeric cell's <v> gave a workbook nothing could open."""
+    openpyxl = pytest.importorskip("openpyxl")
+    path = make(tmp_path / "s.xlsx", sheets=[Sheet(name="Dati", rows=[[12345678903, 42]])])
+
+    result = _removing("12345678903").scrub_file(path)
+
+    out = tmp_path / "out.xlsx"
+    out.write_bytes(result.output)
+    sheet = openpyxl.load_workbook(out).active
+    assert sheet["A1"].value == "[REDACTED_1]"
+    assert sheet["B1"].value == 42
+
+
+def test_a_removed_formula_result_keeps_its_formula(tmp_path: Path):
+    import io
+    import re
+    import zipfile
+
+    workbook_xml = '<c r="A1"><f>B1*1</f><v>12345678903</v></c>'
+    path = make(tmp_path / "s.xlsx", sheets=[Sheet(name="Dati", rows=[[1]])])
+    with zipfile.ZipFile(path) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    sheet_part = next(name for name in parts if name.startswith("xl/worksheets/sheet"))
+    parts[sheet_part] = re.sub(
+        rb'<c r="A1"[^>]*>.*?</c>', workbook_xml.encode(), parts[sheet_part], flags=re.S
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, body in parts.items():
+            archive.writestr(name, body)
+
+    result = _removing("12345678903").scrub_file(path)
+
+    body = zipfile.ZipFile(io.BytesIO(result.output)).read(sheet_part).decode()
+    cell = re.search(r'<c r="A1"[^>]*>.*?</c>', body, re.S).group(0)
+    assert 't="str"' in cell and "<f>B1*1</f>" in cell and "[REDACTED_1]" in cell
+
+
 def test_a_shared_string_index_is_never_anchored(source: Path):
     """<c t="s"><v>3</v></c> is a table index; editing it repoints the cell."""
     stream = handler_for(source).extract()

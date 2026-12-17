@@ -81,7 +81,12 @@
 			<p class="failed">{m.restoreIncomplete({ count: result.problems.length })}</p>
 			<ul class="plain">
 				{#each result.problems as problem (problem.placeholder + problem.kind)}
-					<li><code>{problem.placeholder}</code> <span class="mono">{problem.kind}</span></li>
+					<li>
+						<code>{problem.placeholder}</code>
+						<!-- An enum, so words; the raw kind only for one this window
+						     does not know yet. -->
+						<span>{m.restoreKind[problem.kind]?.() ?? problem.kind}</span>
+					</li>
 				{/each}
 			</ul>
 		{/if}
@@ -168,12 +173,8 @@
 	}
 
 	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
 		margin-bottom: var(--space-2);
-		max-width: 46rem;
 	}
-
 	.path {
 		display: flex;
 		align-items: center;

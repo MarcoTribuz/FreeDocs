@@ -49,7 +49,7 @@ pbpaste | uv run freedocs scrub - | pbcopy      # text on stdin, scrubbed text o
 
 | Flag | What it does |
 |---|---|
-| `-o, --output-dir DIR` | required for files, refused with `-`; scrubbed copies keep their filename |
+| `-o, --output-dir DIR` | required for files, refused with `-`; each copy is named `NAME (scrubbed).EXT`, so the output folder can be the document's own without replacing it |
 | `--report PATH` | machine-readable JSON summary — counts and positions, never values |
 | `--min-confidence F` | ignore findings below this confidence (default 0.5) |
 | `--keep ENTITY` | leave an entity type untouched everywhere; repeatable |
@@ -93,7 +93,7 @@ offerta-esempio.docx  [docx]
     word/document.xml revision-save-ids          3 rsid attribute(s) fingerprinting the editing session
     word/settings.xml revision-save-id-table     10 recorded editing session(s)
   verify: no leak: 12 distinct values checked against 564 characters of output
-  written: clean/offerta-esempio.docx
+  written: clean/offerta-esempio (scrubbed).docx
 ```
 
 ### Notes on three flags
@@ -133,7 +133,7 @@ pbpaste | uv run freedocs restore - --map keys/pasted.fdmap   # a pasted reply
 | Flag | What it does |
 |---|---|
 | `--map PATH` | required; the key file written by `scrub --map` |
-| `-o, --output-dir DIR` | required for files, refused with `-`; restored copies keep their filename |
+| `-o, --output-dir DIR` | required for files, refused with `-`; each copy is named `NAME (restored).EXT`, with a `(scrubbed)` already in the name taken off |
 | `--map-passphrase-file PATH` | read the passphrase from the first line of this file |
 | `--report PATH` | machine-readable JSON summary — placeholders and counts, never values |
 

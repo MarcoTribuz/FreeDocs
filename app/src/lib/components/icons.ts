@@ -20,4 +20,6 @@ export type IconName =
 	| 'arrow-right'
 	| 'sun'
 	| 'moon'
-	| 'monitor';
+	| 'monitor'
+	| 'settings'
+	| 'menu';

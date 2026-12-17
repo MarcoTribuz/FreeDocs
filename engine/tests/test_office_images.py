@@ -477,6 +477,62 @@ def test_a_word_chart_and_the_workbook_behind_it_are_scrubbed(tmp_path: Path):
     assert not any(IBAN.encode() in body for body in inner.values())
 
 
+def _number_cache_chart(values: list[str]) -> bytes:
+    points = "".join(
+        f'<c:pt idx="{index}"><c:v>{value}</c:v></c:pt>' for index, value in enumerate(values)
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+        "<c:chart><c:plotArea><c:barChart><c:ser><c:val><c:numRef><c:numCache>"
+        f'<c:ptCount val="{len(values)}"/>{points}'
+        "</c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea>"
+        "</c:chart></c:chartSpace>"
+    ).encode()
+
+
+def _cached_numbers(chart: bytes) -> list[str]:
+    return re.findall(r"<c:v>([^<]*)</c:v>", chart.decode())
+
+
+#: Seventeen digits after the point: what a chart of percentages caches.
+PLOTTED = "0.47058823529411764"
+#: A whole number of identifier length, removed because a person named it.
+WHOLE = "4111111111111111"
+
+
+def test_a_plotted_decimal_is_not_read_as_an_identifier(tmp_path: Path):
+    source = build_docx(tmp_path / "chart.docx", table_screenshot([("a", "b")]))
+    with zipfile.ZipFile(source, "a") as archive:
+        archive.writestr("word/charts/chart1.xml", _number_cache_chart([PLOTTED, "12", WHOLE]))
+
+    text = DocxHandler(source, source.read_bytes()).extract().text
+
+    assert PLOTTED not in text
+    assert "12" not in text.split()
+    assert WHOLE in text
+
+
+def test_a_removed_chart_number_becomes_a_number_not_a_placeholder(tmp_path: Path):
+    from freedocs.core.findings import EntityType
+    from freedocs.core.overrides import Override, RemovedValue
+
+    source = build_docx(tmp_path / "chart.docx", table_screenshot([("a", "b")]))
+    with zipfile.ZipFile(source, "a") as archive:
+        archive.writestr("word/charts/chart1.xml", _number_cache_chart([PLOTTED, WHOLE]))
+    override = Override(remove=(RemovedValue(WHOLE, EntityType.OTHER),))
+
+    result = l1_scrubber(overrides=override).scrub_file(source)
+
+    # Word refuses the whole file over one placeholder in a c:numCache, so each
+    # cached value must still parse as a number.
+    cached = _cached_numbers(_parts(result.output)["word/charts/chart1.xml"])
+    assert cached == [PLOTTED, "0"]
+    assert all(float(value) is not None for value in cached)
+    warning = next(w for w in result.warnings if "chart value" in w)
+    assert WHOLE not in warning
+
+
 def test_an_ole_object_is_named_as_unread(tmp_path: Path):
     source = build_docx(tmp_path / "ole.docx", table_screenshot([("a", "b")]))
     with zipfile.ZipFile(source, "a") as archive:

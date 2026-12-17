@@ -10,7 +10,7 @@
 		toggleKeep
 	} from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
-	import { countryName, languageName } from '$lib/format';
+	import { countryName, decimal, languageName } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
@@ -87,7 +87,8 @@
 				label={m.minConfidence()}
 				bind:value={session.minConfidence}
 				onchange={applyConfidence}
-				describe={(value) => `${value.toFixed(2)}, ${m.confidenceBand({ value })}`}
+				format={(value) => decimal(value, i18n.locale)}
+				describe={(value) => `${decimal(value, i18n.locale)}, ${m.confidenceBand({ value })}`}
 			/>
 			{#if silenced > 0}
 				<p class="hint">{m.rulesSilenced({ count: silenced })}</p>
@@ -214,18 +215,12 @@
 		margin-bottom: var(--space-1);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 
 	.hint {
 		margin-bottom: var(--space-2);
-		max-width: 42rem;
-		font-size: var(--text-xs);
-		color: var(--text-3);
 	}
-
 	.chips {
 		display: flex;
 		flex-wrap: wrap;

@@ -10,6 +10,8 @@ import {
 	type Inspection,
 	type KeptSpan,
 	type RemovedSpan,
+	type RenderedPage,
+	renderPage,
 	type Progress,
 	type Stage,
 	type RemovedValue,
@@ -46,6 +48,8 @@ import {
 	termsUpdate,
 	forgetTextMaps,
 	inspectText,
+	preview,
+	previewText,
 	restoreText,
 	scrubText
 } from './engine';
@@ -53,6 +57,7 @@ import { announce } from './announce.svelte';
 import { basename } from './format';
 import { i18n } from './i18n/index.svelte';
 import { resetReview } from './review.svelte';
+import { placeholdersByFinding } from './placeholders';
 import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
@@ -131,6 +136,15 @@ export const session = $state({
 
 	files: [] as string[],
 	inspections: {} as Record<string, Inspection>,
+	/**
+	 * What each finding of a document will become, for the "as the model will
+	 * read it" view. Tied to the inspection object it was asked for: a decision
+	 * re-inspects, which hands back a new object, and that is exactly when these
+	 * are stale. Fetched only while that view is open.
+	 */
+	placeholders: {} as Record<string, { inspection: Inspection; byFinding: (string | null)[] }>,
+	/** "Undo" after clearing the documents, while it is still offered. */
+	undo: null as null | { count: number; files: string[]; restore: () => void },
 	/** The path being read, or 'scrub' during a run, or null. */
 	busy: null as string | null,
 	progress: null as Progress | null,
@@ -165,6 +179,18 @@ export const session = $state({
 	removedSpans: {} as Record<string, RemovedSpan[]>,
 	/** Values the user says to remove that no detector found, per file. */
 	extraValues: {} as Record<string, RemovedValue[]>,
+	/**
+	 * Where a typed value goes while a term list is in use: this document, or
+	 * the list. Remembered, because a person who keeps a register tends to keep
+	 * adding to it, and one who does not tends not to.
+	 */
+	addScope: 'document' as 'document' | 'list',
+	/**
+	 * Values offered to a term list just opened from the review's invite, shown
+	 * for confirmation once it is unlocked. Never added silently: an ordinary
+	 * word in a firm-wide list is removed from every document after.
+	 */
+	termsOffer: null as null | { path: string; values: RemovedValue[] },
 	/** What is typed in the "also remove" box, per file, before it is added. */
 	pending: {} as Record<string, string>,
 	/**
@@ -726,6 +752,9 @@ export function forgetModels(): void {
 }
 
 export function addFiles(paths: string[]): void {
+	// New documents close the undo window: restoring the old list over them
+	// would drop what was just added.
+	finishUndo();
 	// Text mode borrows `files` for its one paste; a file dropped on the window
 	// there would join a list that is not a batch. Ignored rather than switching
 	// mode under the person's hands.
@@ -747,6 +776,7 @@ export function select(path: string | null): void {
 export function removeFile(path: string): void {
 	session.files = session.files.filter((item) => item !== path);
 	delete session.inspections[path];
+	delete session.placeholders[path];
 	// And in the engine, which is holding the extracted text — a superset of the
 	// findings, since it contains whatever no layer detected. The window dropping
 	// its copy while the sidecar keeps one is half a tidy-up.
@@ -763,10 +793,40 @@ export function removeFile(path: string): void {
 	if (!session.files.length) session.step = 'file';
 }
 
+/** How long "Undo" is offered after the documents are cleared. */
+const UNDO_MS = 8000;
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Drop every document and every decision about them, with a moment to take it
+ * back.
+ *
+ * One click used to throw away a whole review — every kept occurrence, every
+ * value added by hand — with no confirmation and no way back. Now the window
+ * clears at once and offers Undo for a few seconds; the engine is told to
+ * forget the extracted text when that time is up rather than immediately,
+ * because Undo has to have something to come back to without re-reading
+ * (and, for a scan, re-OCRing) every file. Secrets are not part of the undo:
+ * they are forgotten now, as before.
+ */
 export function clearFiles(): void {
-	forgetExtractions(session.files);
+	finishUndo();
+	const snapshot = {
+		files: session.files,
+		inspections: session.inspections,
+		placeholders: session.placeholders,
+		keptSpans: session.keptSpans,
+		removedSpans: session.removedSpans,
+		extraValues: session.extraValues,
+		results: session.results,
+		outputDir: session.outputDir,
+		keyFiles: session.keyFiles,
+		activePath: session.activePath,
+		step: session.step
+	};
 	session.files = [];
 	session.inspections = {};
+	session.placeholders = {};
 	session.keptSpans = {};
 	session.removedSpans = {};
 	session.extraValues = {};
@@ -776,6 +836,24 @@ export function clearFiles(): void {
 	select(null);
 	session.step = 'file';
 	forgetSecrets();
+	if (!snapshot.files.length) return;
+	session.undo = {
+		count: snapshot.files.length,
+		restore: () => {
+			Object.assign(session, snapshot);
+			session.undo = null;
+			clearTimeout(undoTimer);
+		},
+		files: snapshot.files
+	};
+	undoTimer = setTimeout(finishUndo, UNDO_MS);
+}
+
+/** The undo window closed: now the engine may let go of the extractions. */
+function finishUndo(): void {
+	clearTimeout(undoTimer);
+	if (session.undo) forgetExtractions(session.undo.files);
+	session.undo = null;
 }
 
 export function goTo(step: Step): void {
@@ -792,6 +870,7 @@ export function goTo(step: Step): void {
  */
 export function setMode(mode: Mode): void {
 	if (session.mode === mode) return;
+	finishUndo();
 	if (session.mode === 'text') {
 		endText();
 		unstashFiles();
@@ -1016,19 +1095,11 @@ export async function loadInspection(path: string): Promise<void> {
 	session.problem = null;
 	try {
 		const options = {
-			keep: [...session.kept],
-			keepSpans: session.keptSpans[path] ?? [],
-			removeSpans: session.removedSpans[path] ?? [],
-			remove: session.extraValues[path] ?? [],
-			minConfidence: session.minConfidence,
-			countries: activeCountries(),
-			// Checksums only while the model is missing; see `detectorSpec`.
-			detectors: detectorSpec(),
+			...inspectionOptions(path),
 			// The review pane renders the document, so it asks for it. Opt-in on the
 			// wire because this text contains the confidential values no layer
 			// detected, which is more than the findings alone.
-			includeText: true,
-			useTerms: termsInUse()
+			includeText: true
 		};
 		// A paste is the one "file" of text mode, and it has no path on disk.
 		const inspection =
@@ -1048,6 +1119,76 @@ export async function loadInspection(path: string): Promise<void> {
 		fail(i18n.m.errorInFile({ file: basename(path), message: describe(error) }), codeOf(error));
 	} finally {
 		session.busy = null;
+		session.stage = null;
+	}
+}
+
+/**
+ * The options an inspection of one document is asked with, shared by `inspect`
+ * and `preview` so the placeholders shown belong to the findings shown.
+ */
+function inspectionOptions(path: string): ScrubOptions {
+	return {
+		keep: [...session.kept],
+		keepSpans: session.keptSpans[path] ?? [],
+		removeSpans: session.removedSpans[path] ?? [],
+		remove: session.extraValues[path] ?? [],
+		minConfidence: session.minConfidence,
+		countries: activeCountries(),
+		// Checksums only while the model is missing; see `detectorSpec`.
+		detectors: detectorSpec(),
+		useTerms: termsInUse(),
+		placeholderLanguage: session.placeholderLanguage
+	};
+}
+
+/**
+ * Ask the engine what each finding of the document showing will become.
+ *
+ * Quiet on failure: the view falls back to the values as they stand, which is
+ * what it shows while waiting anyway, and an error box over a view that is a
+ * convenience would be louder than the problem.
+ */
+/**
+ * One drawn page of a PDF with its findings outlined. The spans are the
+ * engine's own offsets from `inspection.findings`, never a rendering copy.
+ */
+export async function loadPage(
+	path: string,
+	page: number,
+	spans: [number, number][],
+	scale: number
+): Promise<RenderedPage> {
+	try {
+		return await renderPage(path, page, spans, scale, inspectionOptions(path));
+	} finally {
+		// A page drawn from a file the cache no longer holds is read again, and
+		// that reading reports its stages; see `loadPlaceholders`.
+		session.stage = null;
+	}
+}
+
+export async function loadPlaceholders(path: string): Promise<void> {
+	const inspection = session.inspections[path];
+	if (!inspection || session.placeholders[path]?.inspection === inspection) return;
+	try {
+		const options = inspectionOptions(path);
+		const answer =
+			session.mode === 'text' && path === PASTED
+				? await previewText(session.pastedText, options)
+				: await preview(path, options);
+		// Another decision may have re-inspected while this was in flight.
+		if (session.inspections[path] !== inspection) return;
+		session.placeholders[path] = {
+			inspection,
+			byFinding: placeholdersByFinding(inspection.findings, answer.placeholders)
+		};
+	} catch {
+		// See above: the values stay as they stand.
+	} finally {
+		// The preview re-reads the file, and the engine reports its stages like
+		// any other run; nothing cleared them here, so the bar stayed on screen
+		// at "step 3 of 3" long after the answer arrived.
 		session.stage = null;
 	}
 }
@@ -1152,12 +1293,133 @@ export function clearSpans(path: string): void {
 export function addValue(path: string): void {
 	const value = (session.pending[path] ?? '').trim();
 	if (!value) return;
+	if (session.addScope === 'list' && termsInUse()) {
+		session.pending = { ...session.pending, [path]: '' };
+		void changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
+			done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
+		);
+		return;
+	}
 	const current = session.extraValues[path] ?? [];
 	if (!current.some((item) => item.value === value)) {
 		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
 	}
 	session.pending = { ...session.pending, [path]: '' };
 	void loadInspection(path);
+}
+
+/**
+ * The term list's own add field, in the review's sidebar: to the list, or to
+ * this document only, as the remembered switch says. The type chosen goes with
+ * it either way, so a value kept to one document gets its placeholder too.
+ */
+export async function addFromSidebar(path: string): Promise<void> {
+	const value = session.termsNewValue.trim();
+	if (!value) return;
+	if (session.addScope === 'list' && session.termsUnlocked) {
+		await addTerm();
+		return;
+	}
+	const current = session.extraValues[path] ?? [];
+	if (!current.some((item) => item.value === value)) {
+		const entity = session.termsNewEntity;
+		session.extraValues = {
+			...session.extraValues,
+			[path]: [...current, { value, path, entity }]
+		};
+	}
+	session.termsNewValue = '';
+	void loadInspection(path);
+}
+
+/**
+ * A value selected in the preview, removed from this document only. The same
+ * path a typed value takes, so it is listed under "removed by you" with its
+ * count and can be taken back with its x.
+ */
+export function removeSelected(path: string, value: string): void {
+	const current = session.extraValues[path] ?? [];
+	if (!current.some((item) => item.value === value)) {
+		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
+	}
+	void loadInspection(path);
+}
+
+/**
+ * A value selected in the preview, sent where the sidebar's switch says: the
+ * term list when it is unlocked and "always" is chosen, this document
+ * otherwise - the same place the add field would send it.
+ */
+export async function addSelected(path: string, value: string): Promise<void> {
+	if (session.addScope === 'list' && session.termsUnlocked && session.mode !== 'text') {
+		await addSelectedToTerms(value);
+	} else {
+		removeSelected(path, value);
+	}
+}
+
+/** A value selected in the preview, saved to the unlocked term list. */
+export async function addSelectedToTerms(value: string): Promise<void> {
+	if (!session.termsUnlocked) return;
+	await changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
+		done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
+	);
+}
+
+/** The same typed value, added to every other open document that lacks it. */
+export function addValueElsewhere(path: string, value: string): void {
+	const others = session.files.filter(
+		(other) => other !== path && !(session.extraValues[other] ?? []).some((v) => v.value === value)
+	);
+	if (!others.length) return;
+	const next = { ...session.extraValues };
+	for (const other of others) next[other] = [...(next[other] ?? []), { value, path: other }];
+	session.extraValues = next;
+	for (const other of others) void loadInspection(other);
+}
+
+/** How many open documents a typed value was added to. */
+export function valueSpread(value: string): number {
+	return Object.values(session.extraValues).filter((values) =>
+		values.some((item) => item.value === value)
+	).length;
+}
+
+/**
+ * Put typed values into the open term list, so the next document has them too.
+ * Needs the list unlocked: the passphrase is what saves it.
+ */
+export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
+	if (!session.termsUnlocked || !values.length) return;
+	await changeTerms(
+		{ add: values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })) },
+		(done) => (done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere())
+	);
+	if (session.termsProblem || !termsInUse()) return;
+	// Moved, not copied: the list removes them now, and a typed copy beside it
+	// read "already inside a longer value", which was false. Only while the list
+	// is in use - otherwise dropping them would stop them being removed at all.
+	const saved = new Set(values.map((item) => item.value));
+	const next: Record<string, RemovedValue[]> = {};
+	for (const [file, items] of Object.entries(session.extraValues)) {
+		next[file] = items.filter((item) => !saved.has(item.value));
+	}
+	session.extraValues = next;
+	await reinspectAll();
+}
+
+/** Change one entry's type: removed and added again in one save. */
+export async function retypeTerm(value: string, entity: string): Promise<void> {
+	await changeTerms({ remove: [value], add: [{ value, entity }] }, () =>
+		i18n.m.termsRetyped({ value })
+	);
+}
+
+const SCOPE_KEY = 'freedocs.add-scope';
+
+export function setAddScope(scope: 'document' | 'list'): void {
+	session.addScope = scope;
+	if (browserStorage()) safeWrite(SCOPE_KEY, scope);
 }
 
 export function dropValue(path: string, value: string): void {
@@ -1270,10 +1532,42 @@ export function writeAnywayBlocker(): 'passphrase' | null {
  * default changes - a scrub that finds a survivor still writes nothing.
  */
 export async function writeAnyway(path: string): Promise<void> {
+	await rerunOne(path, true);
+}
+
+/**
+ * The refused screen's way forward: remove every value verification found left,
+ * everywhere in that document, and scrub that one file again into the same
+ * folder. The same two actions the screen already offered one value at a time
+ * ("Remove everywhere", then a new run), done together because a refusal with
+ * two survivors meant three clicks and a folder dialog to reach the obvious
+ * next state. The engine decides what the values match and verifies the new
+ * output; a survivor still writes nothing.
+ */
+export async function removeSurvivorsAndRerun(
+	path: string,
+	items: { value: string; entity: string }[]
+): Promise<void> {
+	if (!session.outputDir || writeAnywayBlocker()) return;
+	const current = session.extraValues[path] ?? [];
+	const added = items
+		.filter((item) => !current.some((existing) => existing.value === item.value))
+		.map((item) => ({ value: item.value, entity: item.entity, path }));
+	session.extraValues = { ...session.extraValues, [path]: [...current, ...added] };
+	// The preview has to agree with the run, so the review shows the new values
+	// if the person goes back to it.
+	await loadInspection(path);
+	await rerunOne(path, false);
+}
+
+/** Scrub one file of the last run again, into the folder that run used. */
+async function rerunOne(path: string, allowLeaks: boolean): Promise<void> {
 	if (!session.outputDir || writeAnywayBlocker()) return;
 	session.busy = 'scrub';
 	try {
-		const [result] = (await scrub([path], session.outputDir, scrubOptions([path], true))).results;
+		const [result] = (
+			await scrub([path], session.outputDir, scrubOptions([path], allowLeaks))
+		).results;
 		session.results = session.results.map((existing) =>
 			existing.path === path ? result : existing
 		);
@@ -1350,6 +1644,7 @@ const TERMS_KEY = 'freedocs.terms';
  * has since moved is refused with its own message when the person tries.
  */
 function applyRememberedTerms(): void {
+	if (browserStorage() && safeRead(SCOPE_KEY) === 'list') session.addScope = 'list';
 	if (!browserStorage() || !termsAvailable()) return;
 	const remembered = safeRead(TERMS_KEY);
 	if (remembered) session.termsPath = remembered;
@@ -1378,30 +1673,33 @@ export function termsBlocker(): 'file' | 'passphrase' | 'mismatch' | null {
 const TERMS_FILTER = () => [{ name: i18n.m.termsFilter(), extensions: ['fdterms'] }];
 
 /** Choose an existing list. Whatever was unlocked is locked first: one list at a time. */
-export async function pickTermsFile(): Promise<void> {
+/** Whether a file was chosen, so a caller can go on to the passphrase. */
+export async function pickTermsFile(): Promise<boolean> {
 	const chosen = await open({
 		multiple: false,
 		directory: false,
 		title: i18n.m.termsChooseFile(),
 		filters: TERMS_FILTER()
 	});
-	if (!chosen || Array.isArray(chosen)) return;
+	if (!chosen || Array.isArray(chosen)) return false;
 	await lockTerms();
 	session.termsPath = chosen;
 	session.termsCreating = false;
+	return true;
 }
 
 /** Name a new list. Nothing is written until the passphrase is given twice. */
-export async function pickNewTermsFile(): Promise<void> {
+export async function pickNewTermsFile(): Promise<boolean> {
 	const chosen = await save({
 		title: i18n.m.termsChooseNew(),
 		defaultPath: 'firm.fdterms',
 		filters: TERMS_FILTER()
 	});
-	if (!chosen) return;
+	if (!chosen) return false;
 	await lockTerms();
 	session.termsPath = chosen;
 	session.termsCreating = true;
+	return true;
 }
 
 /** Leave "new list" without creating it, back to whatever was remembered. */
@@ -1426,10 +1724,16 @@ export async function unlockTerms(): Promise<void> {
 	session.termsBusy = true;
 	session.termsProblem = null;
 	try {
-		const held = session.termsCreating
+		const created = session.termsCreating;
+		const held = created
 			? await termsCreate(path, session.termsPassphrase)
 			: await termsUnlock(path, session.termsPassphrase);
 		session.termsUnlocked = true;
+		// A list made just now, or opened from the review's invite, is the
+		// person deciding that what they add belongs in a register: from here a
+		// value goes to the list, not to one document. Remembered like a choice
+		// made on the switch, and the switch still turns it back.
+		if (created || session.termsOffer) setAddScope('list');
 		session.termsCreating = false;
 		session.termsConfirm = '';
 		session.termsCount = held.count;

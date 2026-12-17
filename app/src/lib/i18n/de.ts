@@ -147,11 +147,29 @@ export const de = {
 	modelDeferredTitle: () => 'Namen und Adressen werden nicht gesucht',
 	modelDeferredLead: () => 'Das Modell, das sie findet, ist noch nicht heruntergeladen.',
 	resultTitle: () => 'Ergebnis',
-	removedAndFlagged: ({ removed, flagged }) => {
-		const gone = plural(L, removed, {
-			one: '{n} Wert entfernt',
-			other: '{n} Werte entfernt'
+	resultVerified: ({ files }) =>
+		plural(L, files, { one: 'Die Datei ist bereinigt und geprüft', other: '{n} Dateien bereinigt und geprüft' }),
+	resultRefused: ({ count }) =>
+		plural(L, count, { one: '{n} Datei wurde nicht geschrieben', other: '{n} Dateien wurden nicht geschrieben' }),
+	removeAndRescrub: ({ count }) =>
+		plural(L, count, { one: 'Entfernen und neu bereinigen', other: 'Diese {n} entfernen und neu bereinigen' }),
+	caveatsTitle: () =>
+		'Was dies nicht garantiert',
+	removedAndFlagged: ({ removed, flagged, distinct }) => {
+		// Occurrences, not values: a name written five times is five removals and
+		// one value. Verification counts values, so the two numbers differed on
+		// screen with nothing saying why ("137 removed", "all 121 are gone").
+		let gone = plural(L, removed, {
+			one: '{n} Vorkommen entfernt',
+			other: '{n} Vorkommen entfernt'
 		});
+		if (distinct !== undefined && distinct !== removed) {
+			const values = plural(L, distinct, {
+				one: '{n} unterschiedlicher Wert',
+				other: '{n} unterschiedliche Werte'
+			});
+			gone += ` (${values})`;
+		}
 		if (flagged === 0) return `${gone}.`;
 		const seen = plural(L, flagged, {
 			one: '{n} zur Prüfung markiert',
@@ -159,6 +177,7 @@ export const de = {
 		});
 		return `${gone}, ${seen}.`;
 	},
+
 	hiddenRemovedTitle: () => 'Entfernte versteckte Inhalte',
 	hiddenPendingTitle: () => 'Versteckte Inhalte, die entfernt werden',
 	hiddenParts: ({ count }) =>
@@ -200,6 +219,52 @@ export const de = {
 	errorMissingComponent: ({ message }) => `Eine Komponente fehlt. ${message}`,
 	errorInFile: ({ file, message }) => `${file}: ${message}`,
 
+	settings: () => 'Einstellungen',
+	filePosition: ({ index, total }) => `Datei ${index} von ${total}`,
+	stepPosition: ({ position, total }) => `Schritt ${position} von ${total}`,
+	runOptions: () => 'Ausführungsoptionen',
+	runOptionsShort: () => 'Optionen',
+	viewOriginal: () => 'Original',
+	viewAsModel: () => 'Wie die KI es sieht',
+	valuesFound: () => 'Gefundene Werte',
+	closeDetail: () => 'Schließen',
+	moreTypes: ({ count }) => `${count} weitere`,
+	fewerTypes: () => 'weniger',
+	chooseFiles: () => 'Dateien wählen…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Dokument entfernt.', other: '{n} Dokumente entfernt.' }),
+	undo: () => 'Rückgängig',
+	offPage: ({ count }) =>
+		plural(L, count, {
+			one: '{n} Wert wurde außerhalb der Seiten gefunden (Dokumenteigenschaften oder ein Anhang); die Liste zeigt ihn.',
+			other: '{n} Werte wurden außerhalb der Seiten gefunden (Dokumenteigenschaften oder ein Anhang); die Liste zeigt sie.'
+		}),
+	pageImage: ({ page, pages }) => `Seite ${page} von ${pages}, wie das Dokument sie zeigt`,
+	pageOf: ({ page, pages }) => `${page} / ${pages}`,
+	viewPages: () => 'Seiten',
+	viewText: () => 'Extrahierter Text',
+	addedByYou: () => 'Von dir entfernt',
+	addedRemoved: ({ count }) => plural(L, count, { one: '{n}-mal in diesem Dokument', other: '{n}-mal in diesem Dokument' }),
+	addedNotFound: () => 'nicht in diesem Dokument',
+	addedCovered: () => 'schon in einem längeren Wert enthalten',
+	addedElsewhere: () => 'Auch in den anderen Dateien',
+	dropAdded: ({ value }) => `${value} aus der Liste entfernen`,
+	termsInviteTitle: () => 'Entfernst du diese oft?',
+	termsInviteBody: () => 'Speichere sie in der verschlüsselten Begriffsliste: Sie werden aus jedem Dokument entfernt, das mit ihr bereinigt wird.',
+	termsInviteSave: ({ count }) => `${count} in der Liste speichern`,
+	termsInviteOpen: () => 'Die gewählte Liste entsperren',
+	showFiles: ({ count }) => `Dateien anzeigen (${count})`,
+	addScopeDocument: () => 'Nur dieses Dokument',
+	addScopeList: () => 'Immer (Begriffsliste)',
+	addScopeLabel: () => 'Wo ein hinzugefügter Wert gilt',
+	termBadge: () => 'Liste',
+	termsRetyped: ({ value }) => `${value}: Typ geändert`,
+	termType: ({ value }) => `Typ von ${value}`,
+	termsOfferTitle: ({ count }) => `Diese ${count} zur Liste hinzufügen?`,
+	termsOfferBody: () => 'Entferne das Häkchen bei gewöhnlichen Wörtern: Die Liste entfernt sie aus jedem Dokument.',
+	termsOfferConfirm: ({ count }) => `${count} hinzufügen`,
+	notNow: () => 'Nicht jetzt',
+	selectionAdd: ({ value }) => `„${value}“ zu den zu entfernenden Werten hinzufügen`,
+	selectionMenu: () => 'Ausgewählter Text',
 	stepsLabel: () => 'Schritte',
 	stepFile: () => 'Datei',
 	stepReview: () => 'Prüfen',
@@ -270,10 +335,15 @@ export const de = {
 		'abdeckt.',
 
 	verificationPassed: () => 'Geprüft',
+	verificationTooShort: ({ count }) =>
+		plural(L, count, {
+			one: '{n} Wert war zu kurz für die Suche und wurde nicht geprüft.',
+			other: '{n} Werte waren zu kurz für die Suche und wurden nicht geprüft.'
+		}),
 	verificationPassedHint: ({ checked }) =>
 		plural(L, checked, {
-			one: 'Die Ausgabe wurde erneut geöffnet und durchsucht: {n} Wert ist weg.',
-			other: 'Die Ausgabe wurde erneut geöffnet und durchsucht: alle {n} Werte sind weg.'
+			one: 'Die Ausgabe wurde erneut geöffnet und durchsucht: Der Wert ist nicht mehr darin.',
+			other: 'Die Ausgabe wurde erneut geöffnet und durchsucht: Keiner der {n} Werte ist mehr darin.'
 		}),
 	leftTitle: ({ count }) =>
 		plural(L, count, {
@@ -360,6 +430,18 @@ export const de = {
 		}),
 	placeholderExample: ({ example }) => `geschrieben als ${example}`,
 
+	role: {
+		'shape-name': () => 'Name einer Form, auf der Seite nicht sichtbar',
+		'alt-text': () => 'Alternativtext',
+		link: () => 'Linkadresse',
+		picture: () => 'Text in einem Bild',
+		'structure-name': () => 'Name in der Dateistruktur'
+	},
+	restoreKind: {
+		'picture-changed': () => 'das Bild mit diesem Wert wurde verändert',
+		'placeholder-survived': () => 'der Platzhalter steht noch im Text',
+		'value-missing': () => 'der Platzhalter ist weg, aber der Wert ist nicht angekommen'
+	},
 	stage: {
 		router: () => 'wähle den Leser',
 		extract: () => 'lese das Dokument',

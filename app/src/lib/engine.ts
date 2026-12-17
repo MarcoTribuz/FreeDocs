@@ -171,6 +171,35 @@ export interface Region {
 	number: number | null;
 }
 
+/**
+ * One typed value's effect on one document. `removed` is how many occurrences
+ * it will replace; `present` false means the text does not contain it at all,
+ * so 0 with `present` true means a longer value or a kept span covers it.
+ * `first` is the engine's own offset (code points) of the first one.
+ */
+export interface RemovalUse {
+	value: string;
+	removed: number;
+	first: number | null;
+	present: boolean;
+}
+
+/** A term-list entry that matched here. Absent entries are named nowhere. */
+export interface TermFound {
+	value: string;
+	entity: string;
+	removed: number;
+	/** Engine offset (code points) of the first occurrence. */
+	first: number;
+}
+
+/** `ANCHOR_ROLES` in `formats/base.py`: closed, so the window translates it. */
+export interface Role {
+	role: string;
+	start: number;
+	end: number;
+}
+
 export interface Part {
 	/** The engine's own name for it: `page:3`, a sheet's part path, a slide. */
 	part: string;
@@ -212,6 +241,24 @@ export interface Inspection {
 	text_end?: number;
 	text_truncated?: boolean;
 	parts?: Part[];
+	/**
+	 * Stretches of the text that are not words on the page: a shape's name, alt
+	 * text, a link's address, text read out of a picture. Code points, like
+	 * `parts`. Absent from an older engine; body text is never listed.
+	 */
+	roles?: Role[];
+	/**
+	 * Aligned with `warnings`: for one that names a list of parts, the same
+	 * sentence without the list (written by the engine) and the list. Null for
+	 * the rest; absent from an older engine.
+	 */
+	warning_parts?: ({ brief: string; parts: string[] } | null)[];
+	/** What each value the person typed did here. Values: never logged. */
+	removals?: RemovalUse[];
+	/** Term-list entries that removed something here, by their own spelling. */
+	terms_found?: TermFound[];
+	/** How many pages `render_page` can draw. Present only for a format that has them. */
+	pages?: number;
 	/** Present only when the term list was used. See `TermsUse`. */
 	terms?: TermsUse;
 }
@@ -808,6 +855,68 @@ export function reviewModels(host: string): Promise<{ host: string; models: stri
 
 export function inspect(path: string, options: ScrubOptions = {}): Promise<Inspection> {
 	return request<Inspection>('inspect', toParams({ path }, options));
+}
+
+/** One rewritten finding: its span in the engine's code points, and its label. */
+export interface PlannedPlaceholder {
+	start: number;
+	end: number;
+	placeholder: string;
+}
+
+/**
+ * What each finding would become, written nowhere.
+ *
+ * The "as the model will read it" view asks this rather than composing a
+ * placeholder: numbering one is a rule, and the window holds none. Takes
+ * `inspect`'s parameters and answers with spans, not row indexes, so a reply
+ * for an inspection already replaced matches nothing rather than the wrong row.
+ */
+export function preview(
+	path: string,
+	options: ScrubOptions = {}
+): Promise<{ path: string; placeholders: PlannedPlaceholder[] }> {
+	return request('preview', toParams({ path }, options));
+}
+
+/** One PDF page as the engine draws it, and where each asked-for span sits. */
+export interface RenderedPage {
+	path: string;
+	page: number;
+	pages: number;
+	/** The page's own size, in points: the rectangles are in the same units. */
+	width: number;
+	height: number;
+	/** Base64 PNG of the unredacted page. Memory only: never a file, never a log. */
+	png: string;
+	/** One list per span sent, in order: one rectangle per line it covers. */
+	rects: [number, number, number, number][][];
+	/** The page's text, one run per entry with its box, for a selectable layer. */
+	text?: [number, number, number, number, string][];
+}
+
+/**
+ * Draw one page of a PDF, and outline the given spans on it.
+ *
+ * The spans are the findings' **engine** offsets, sent back as received, so the
+ * rectangles are the ones the scrub will redact. Never a rendering offset.
+ */
+export function renderPage(
+	path: string,
+	page: number,
+	spans: [number, number][],
+	scale: number,
+	options: ScrubOptions = {}
+): Promise<RenderedPage> {
+	return request('render_page', toParams({ path, page, spans, scale }, options));
+}
+
+/** `preview` over pasted text. */
+export function previewText(
+	text: string,
+	options: ScrubOptions = {}
+): Promise<{ path: string; placeholders: PlannedPlaceholder[] }> {
+	return request('preview_text', toParams({ text }, options));
 }
 
 export function scrub(

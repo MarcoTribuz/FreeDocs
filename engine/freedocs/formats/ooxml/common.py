@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 from urllib.parse import quote
 
 from ...core.stream import AnchorEdit, TextStreamBuilder, apply_anchor_edits
@@ -62,6 +63,88 @@ def add_attribute(
         return
     builder.add(value, part=part, locator=AttributeLocator(element, attribute, sanitise))
     builder.add_filler(separator)
+
+
+@runtime_checkable
+class ValueLocator(Protocol):
+    """An anchor that reads and writes its own value instead of an element's text.
+
+    For values whose container has rules of its own: an attribute, a number
+    slot, a spreadsheet cell whose type changes with what is written into it.
+    """
+
+    def read(self) -> str: ...
+
+    def write(self, value: str) -> None: ...
+
+
+#: Shortest number anchored as possibly-confidential, in a cell or a chart's
+#: cache. An AHV number is 13 digits, a partita IVA 11, a codice fiscale is text;
+#: invoice totals and quantities are shorter than this in any realistic sheet.
+MIN_NUMERIC_LENGTH = 9
+
+#: What a numeric slot holds once its value was removed. A placeholder cannot go
+#: there: the schema types the slot as a number.
+REMOVED_NUMBER = "0"
+
+_WHOLE_NUMBER = re.compile(r"-?\d+")
+
+
+@dataclass(frozen=True)
+class NumberLocator:
+    """An anchor on an element whose text the schema says is a number.
+
+    A chart's ``c:numCache`` keeps a copy of the plotted values, typed
+    ``xsd:double``. A placeholder written there gave a Word document that
+    opened with "Word experienced an error trying to open the file": every
+    part well-formed, and 39 cached values reading ``[PHONE_1]``,
+    ``[CARD_1]`` and ``[NATIONAL_ID_1]``. So a removed value becomes
+    ``REMOVED_NUMBER`` - the number is gone, which is what stage 6 checks,
+    and the chart draws a zero where it stood. The handler says so with a
+    warning, because a zero in a chart reads as data.
+    """
+
+    element: object
+
+    def read(self) -> str:
+        return self.element.text or ""  # type: ignore[attr-defined]
+
+    def write(self, value: str) -> None:
+        try:
+            float(value)
+        except ValueError:
+            value = REMOVED_NUMBER
+        self.element.text = value  # type: ignore[attr-defined]
+
+
+def is_identifier_shaped(text: str) -> bool:
+    """Could this number be an identifier rather than a measurement?
+
+    Only a whole number of ``MIN_NUMERIC_LENGTH`` digits or more. A decimal is
+    the result of a calculation: a chart of percentages caches
+    ``0.47058823529411764``, and seventeen digits after the point pass a phone
+    plan, a Luhn check or a national-ID checksum often enough that one real
+    report lost 39 of them. No identifier this tool covers is written with a
+    decimal point.
+    """
+    text = text.strip()
+    return bool(_WHOLE_NUMBER.fullmatch(text)) and len(text.lstrip("-")) >= MIN_NUMERIC_LENGTH
+
+
+def warn_zeroed_numbers(warn: Callable[[str], None], edits: Iterable[AnchorEdit]) -> None:
+    """Say how many chart values became ``REMOVED_NUMBER``, never which.
+
+    A count and nothing else: the value is the identifier that was removed.
+    """
+    zeroed = {
+        id(edit.anchor.locator) for edit in edits if isinstance(edit.anchor.locator, NumberLocator)
+    }
+    if zeroed:
+        warn(
+            f"{len(zeroed)} chart value(s) matched a removed value and were set to "
+            f"{REMOVED_NUMBER}, because a chart's numbers cannot hold a placeholder; "
+            "the chart will draw them as zero"
+        )
 
 
 #: Characters RFC 3986 allows in a URI as written. Anything else - ``[`` and
@@ -140,7 +223,7 @@ def apply_ooxml_edits(package: OoxmlPackage, edits: Iterable[AnchorEdit]) -> Non
     for element_edits in grouped.values():
         locator = element_edits[0].anchor.locator
         part = element_edits[0].part
-        if isinstance(locator, AttributeLocator):
+        if isinstance(locator, ValueLocator):
             original = locator.read()
             replaced = apply_anchor_edits(original, element_edits)
             if replaced != original:
@@ -175,6 +258,7 @@ def preserve_space(element: object, text: str) -> None:
 DRAWING_TEXT_TAG = f"{{{NS['a']}}}t"
 DRAWING_PARAGRAPH_TAG = f"{{{NS['a']}}}p"
 CHART_VALUE_TAG = f"{{{NS['c']}}}v"
+CHART_NUMBER_CACHE_TAG = f"{{{NS['c']}}}numCache"
 
 #: The non-visual properties of a drawing, by local name. Word writes ``wp:docPr``
 #: around a picture and ``pic:cNvPr`` inside it; Excel writes ``xdr:cNvPr``; a
@@ -206,6 +290,13 @@ def add_drawing_properties(builder: TextStreamBuilder, element: object, *, part:
         add_attribute(builder, element, attribute, part=part)
 
 
+def in_number_cache(element: object) -> bool:
+    """Is this ``c:v`` a cached number (``c:numCache/c:pt/c:v``) rather than a label?"""
+    point = element.getparent()  # type: ignore[attr-defined]
+    cache = point.getparent() if point is not None else None
+    return cache is not None and cache.tag == CHART_NUMBER_CACHE_TAG
+
+
 def add_drawingml_parts(
     package: OoxmlPackage, builder: TextStreamBuilder, prefixes: Iterable[str]
 ) -> None:
@@ -229,7 +320,14 @@ def add_drawingml_parts(
                 if tag == DRAWING_TEXT_TAG:
                     builder.add(element.text or "", part=part, locator=element)
                 elif tag == CHART_VALUE_TAG:
-                    if element.text:
+                    if in_number_cache(element):
+                        # A plotted value, not a label: anchored only when it
+                        # could be an identifier, and never given a placeholder.
+                        if element.text and is_identifier_shaped(element.text):
+                            builder.add_filler("\n")
+                            builder.add(element.text, part=part, locator=NumberLocator(element))
+                            builder.add_filler("\n")
+                    elif element.text:
                         # A boundary on both sides: a chart's title is a run of
                         # text with no paragraph after it, and the first cached
                         # label would otherwise continue it - an IBAN in the title

@@ -18,7 +18,7 @@ import pytest
 
 from freedocs.core.findings import EntityType, Finding, Layer, Span
 from freedocs.detect.registry import DetectorRegistry
-from freedocs.formats.base import HIDDEN_KINDS, REGION_KINDS, HiddenItem, Region
+from freedocs.formats.base import ANCHOR_ROLES, HIDDEN_KINDS, REGION_KINDS, HiddenItem, Region
 from freedocs.formats.ooxml.regions import ooxml_region
 from freedocs.formats.pdf import PdfTextHandler
 from freedocs.formats.plaintext import PlainTextHandler
@@ -86,6 +86,7 @@ def test_every_kind_and_region_has_words_in_every_window_language(locale: str):
     catalogue = (APP_I18N / f"{locale}.ts").read_text(encoding="utf-8")
     assert _keys(catalogue, "hiddenKind") == HIDDEN_KINDS, locale
     assert _keys(catalogue, "region") == REGION_KINDS, locale
+    assert _keys(catalogue, "role") == ANCHOR_ROLES, locale
 
 
 def _keys(catalogue: str, block: str) -> set[str]:

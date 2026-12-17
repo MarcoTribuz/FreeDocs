@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		addFromSidebar,
 		addTerm,
 		armExport,
 		cancelNewTerms,
@@ -10,12 +11,14 @@
 		lockTerms,
 		passphraseMinimum,
 		pickNewTermsFile,
+		retypeTerm,
 		pickTermsFile,
 		refreshTerms,
 		rekeyBlocker,
 		rekeyTerms,
 		removeTerm,
 		session,
+		setAddScope,
 		setTermsUse,
 		startRekey,
 		termsAvailable,
@@ -23,11 +26,14 @@
 		unlockTerms
 	} from '$lib/app.svelte';
 	import { basename } from '$lib/format';
+	import type { TermFound } from '$lib/engine';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import Select from '$lib/components/Select.svelte';
+	import TermTypeSelect from '$lib/components/TermTypeSelect.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 
 	/**
@@ -45,7 +51,33 @@
 	 * where its effect is visible.
 	 */
 
+	interface Props {
+		/**
+		 * The review's sidebar copy: unlock, the toggle and the entries, with
+		 * the entries found in this document marked and walkable. Import,
+		 * passphrase change and export stay in the run options, and the add field
+		 * is the sidebar's own, which already says where a value goes.
+		 */
+		compact?: boolean;
+		/** Entries that matched in the document on screen. */
+		found?: TermFound[];
+		/** Show the first occurrence of an entry found here. */
+		onjump?: (term: TermFound) => void;
+		/** The document on screen, for a value added to it alone. */
+		path?: string;
+	}
+	let { compact = false, found = [], onjump, path }: Props = $props();
 	const m = $derived(i18n.m);
+	const scopes = $derived([
+		{ value: 'document' as const, label: m.addScopeDocument() },
+		{ value: 'list' as const, label: m.addScopeList() }
+	]);
+	function add(): void {
+		if (compact && path) void addFromSidebar(path);
+		else void addTerm();
+	}
+	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
+
 
 	const available = $derived(termsAvailable());
 	const blocker = $derived(termsBlocker());
@@ -81,10 +113,6 @@
 				: undefined
 	);
 
-	function entityLabel(name: string): string {
-		return name === 'OTHER' ? m.termsEntityUnspecified() : (m.entity[name]?.() ?? name);
-	}
-
 	/** A search asks the engine again; a keystroke per request is fine at 10 000 entries. */
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	function search(): void {
@@ -93,12 +121,14 @@
 	}
 </script>
 
+<!-- An id so the review's invite can open the run options right here. -->
+<div id={compact ? undefined : 'term-list'} tabindex="-1" class="anchor">
 <Card padding="tight">
 	{#snippet header()}
 		<h3>{m.termsTitle()}</h3>
 	{/snippet}
 
-	<p class="hint">{m.termsHint()}</p>
+	{#if !compact}<p class="hint">{m.termsHint()}</p>{/if}
 
 	{#if !available}
 		<!-- Disabled rather than offered and refused. The engine's sentence says
@@ -177,12 +207,24 @@
 			<span>{m.termsUse()}</span>
 		</label>
 
-		<div class="add">
+		{#if compact && path}
+			<!-- The sidebar's only add field once a list is open: where the value
+			     goes is the remembered switch, see `session.addScope`. -->
+			<SegmentedControl
+				size="sm"
+				fill
+				label={m.addScopeLabel()}
+				options={scopes}
+				value={session.addScope}
+				onchange={setAddScope}
+			/>
+		{/if}
+		<div class="add" id={compact ? 'term-add' : undefined}>
 			<TextField
-				label={m.termsNewValue()}
+				label={compact ? m.addValueLabel() : m.termsNewValue()}
 				bind:value={session.termsNewValue}
 				maxlength={session.caps?.term_max_characters}
-				onEnter={addTerm}
+				onEnter={add}
 			/>
 			<Select label={m.termsEntity()} bind:value={session.termsNewEntity} options={entityOptions} />
 			<Button
@@ -190,7 +232,7 @@
 				icon="plus"
 				loading={session.termsBusy}
 				disabled={session.termsNewValue.trim().length < (session.caps?.term_min_characters ?? 1)}
-				onclick={addTerm}
+				onclick={add}
 			>
 				{m.termsAdd()}
 			</Button>
@@ -204,11 +246,24 @@
 		/>
 
 		{#if session.termsShown.length}
-			<ul class="terms">
+			<ul class="terms" class:stacked={compact}>
 				{#each session.termsShown as term (term.value)}
+					{@const here = foundBy.get(term.value)}
 					<li>
-						<code>{term.value}</code>
-						<span class="entity">{entityLabel(term.entity)}</span>
+						{#if here && onjump}
+							<button type="button" class="found" onclick={() => onjump(here)}>
+								<code>{term.value}</code>
+								<span class="count">{m.addedRemoved({ count: here.removed })}</span>
+							</button>
+						{:else}
+							<code>{term.value}</code>
+						{/if}
+						<TermTypeSelect
+							value={term.entity}
+							of={term.value}
+							disabled={session.termsBusy}
+							onchange={(entity) => retypeTerm(term.value, entity)}
+						/>
 						<Button
 							variant="ghost"
 							size="sm"
@@ -224,6 +279,7 @@
 			<p class="hint">{session.termsQuery.trim() ? m.termsNoMatch() : m.termsEmpty()}</p>
 		{/if}
 
+		{#if !compact}
 		<div class="row">
 			<Button variant="secondary" disabled={session.termsBusy} onclick={importTerms}>
 				{m.termsImport()}
@@ -306,6 +362,7 @@
 				<p class="mono path">{session.termsExported.output}</p>
 			</Callout>
 		{/if}
+		{/if}
 	{/if}
 
 	{#if session.termsProblem}
@@ -314,14 +371,65 @@
 		</Callout>
 	{/if}
 </Card>
+</div>
 
 <style>
-	.hint {
-		font-size: var(--text-sm);
+	.found {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.found:hover code {
+		text-decoration: underline;
+	}
+	.found .count {
+		font-size: var(--text-xs);
 		color: var(--text-2);
+	}
+	.found {
+		flex: 1;
+	}
+	.found .count {
+		color: var(--accent-text, var(--accent));
+	}
+	/* In the sidebar a row is too narrow for value, type and x on one line:
+	   the value and its x on top, the type under the value. */
+	.stacked li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+		column-gap: var(--space-1);
+		row-gap: 2px;
+		padding: var(--space-2) 0;
+	}
+	.stacked li > :global(.type) {
+		grid-column: 1;
+		grid-row: 2;
+		justify-self: start;
+		margin-left: calc(-1 * var(--space-1));
+	}
+	.stacked li > :global(button:last-child) {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.stacked code {
+		overflow-wrap: break-word;
+		word-break: normal;
+	}
+	.anchor:focus {
+		outline: none;
+	}
+	.hint {
 		margin-bottom: var(--space-3);
 	}
-
 	.row {
 		display: flex;
 		align-items: center;
@@ -394,10 +502,6 @@
 		font-size: var(--text-sm);
 	}
 
-	.entity {
-		font-size: var(--text-xs);
-		color: var(--text-2);
-	}
 
 	.error {
 		font-size: var(--text-sm);

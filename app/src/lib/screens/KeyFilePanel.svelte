@@ -109,11 +109,8 @@
 
 <style>
 	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-2);
 		margin-bottom: var(--space-3);
 	}
-
 	.toggle {
 		display: flex;
 		align-items: center;
