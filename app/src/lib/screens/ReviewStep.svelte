@@ -210,6 +210,13 @@
 			<h3>{m.valuesFound()}</h3>
 			{@render filters('list')}
 		</aside>
+	{:else if inspection}
+		<!-- Kept with nothing in it: without the column the grid moves the page
+		     into the first one and the window reads as broken. -->
+		<aside class="groups">
+			<h3>{m.valuesFound()}</h3>
+			<p class="none">{m.nothingMatched()}</p>
+		</aside>
 	{:else if reading}
 		<aside class="groups" aria-hidden="true">
 			<h3>{m.valuesFound()}</h3>
@@ -598,6 +605,11 @@
 		overflow: auto;
 		padding: var(--space-4) var(--space-3);
 		border-right: 1px solid var(--border);
+	}
+	.none {
+		margin: 0 var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--text-3);
 	}
 	.groups h3 {
 		margin: 0 var(--space-2) var(--space-2);
