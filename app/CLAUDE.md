@@ -441,6 +441,8 @@ real document failed. The smoke test now inspects a sentence with a name in it a
 demands a `PERSON` finding. Anything imported inside a function needs
 `collect_submodules` in the spec; PyInstaller cannot see call-time imports.
 
+**`tauri build` refuses Tauri crates and `@tauri-apps/*` packages a minor apart, and `tauri dev` does not check.** Dependabot moves the cargo and npm groups separately, so after a `tauri-safe` bump `Cargo.lock` was on `tauri` 2.13 and `tauri-plugin-dialog` 2.9 while npm held 2.12 and 2.8: the window ran fine in development and all three bundle jobs of the 2.0.0 release failed. Align the npm packages in the same branch as the crate bump, and dispatch `app.yml` before tagging.
+
 **`CI=true` is required for `tauri build`.** The `.dmg` step runs AppleScript to
 arrange icons in a Finder window; without Finder automation permission it fails
 with `AppleEvent timed out (-1712)` after minutes of bundling. Tauri passes
