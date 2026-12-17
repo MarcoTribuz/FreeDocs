@@ -292,7 +292,7 @@
 			{#if !path}
 				<EmptyState icon="file-text" title={m.stepReviewLocked()} level={3} />
 			{:else if reading}
-				<ReadingSheet stage={session.stage} />
+				<ReadingSheet stage={session.stage} format={/\.([a-z0-9]{1,5})$/i.exec(path)?.[1] ?? null} />
 			{:else if inspection}
 				{#if inspection.warnings.length}
 					<!-- Quoted in English, each in its own lang="en" paragraph so the
