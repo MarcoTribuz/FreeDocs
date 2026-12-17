@@ -55,7 +55,7 @@ hostile ; [SECURITY.md](SECURITY.md) dit exactement jusqu'où cela va.
   <img src="docs/images/result.png" alt="L'étape Result : douze valeurs retirées, les parties cachées supprimées et la ligne de vérification confirmant que la sortie a été rouverte et fouillée" width="900">
 </p>
 
-<p align="center"><sub><b>Result.</b> Ce qui est parti, quelles parties cachées ont été supprimées, et la ligne qui compte : la sortie a été rouverte et fouillée, et les douze valeurs ont disparu. Le chemin de sortie est masqué sur cette capture — une capture non retouchée publierait un nom d'utilisateur, soit exactement le genre de chose que cet outil existe pour retirer. Rien d'autre n'est modifié.</sub></p>
+<p align="center"><sub><b>Result.</b> Ce qui est parti, quelles parties cachées ont été supprimées, et la ligne qui compte : la sortie a été rouverte et fouillée, et les douze valeurs ont disparu. Le dossier du chemin de sortie est masqué sur cette capture, le nom du fichier est celui qui a été écrit — une capture non retouchée publierait un nom d'utilisateur, soit exactement le genre de chose que cet outil existe pour retirer. Rien d'autre n'est modifié.</sub></p>
 
 ## En trente secondes
 

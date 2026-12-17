@@ -51,7 +51,7 @@ air-gapped laptop. That stops the accidental call, not hostile code;
   <img src="docs/images/result.png" alt="The Result step: twelve values removed, the hidden parts that were dropped, and the verification line confirming the output was re-opened and searched" width="900">
 </p>
 
-<p align="center"><sub><b>Result.</b> What went, which hidden parts were dropped, and the line that matters: the output was re-opened and searched, and all twelve values are gone. The output path is painted over in this screenshot — an unretouched one would publish a username, which is the class of thing this tool exists to remove. Nothing else is edited.</sub></p>
+<p align="center"><sub><b>Result.</b> What went, which hidden parts were dropped, and the line that matters: the output was re-opened and searched, and all twelve values are gone. The folder in the output path is painted over in this screenshot, and the file name is left as written — an unretouched one would publish a username, which is the class of thing this tool exists to remove. Nothing else is edited.</sub></p>
 
 ## The 30-second version
 
