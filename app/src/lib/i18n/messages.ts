@@ -127,6 +127,10 @@ export interface Messages {
 	progressFile(a: { file: string; index: number; total: number }): string;
 	/** Stage names: enumerable on the wire, so translated rather than quoted. */
 	stage: Record<string, () => string>;
+	/** `Unrestored.kind` in restore.py: a closed set of three, so it gets words. */
+	restoreKind: Record<string, () => string>;
+	/** `ANCHOR_ROLES` in formats/base.py: what a stretch is when it is not the page. */
+	role: Record<string, () => string>;
 	stageOf(a: { name: string; index: number; count: number }): string;
 	stagePages(a: { done: number; of: number }): string;
 
@@ -171,7 +175,11 @@ export interface Messages {
 
 	// ---- the result ---------------------------------------------------------
 	resultTitle(): string;
-	removedAndFlagged(a: { removed: number; flagged: number }): string;
+	resultVerified(a: { files: number }): string;
+	resultRefused(a: { count: number }): string;
+	removeAndRescrub(a: { count: number }): string;
+	caveatsTitle(): string;
+	removedAndFlagged(a: { removed: number; flagged: number; distinct?: number }): string;
 	hiddenRemovedTitle(): string;
 	/** The same list before the scrub, so the preview is not silent about it. */
 	hiddenPendingTitle(): string;
@@ -202,6 +210,48 @@ export interface Messages {
 	errorInFile(a: { file: string; message: string }): string;
 
 	// ---- the three steps ----------------------------------------------------
+	settings(): string;
+	filePosition(a: { index: number; total: number }): string;
+	stepPosition(a: { position: number; total: number }): string;
+	runOptions(): string;
+	runOptionsShort(): string;
+	viewOriginal(): string;
+	viewAsModel(): string;
+	valuesFound(): string;
+	closeDetail(): string;
+	moreTypes(a: { count: number }): string;
+	fewerTypes(): string;
+	chooseFiles(): string;
+	filesCleared(a: { count: number }): string;
+	undo(): string;
+	offPage(a: { count: number }): string;
+	pageImage(a: { page: number; pages: number }): string;
+	pageOf(a: { page: number; pages: number }): string;
+	viewPages(): string;
+	viewText(): string;
+	addedByYou(): string;
+	addedRemoved(a: { count: number }): string;
+	addedNotFound(): string;
+	addedCovered(): string;
+	addedElsewhere(): string;
+	dropAdded(a: { value: string }): string;
+	termsInviteTitle(): string;
+	termsInviteBody(): string;
+	termsInviteSave(a: { count: number }): string;
+	termsInviteOpen(): string;
+	showFiles(a: { count: number }): string;
+	addScopeDocument(): string;
+	addScopeList(): string;
+	addScopeLabel(): string;
+	termBadge(): string;
+	termsRetyped(a: { value: string }): string;
+	termType(a: { value: string }): string;
+	termsOfferTitle(a: { count: number }): string;
+	termsOfferBody(): string;
+	termsOfferConfirm(a: { count: number }): string;
+	notNow(): string;
+	selectionAdd(a: { value: string }): string;
+	selectionMenu(): string;
 	stepsLabel(): string;
 	stepFile(): string;
 	stepReview(): string;
@@ -332,6 +382,7 @@ export interface Messages {
 	// ---- the result --------------------------------------------------------
 	verificationPassed(): string;
 	verificationPassedHint(a: { checked: number }): string;
+	verificationTooShort(a: { count: number }): string;
 	/**
 	 * Verification found values still in the output. On a refused file nothing was
 	 * written; on a file written anyway the badge replaces "Verified".

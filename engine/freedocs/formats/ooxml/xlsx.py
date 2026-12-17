@@ -31,32 +31,32 @@ would turn the ledger into placeholders.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from ...core.errors import MalformedDocument
-from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
+from ...core.stream import Anchor, AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
+    MIN_NUMERIC_LENGTH,
     AttributeLocator,
     add_attribute,
     add_drawingml_parts,
     add_relationship_targets,
     apply_ooxml_edits,
+    preserve_space,
+    warn_zeroed_numbers,
 )
 from .docprops import unextracted_properties_text
 from .media import MediaText, picture_ranges, scrub_image_metadata
 from .nested import EmbeddedPackages
 from .regions import ooxml_region, ordered_parts
+from .roles import ooxml_anchor_role
 from .xlsx_hidden import scrub_xlsx_hidden
-from .zip_part import NS, OoxmlPackage, qn
+from .zip_part import NS, OoxmlPackage, lxml_etree, qn
 
 WORKBOOK = "xl/workbook.xml"
 SHARED_STRINGS = "xl/sharedStrings.xml"
-
-#: Shortest numeric cell value anchored as possibly-confidential. An AHV number
-#: is 13 digits, a partita IVA 11, a codice fiscale is text; invoice totals and
-#: quantities are shorter than this in any realistic sheet.
-MIN_NUMERIC_LENGTH = 9
 
 #: ``<t>`` in the spreadsheet namespace covers shared strings, inline strings and
 #: comment text. ``<f>`` is a formula's source, which can hold string literals.
@@ -85,6 +85,49 @@ def sanitise_name(value: str) -> str:
     """Make a redacted value legal as an Excel sheet or table name."""
     cleaned = value.translate(ILLEGAL_NAME_CHARS).strip("'")[:MAX_NAME_LENGTH]
     return cleaned or "_"
+
+
+@dataclass(frozen=True)
+class CellValueLocator:
+    """A cell's ``<v>``, whose type has to change when a placeholder replaces a number.
+
+    A cell without ``t`` or with ``t="n"`` is a number, and ``[TAX_ID_1]``
+    written into its ``<v>`` gave a workbook that neither Excel nor openpyxl
+    would read. Unlike a chart's cache a cell can hold text, so the
+    placeholder stays and the cell becomes text: a formula's cached result
+    becomes ``t="str"``, a plain value an inline string. An external link's
+    cache has no inline strings (``inline=False``) and takes ``t="str"``.
+    A number written back - a restore - leaves the cell as it was.
+    """
+
+    cell: object
+    value: object
+    inline: bool = True
+
+    def read(self) -> str:
+        return self.value.text or ""  # type: ignore[attr-defined]
+
+    def write(self, value: str) -> None:
+        cell, element = self.cell, self.value
+        try:
+            float(value)
+        except ValueError:
+            pass
+        else:
+            element.text = value  # type: ignore[attr-defined]
+            return
+        has_formula = cell.find(FORMULA_TAG) is not None  # type: ignore[attr-defined]
+        if has_formula or not self.inline:
+            cell.set("t", "str")  # type: ignore[attr-defined]
+            element.text = value  # type: ignore[attr-defined]
+            return
+        cell.set("t", "inlineStr")  # type: ignore[attr-defined]
+        cell.remove(element)  # type: ignore[attr-defined]
+        etree = lxml_etree()
+        inline = etree.SubElement(cell, qn("s:is"))
+        text = etree.SubElement(inline, TEXT_TAG)
+        text.text = value
+        preserve_space(text, value)
 
 
 def _is_attribute(edit: AnchorEdit) -> bool:
@@ -174,10 +217,15 @@ class XlsxHandler(FormatHandler):
             elif element.tag == FORMULA_TAG:
                 builder.add(element.text or "", part=part, locator=element)
             elif element.tag == VALUE_TAG:
-                self._add_value(builder, element, cell_type, part)
+                self._add_value(builder, cell, element, cell_type, part)
 
     def _add_value(
-        self, builder: TextStreamBuilder, element: object, cell_type: str | None, part: str
+        self,
+        builder: TextStreamBuilder,
+        cell: object,
+        element: object,
+        cell_type: str | None,
+        part: str,
     ) -> None:
         text = element.text or ""  # type: ignore[attr-defined]
         if not text:
@@ -186,9 +234,10 @@ class XlsxHandler(FormatHandler):
             # An index into the string table, not text. Redacting "42" here would
             # repoint the cell at an unrelated string.
             return
-        if cell_type not in TEXT_CELL_TYPES and len(text) < MIN_NUMERIC_LENGTH:
-            return
-        builder.add(text, part=part, locator=element)
+        if cell_type in TEXT_CELL_TYPES:
+            builder.add(text, part=part, locator=element)
+        elif len(text) >= MIN_NUMERIC_LENGTH:
+            builder.add(text, part=part, locator=CellValueLocator(cell, element))
 
     def _add_workbook_names(self, builder: TextStreamBuilder) -> None:
         """Sheet names and defined names.
@@ -255,7 +304,8 @@ class XlsxHandler(FormatHandler):
                 add_attribute(builder, element, "val", part=part)
             for element in tree.iter(VALUE_TAG):
                 if element.text:
-                    builder.add(element.text, part=part, locator=element)
+                    locator = CellValueLocator(element.getparent(), element, inline=False)
+                    builder.add(element.text, part=part, locator=locator)
                     # A newline, not a tab: these are a flat list of cached
                     # values, not a row. Joining them with a tab let the model
                     # read two adjacent amounts as one credit card number.
@@ -266,6 +316,9 @@ class XlsxHandler(FormatHandler):
 
     def verification_extras(self, stream: TextStream) -> str:
         return unextracted_properties_text(self.package, stream.anchors)
+
+    def anchor_role(self, anchor: Anchor) -> str | None:
+        return ooxml_anchor_role(anchor)
 
     def region_of(self, part: str) -> Region:
         region = ooxml_region(part)
@@ -287,6 +340,7 @@ class XlsxHandler(FormatHandler):
         anchored = {
             edit.anchor.locator.read(): edit.anchor.locator for edit in edits if _is_attribute(edit)
         }
+        warn_zeroed_numbers(self.warn, edits)
         apply_ooxml_edits(self.package, self.media.write_back(edits))
         self.redacted_pictures = list(self.media.redacted)
         renamed = self._renamed_entities(anchored)

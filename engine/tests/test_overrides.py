@@ -256,3 +256,46 @@ class TestScoping:
         )
         assert override.keep[0].path == "/a.txt"
         assert override.remove[0].path == "/a.txt"
+
+
+def test_a_typed_value_reports_what_it_removed_and_where():
+    text = "Acme SA firma. ACME SA paga. Nessun Rossi qui."
+    override = Override(
+        remove=(
+            RemovedValue(value="Acme SA"),
+            RemovedValue(value="Bianchi"),
+        )
+    )
+    findings = override.apply(text, [])
+    uses = {use.value: use for use in override.removal_use(text, findings)}
+    assert uses["Acme SA"].removed == 2
+    assert uses["Acme SA"].first == 0
+    assert uses["Acme SA"].present
+    assert uses["Bianchi"].removed == 0
+    assert not uses["Bianchi"].present
+
+
+def test_a_value_inside_a_longer_one_is_present_and_removes_nothing():
+    text = "Acme Corp firma."
+    override = Override(remove=(RemovedValue(value="Acme"), RemovedValue(value="Acme Corp")))
+    uses = {u.value: u for u in override.removal_use(text, override.apply(text, []))}
+    assert uses["Acme Corp"].removed == 1
+    assert uses["Acme"].removed == 0 and uses["Acme"].present
+
+
+def test_a_matched_term_is_named_by_its_own_spelling_and_an_absent_one_is_not():
+    from freedocs.core.overrides import TERMS_DETECTOR
+
+    text = "Contratto ACME SA, firmato."
+    override = Override(
+        remove=(
+            RemovedValue(value="Acme SA", entity=EntityType.ORGANISATION, detector=TERMS_DETECTOR),
+            RemovedValue(value="Cliente Assente", detector=TERMS_DETECTOR),
+        )
+    )
+    found = override.terms_found(override.apply(text, []))
+    assert [(t.value, t.entity, t.removed, t.first) for t in found] == [
+        ("Acme SA", "ORGANISATION", 1, text.index("ACME"))
+    ]
+    # A typed value is not a term, and the absent entry is named nowhere.
+    assert override.removal_use(text, override.apply(text, [])) == []

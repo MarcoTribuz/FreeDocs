@@ -45,10 +45,7 @@
 <style>
 	.hint {
 		margin: var(--space-1) 0 var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--text-2);
 	}
-
 	ul {
 		list-style: none;
 		margin: 0;

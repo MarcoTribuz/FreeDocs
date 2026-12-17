@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
 	import type { Block } from '$lib/highlight';
-	import { nextFinding } from '$lib/highlight';
+	import { nextFinding, tidy } from '$lib/highlight';
+	import { reviewKey } from '$lib/keys';
 	import { isMine, session, toggleDecision } from '$lib/app.svelte';
+	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
 	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -15,9 +17,15 @@
 		inspection: Inspection;
 		/** Focus the "also remove" field. Owned by the parent, which renders it. */
 		focusAddValue: () => void;
+		/**
+		 * The engine's planned placeholder per finding, by index, for the "as the
+		 * model will read it" view; null shows the values themselves. A finding
+		 * with no placeholder (kept, excused) is shown as it stands either way.
+		 */
+		placeholders?: (string | null)[] | null;
 	}
 
-	let { path, inspection, focusAddValue }: Props = $props();
+	let { path, inspection, focusAddValue, placeholders = null }: Props = $props();
 
 	const m = $derived(i18n.m);
 	const view = $derived(viewFor(path, inspection));
@@ -142,62 +150,47 @@
 	}
 
 	function onKeydown(event: KeyboardEvent) {
-		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		const target = event.target as HTMLElement | null;
-		if (
-			target &&
-			(target.tagName === 'INPUT' ||
-				target.tagName === 'TEXTAREA' ||
-				target.tagName === 'SELECT' ||
-				target.isContentEditable)
-		) {
-			return;
-		}
-
-		switch (event.key) {
-			case 'ArrowDown':
-			case 'ArrowRight':
-			case 'j':
-			case 'n':
-				event.preventDefault();
+		const action = reviewKey(event);
+		if (action === null) return;
+		if (action !== 'clear') event.preventDefault();
+		switch (action) {
+			case 'next':
 				move(1);
 				break;
-			case 'ArrowUp':
-			case 'ArrowLeft':
-			case 'k':
-			case 'p':
-				event.preventDefault();
+			case 'previous':
 				move(-1);
 				break;
-			case 'Home':
-				event.preventDefault();
+			case 'first':
 				choose(inspection.findings.length ? 0 : null);
 				break;
-			case 'End':
-				event.preventDefault();
+			case 'last':
 				choose(inspection.findings.length ? inspection.findings.length - 1 : null);
 				break;
-			// Not `k`, despite the mnemonic: anyone who uses vim will press it for
-			// "previous", and the two would fight. `x` is "cross this one out".
-			case 'x':
-				event.preventDefault();
+			case 'toggle':
 				toggleSelected();
 				break;
-			case 'a':
-				event.preventDefault();
+			case 'add':
 				focusAddValue();
 				break;
-			case 'f':
-				event.preventDefault();
+			case 'fold':
 				review.onlyFindings = !folding(view);
 				break;
-			case 'Escape':
+			case 'clear':
 				choose(null, false);
 				break;
 		}
 	}
 
+	// "Show me" from the list of typed values, or anywhere outside this pane.
+	$effect(() => {
+		const target = review.jump;
+		if (target === null) return;
+		review.jump = null;
+		choose(target);
+	});
+
 	const keysId = $props.id();
+
 </script>
 
 {#if !view.text}
@@ -250,14 +243,21 @@
 				{/if}
 				<p
 					class="block"
+					class:role={!!block.role}
 					data-pinned={pinned.has(block.index) ? 'true' : undefined}
 					style:contain-intrinsic-size={`auto ${Math.max(
 						26,
 						Math.ceil((block.end - block.start) / 90) * 26
 					)}px`}
 				>
+					{#if block.role}
+						<!-- Said in words, because it reads as a line of the page otherwise:
+						     a slide showed "Object 3" between its paragraphs, which was the
+						     shape's name and nowhere on the slide. -->
+						<span class="role-label">{m.role[block.role]?.() ?? block.role}</span>
+					{/if}
 					{#each segmentsOf(view, block) as piece}
-						{#if piece.finding === -1}{piece.text}{:else}
+						{#if piece.finding === -1}{block.role ? piece.text : tidy(piece.text)}{:else}
 							{@const finding = inspection.findings[piece.finding]}
 							{@const kept = keptSpan(piece.finding)}
 							<button
@@ -267,6 +267,7 @@
 								data-action={finding.action}
 								data-kept={kept ? 'true' : undefined}
 								data-mine={isMine(finding) ? 'true' : undefined}
+								data-ph={placeholders?.[piece.finding] ? 'true' : undefined}
 								style:--e-line={`var(--e-${categoryOf(finding.entity)}-line)`}
 								style:--e-tint={`var(--e-${categoryOf(finding.entity)}-tint)`}
 								tabindex={piece.finding === tabbable ? 0 : -1}
@@ -284,7 +285,9 @@
 										action: m.action[finding.action]?.() ?? finding.action,
 										kept
 									})} —
-								</span><mark>{piece.text}</mark>
+								</span>{#if placeholders?.[piece.finding]}<mark class="ph"
+										>{placeholders[piece.finding]}</mark
+									>{:else}<mark>{piece.text}</mark>{/if}
 							</button>
 						{/if}
 					{/each}
@@ -296,6 +299,8 @@
 	<p class="sr-only" id={keysId}>{m.keyboardHelp()}</p>
 {/if}
 
+<SelectionMenu within={container} {path} {inspection} enabled={!placeholders} />
+
 <style>
 	.truncated {
 		margin-bottom: var(--space-3);
@@ -304,7 +309,9 @@
 	}
 
 	.doc {
-		font-family: var(--font-sans);
+		/* The serif is the page's: it is what tells the document from the
+		   controls around it. */
+		font-family: var(--font-serif);
 		font-size: var(--text-doc);
 		line-height: var(--lh-doc);
 		white-space: pre-wrap;
@@ -314,8 +321,6 @@
 	.part {
 		margin: var(--space-4) 0 var(--space-1);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 		white-space: normal;
 	}
@@ -323,6 +328,22 @@
 		margin-top: 0;
 	}
 
+	/* Not the page's words: set apart, quieter, labelled. */
+	.block.role {
+		margin: var(--space-1) 0;
+		padding: 2px var(--space-2);
+		border-left: 2px solid var(--border);
+		color: var(--page-ink-2);
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		white-space: normal;
+	}
+	.role-label {
+		display: block;
+		font-size: var(--text-xs);
+		color: var(--page-ink-2);
+		text-transform: none;
+	}
 	.block {
 		/* Skips layout and paint for what is off screen. Ignored by an older
 		   webview, which then renders correctly and more slowly — never wrongly. */
@@ -359,6 +380,10 @@
 	 * unreadable for anyone colour-blind, which was the previous window's defect.
 	 */
 	.mark {
+		/* A button's text is not selectable in WebKit by default, and a
+		   selection that skips the highlighted words cannot be removed whole. */
+		-webkit-user-select: text;
+		user-select: text;
 		display: inline;
 		padding: 0 1px;
 		border: 0;
@@ -389,6 +414,12 @@
 		text-decoration: line-through;
 		text-decoration-color: var(--text-3);
 	}
+	/* The dashed outline that marks a kept value must not replace the focus ring:
+	   it did, so a kept mark reached by the arrows showed no focus at all. */
+	.mark[data-kept]:focus-visible {
+		outline: 2px solid var(--ring-color);
+		outline-offset: 2px;
+	}
 	.mark[data-mine] {
 		box-shadow: inset 0 -2px 0 var(--accent);
 	}
@@ -400,5 +431,28 @@
 		box-shadow:
 			inset 0 -2px 0 var(--e-line),
 			0 0 0 2px var(--accent);
+	}
+
+	/* A placeholder is drawn as what it is — a label standing where a value was —
+	   in the page's ink with the entity's colour underneath, never as a black
+	   censor bar (assets/brand/README.md says why). White on #14161a is 18:1. */
+	/* The chip is the mark; the tint around it would draw it twice. An attribute
+	   rather than :has(), which the oldest webview this app claims lacks. */
+	.mark[data-ph] {
+		padding: 0;
+		background: none;
+		box-shadow: none;
+	}
+	.mark[data-ph][aria-current='true'] {
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+	mark.ph {
+		padding: 0 0.3em;
+		border-radius: 3px;
+		background: var(--page-ink);
+		color: #ffffff;
+		box-shadow: inset 0 -2px 0 var(--e-line);
+		font-family: var(--font-mono);
+		font-size: 0.82em;
 	}
 </style>

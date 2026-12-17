@@ -37,7 +37,8 @@ carries messages and nothing else.
 
 ### How the window is put together
 
-Three steps — File, Review, Result — on one route, with a rail. One route
+Three steps — File, Review, Result — on one route, under one bar across the top
+(`TopBar.svelte`; it replaced a side rail, which cost a fifth of a 720px window). One route
 because the wizard state is not addressable and a route change would drop the
 in-memory `Inspection`, which cost a PDF extraction to obtain. Reachability is
 **derived, never stored**: a step the user cannot be on cannot be the current
@@ -203,6 +204,30 @@ and **a kept span is always built from the latter**. Sending a rendering offset
 back to Python is the one mistake in this window that would look like nothing at
 all. The old window never met this because it displayed `finding.text` and never
 sliced by offset.
+
+**A PDF is shown as its pages, and the window draws no geometry.**
+`PdfPages.svelte` asks `render_page` for each page as it comes into view and
+sends the findings' **engine** offsets; the engine answers with the picture and
+the rectangles `write_back` will redact. Offered only when `inspection.pages`
+is present — never by reading the format name — and the extracted text stays
+one switch away, because OCR mistakes are seen there. The picture is the
+unredacted page: a blob URL in memory, revoked when the pane goes, which is the
+one reason the CSP gained `img-src 'self' blob:`. The review's keys are
+`lib/keys.ts`, shared by both surfaces so the two cannot drift.
+
+**A selection is a value to add, and the window decides only that it is one.**
+Both surfaces carry selectable text — the extracted text, and on a PDF page an
+invisible layer of the engine's own runs over the picture — and a right-click
+on a selection offers one thing: add it to the values to remove, where the
+sidebar's switch says (`SelectionMenu`, `addSelected`). `lib/selection.ts`
+collapses whitespace and skips a value already being removed; the engine
+matches it and reports what it found. Off in the model's view, where a
+selection would hold placeholders.
+
+**Text that is not the page is labelled.** The engine's `roles` (a shape's
+name, alt text, a link's address, OCR'd picture text) are cut into their own
+blocks by `blocks()` and drawn smaller with their name in words; `tidy` folds
+stacks of empty lines in untouched text only, never inside a mark.
 
 **A finding grows its block rather than being cut by it.** Half a mark is two
 clickable things where the user sees one value, and neither half's offsets

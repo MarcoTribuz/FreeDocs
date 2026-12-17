@@ -33,10 +33,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-full);
-		background: var(--surface);
+		padding: 2px var(--space-2);
+		/* No outline. A bordered pill is what a Chip looks like, and a Chip can be
+		   pressed: a static label drawn the same way invites a click that does
+		   nothing. The tint alone carries the tone. */
+		border: 0;
+		border-radius: var(--radius-1);
+		background: var(--bg-subtle);
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		line-height: var(--lh-xs);
@@ -47,27 +50,23 @@
 	}
 
 	.accent {
-		border-color: var(--accent-border);
 		background: var(--accent-soft);
 		color: var(--accent-text);
 	}
 	.success {
-		border-color: var(--success-border);
 		background: var(--success-soft);
 		color: var(--success-text);
 	}
 	.warn {
-		border-color: var(--warn-border);
 		background: var(--warn-soft);
 		color: var(--warn-text);
 	}
 	.danger {
-		border-color: var(--danger-border);
 		background: var(--danger-soft);
 		color: var(--danger-text);
 	}
 	.entity {
-		border-color: var(--badge-line);
+		box-shadow: inset 0 -2px 0 var(--badge-line);
 		background: var(--badge-tint);
 		color: var(--badge-text);
 	}

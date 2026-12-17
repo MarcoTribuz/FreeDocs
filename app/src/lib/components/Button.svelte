@@ -5,7 +5,7 @@
 	import type { IconName } from './icons';
 
 	interface Props extends HTMLButtonAttributes {
-		variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'link';
+		variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-quiet' | 'link';
 		size?: 'sm' | 'md';
 		/** Shows a busy state without leaving the tab order. See below. */
 		loading?: boolean;
@@ -53,7 +53,13 @@
 		rest.onclick?.(event);
 	}}
 >
-	{#if icon}<Icon name={icon} size={size === 'sm' ? 14 : 16} />{/if}
+	<!-- Visible as well as announced: aria-busy alone told a screen reader the
+	     action was running and showed a sighted user nothing at all. The spinner
+	     replaces the icon rather than joining it, so the width barely moves. -->
+	{#if loading}<span class="spin" aria-hidden="true"></span>{:else if icon}<Icon
+			name={icon}
+			size={size === 'sm' ? 14 : 16}
+		/>{/if}
 	{#if children}{@render children()}{/if}
 </button>
 
@@ -122,6 +128,40 @@
 	.danger {
 		background: var(--danger);
 		color: var(--on-danger);
+	}
+	.danger:hover:not(:disabled):not([aria-disabled='true']) {
+		filter: brightness(0.94);
+	}
+
+	/*
+	 * The risky way out, drawn quieter than the safe one. "Write this file
+	 * anyway" was the only filled button on the refused screen, so the path that
+	 * skips verification had the most visual weight on it.
+	 */
+	.danger-quiet {
+		border-color: var(--danger-text);
+		background: none;
+		color: var(--danger-text);
+	}
+	.danger-quiet:hover:not(:disabled):not([aria-disabled='true']) {
+		background: var(--danger-soft);
+	}
+
+	[aria-busy='true'] {
+		cursor: progress;
+	}
+	.spin {
+		width: 0.9em;
+		height: 0.9em;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		animation: spin 0.7s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	/*

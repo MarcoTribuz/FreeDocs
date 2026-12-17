@@ -1,7 +1,19 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { ORDER, goTo, locateTesseract, session, start, type Step } from '$lib/app.svelte';
+	import {
+		ORDER,
+		goTo,
+		locateTesseract,
+		runScrub,
+		session,
+		start,
+		textKeepBlocker,
+		totalFindings,
+		type Step
+	} from '$lib/app.svelte';
+	import RunOptions from '$lib/screens/RunOptions.svelte';
+	import { revealItemInDir } from '@tauri-apps/plugin-opener';
 	import { reachable as reachableIn } from '$lib/steps';
 	import { NEEDS_OCR } from '$lib/engine';
 	import Button from '$lib/components/Button.svelte';
@@ -11,7 +23,7 @@
 	import { DUR, duration } from '$lib/motion';
 	import Callout from '$lib/components/Callout.svelte';
 	import ProgressBar from '$lib/components/Progress.svelte';
-	import StepRail from '$lib/components/StepRail.svelte';
+	import TopBar from '$lib/components/TopBar.svelte';
 	import FileStep from '$lib/screens/FileStep.svelte';
 	import ResultStep from '$lib/screens/ResultStep.svelte';
 	import RestoreResult from '$lib/screens/RestoreResult.svelte';
@@ -62,6 +74,19 @@
 	);
 
 	const step = $derived<Step>(reachable[session.step] ? session.step : 'file');
+
+	/* A file being read for the first time on the review step shows its stages
+	   on the page it will appear on (ReadingSheet); a bar above it would say
+	   the same thing twice. Every other run keeps the bar. */
+	const firstRead = $derived.by(() => {
+		const path = session.activePath ?? session.files[0];
+		return (
+			step === 'review' && !!path && session.busy === path && !session.inspections[path]
+		);
+	});
+
+	/** The first file the run wrote: revealing it opens the folder it is in. */
+	const firstWritten = $derived(session.results.find((result) => result.ok)?.output ?? null);
 
 	const labels = $derived<Record<Step, string>>({
 		file:
@@ -132,24 +157,74 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#snippet runOptions()}<RunOptions />{/snippet}
+
 {#if session.engineProblem}
 	<!-- Terminal, and deliberately alone on the screen: every control below it
 	     would be a control that cannot work. -->
-	<div class="terminal">
-		<Callout tone="danger" title={m.engineNotStarted()} live verbatim>
-			<p>{session.engineProblem}</p>
-		</Callout>
+	<div class="frame">
+		<TopBar minimal />
+		<div class="terminal">
+			<Callout tone="danger" title={m.engineNotStarted()} live verbatim>
+				<p>{session.engineProblem}</p>
+			</Callout>
+		</div>
 	</div>
 {:else if model.phase}
 	<!-- Alone on the screen, like the terminal failure: until the user has
 	     chosen, every step behind it would run without the layer that finds
 	     names, or would start the download with nobody watching. -->
-	<FirstRun />
+	<div class="frame">
+		<TopBar minimal />
+		<div class="scroll"><FirstRun /></div>
+	</div>
 {:else}
-	<div class="shell">
-		<StepRail {reachable} current={step} />
+	<div class="frame">
+		<TopBar
+			{reachable}
+			current={step}
+			{order}
+			{labels}
+			options={session.mode !== 'restore' && step !== 'result' ? runOptions : undefined}
+		>
+			{#snippet action()}
+				{#if step === 'result' && session.mode === 'scrub' && firstWritten}
+					<!-- The result's one next step, on the bar where the scrub was. -->
+					<Button
+						variant="primary"
+						icon="folder-open"
+						onclick={() => revealItemInDir(firstWritten)}
+					>
+						{m.openFolder()}
+					</Button>
+				{/if}
+				{#if step === 'review'}
+					<!--
+						In the bar, so it is on screen at every scroll position and every
+						window size: it used to sit at the top of the review and scroll
+						away with it. Disabled with its reason as the button's title, since
+						a greyed button that does not say why is a dead end.
+					-->
+					<Button
+						variant="primary"
+						onclick={runScrub}
+						loading={session.busy === 'scrub'}
+						disabled={session.busy !== null ||
+							totalFindings() === 0 ||
+							(session.mode === 'text' && textKeepBlocker() !== null)}
+						title={totalFindings() === 0 ? m.nothingMatched() : undefined}
+					>
+						{session.busy === 'scrub'
+							? m.scrubbing()
+							: session.mode === 'text'
+								? m.textScrub()
+								: m.scrub({ files: session.files.length })}
+					</Button>
+				{/if}
+			{/snippet}
+		</TopBar>
 
-		<main id="main" bind:this={main}>
+		<main id="main" class="scroll" class:fill={step === 'review'} bind:this={main}>
 			{#if session.problem}
 				<Callout tone="danger" live verbatim>
 					<p>{session.problem}</p>
@@ -180,7 +255,7 @@
 				</Callout>
 			{/if}
 
-			{#if session.progress || session.stage}
+			{#if (session.progress || session.stage) && !firstRead}
 				<!--
 					Two bars, because the engine counts two different things and
 					conflating them would mean inventing a number. The outer one counts
@@ -189,11 +264,15 @@
 					`indeterminate` where the stage has no unit, rather than showing a
 					fraction nobody measured.
 
+					With one file the outer bar would sit empty for the whole run (file 0
+					of 1) next to a moving one, which reads as two things going on. So a
+					single file gets its name, not a bar.
+
 					No percentage in either: how long detection takes next to extraction
 					on an unseen document is not a fact anyone here has.
 				-->
 				<div class="progress">
-					{#if session.progress}
+					{#if session.progress && session.progress.total > 1}
 						<ProgressBar
 							label={m.progressLabel()}
 							value={session.progress.index}
@@ -204,6 +283,8 @@
 								total: session.progress.total
 							})}
 						/>
+					{:else if session.progress}
+						<p class="file">{basename(session.progress.file)}</p>
 					{/if}
 					{#if session.stage}
 						{@const stage = session.stage}
@@ -231,7 +312,7 @@
 				rather than the contents cross-fading in place.
 			-->
 			{#key `${session.mode}/${step}`}
-				<div in:fly={{ y: 8, duration: duration(DUR.slow) }}>
+				<div class="screen" in:fly={{ y: 8, duration: duration(DUR.slow) }}>
 					{#if session.mode === 'restore'}
 						{#if step === 'result'}
 							<RestoreResult />
@@ -252,6 +333,17 @@
 				</div>
 			{/key}
 		</main>
+
+		{#if session.undo}
+			<!-- role=status, so the offer is announced without taking focus away
+			     from wherever the person was. -->
+			<div class="toast" role="status">
+				<span>{m.filesCleared({ count: session.undo.count })}</span>
+				<Button variant="secondary" size="sm" onclick={() => session.undo?.restore()}>
+					{m.undo()}
+				</Button>
+			</div>
+		{/if}
 	</div>
 {/if}
 
@@ -262,24 +354,69 @@
 		margin-top: var(--space-2);
 	}
 
-	.shell {
-		display: grid;
-		grid-template-columns: 15rem minmax(0, 1fr);
-		align-items: start;
-		min-height: calc(100vh - 3rem);
+	/*
+	 * The bar, then everything else, in exactly the window's height. The page
+	 * itself never scrolls: the region under the bar does, so the bar — and the
+	 * action that moves the task on — is on screen at every scroll position and
+	 * every window size. A screen with panes of its own (the review) gives them
+	 * their own scrolling inside this.
+	 */
+	.frame {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
 	}
-
-	/* One column where a 15rem rail stops leaving room to read. No container
-	   queries: the oldest webview this app claims does not have them. */
-	@media (max-width: 52rem) {
-		.shell {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.scroll {
+		/* Positioned, so absolutely placed things inside (the sr-only text, a
+		   panel) are contained by the scroller rather than stretching the page
+		   underneath it, which the first run of this layout measured at 6000px. */
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
 	}
 
 	main {
+		display: flex;
+		flex-direction: column;
 		padding: var(--space-5) var(--space-6) var(--space-8);
-		max-width: 76rem;
+	}
+	/* The review has panes that scroll themselves, so it takes exactly the room
+	   under the bar and the page does not scroll around it. */
+	main.fill {
+		padding: 0;
+		overflow: hidden;
+	}
+	main.fill .screen {
+		flex: 1;
+		min-height: 0;
+	}
+	main.fill .progress,
+	main.fill > :global(.callout) {
+		margin: var(--space-3) var(--space-4) 0;
+	}
+
+	@media (max-width: 56.25rem) {
+		main:not(.fill) {
+			padding: var(--space-4) var(--space-4) var(--space-6);
+		}
+	}
+
+	.toast {
+		position: fixed;
+		left: 50%;
+		bottom: var(--space-5);
+		z-index: var(--z-tooltip);
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border-radius: var(--radius-3);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		box-shadow: var(--shadow-3);
+		font-size: var(--text-sm);
+		transform: translateX(-50%);
 	}
 
 	.terminal {
@@ -290,5 +427,14 @@
 
 	.progress {
 		margin-bottom: var(--space-4);
+	}
+
+	.progress .file {
+		margin-bottom: var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

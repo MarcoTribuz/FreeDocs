@@ -15,6 +15,38 @@ a jurisdiction clause, which is the distinction the engine keeps `keep` and
 `keep_spans` apart for. The marks are walkable from the keyboard, `x` excuses one,
 and every decision goes back to Python to be judged there.
 
+## The window as of 2.0
+
+2.0 rebuilt the window; the engine underneath gained answers and no rules.
+
+- **One bar across the top** replaced the side rail, which cost a fifth of a
+  720px window. It carries the steps and the switch between removing values and
+  putting them back. Pasting text is offered on the file step, as a way into
+  the scrub, not as a third direction.
+- **The file step is a page to drop documents onto.** Clearing the list can
+  be undone.
+- **The review is three panes that scroll on their own**: what was found,
+  grouped by type, on the left; the document in the middle; the selected
+  value's detail on the right. A PDF is shown as its pages, each finding
+  outlined where the redaction will go (`render_page`), with the extracted
+  text one switch away. A slide's shape names, alt text and OCR'd picture text
+  are labelled as what they are rather than run into the body.
+- **A selection is a value to add.** Right-click a stretch of the text, or of a
+  PDF page, and add it to the values to remove. The engine matches it and
+  reports what it found.
+- **The term list lives in the review's sidebar** once one exists, and an
+  entry can change type there.
+- **Reading a file is shown as the engine's stages** — framing the format,
+  reading the text, finding values — on a page in the middle pane while the
+  side panes wait in place. A PDF shows its pages turning, counted from the
+  engine's own `stage` notification. Nothing there is a percentage.
+- **The result leads with the outcome**, and the safe action is the filled one.
+- **Output never takes its source's name.** A scrubbed copy is written as
+  `NAME (scrubbed).EXT` and a restored one as `NAME (restored).EXT` (the
+  `(scrubbed)` is dropped first), so choosing the source's own folder as the
+  destination can no longer overwrite the original. The CLI names its output
+  the same way; this is the change that made the release a major version.
+
 ## The app holds no rules
 
 Every judgement about what is confidential, what gets removed and what the user is
@@ -146,8 +178,8 @@ so a model download pressed meanwhile would only queue behind it.
 
 ## Two directions, as a mode rather than a fourth step
 
-The rail carries a switch — remove values, or put them back — above the steps
-rather than inside them. Restoring is not the continuation of a scrub: the document
+The bar across the top carries a switch — remove values, or put them back —
+beside the steps rather than inside them. Restoring is not the continuation of a scrub: the document
 comes back from the model days later, and there is nothing in the session to
 continue from.
 
@@ -181,7 +213,7 @@ Three details worth not undoing:
 
 ## How it is put together
 
-One route, with a rail — because the wizard state is not addressable and a route
+One route, under one bar across the top — because the wizard state is not addressable and a route
 change would drop the in-memory `Inspection`, which cost a PDF extraction to
 obtain. Reachability is **derived, never stored**: a step the user cannot be on
 cannot be the current one, and two sources for that fact is a window showing
@@ -275,6 +307,17 @@ response says so; **the finding list is never truncated with it**, because a
 finding hidden to make the numbers agree is the failure this feature must not
 introduce.
 
+**The document as the model will read it comes from `preview`.** `preview` and
+`preview_text` take `inspect`'s parameters, run its stages, then the scrub's own
+`_decide` through `Scrubber.placeholders`, and answer with each rewritten
+finding's span and placeholder — no value, no write. The window shows that view
+without composing a placeholder, which would be a rule: its numbering is the
+allocator's, and a preview that numbered on its own would promise `[PERSON_2]`
+where the file says `[PERSON_1]`. A separate request rather than an `inspect`
+field because most inspections are never shown that way. `tests/test_preview.py`
+pins the one property that makes it honest: the placeholders put in at their
+spans give exactly the text the scrub writes.
+
 **Extractions are cached per `(path, mtime, size)`, four at a time.** Every kept
 occurrence re-inspects, because propagation means one decision can change other
 findings and the window is not allowed to guess the new answer — and without the
@@ -366,8 +409,8 @@ shown and the failure is stated beside it rather than instead of it. See
 ## The term list in the window
 
 One card, `TermListPanel.svelte`, on the file step and on the review step: before
-a file is loaded so the first preview can already use it, and beside the preview
-where its effect shows. Open… or New…, a passphrase, then an editor: search,
+a file is loaded so the first preview can already use it, and in the review's
+sidebar once a list is open, beside the preview where its effect shows. Open… or New…, a passphrase, then an editor: search,
 add a value with an entity type, remove, Import… and Export…. The entries stay
 in the engine; the window holds only the slice on screen, and a search asks the
 engine again rather than filtering a copy. See [the term list](terms.md).
@@ -434,7 +477,7 @@ back, a text area for the reply. A key file asks its passphrase again at restore
 time and drops it afterwards; a failed scrub shows no text at all.
 
 **Steps are pure now.** `ORDER` and the reachability rule moved to `steps.ts` so
-`vitest` covers them; `+page.svelte` and the rail read from there. The term list
+`vitest` covers them; `+page.svelte` and the top bar read from there. The term list
 stays unlocked across scrub and text mode and is locked on entering restore mode,
 which uses none.
 

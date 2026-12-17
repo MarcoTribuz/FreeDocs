@@ -13,7 +13,7 @@
 	} from '$lib/app.svelte';
 	import { review } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
-	import { countryName } from '$lib/format';
+	import { countryName, decimal } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -88,7 +88,7 @@
 			</dd>
 
 			<dt>{m.detailConfidence()}</dt>
-			<dd class="mono">{finding.confidence.toFixed(2)}</dd>
+			<dd class="mono">{decimal(finding.confidence, i18n.locale)}</dd>
 
 			{#if finding.country}
 				<!-- The country lives on the finding and never in the type: one stem
@@ -172,8 +172,6 @@
 	dt {
 		color: var(--text-3);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		padding-top: 2px;
 	}
 

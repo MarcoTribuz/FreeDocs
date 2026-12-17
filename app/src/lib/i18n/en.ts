@@ -149,8 +149,29 @@ export const en = {
 	modelDeferredTitle: () => 'Names and addresses are not being looked for',
 	modelDeferredLead: () => 'The model that finds them has not been downloaded yet.',
 	resultTitle: () => 'Result',
-	removedAndFlagged: ({ removed, flagged }) => {
-		const gone = plural(L, removed, { one: '{n} value removed', other: '{n} values removed' });
+	resultVerified: ({ files }) =>
+		plural(L, files, { one: 'The file is clean and verified', other: '{n} files clean and verified' }),
+	resultRefused: ({ count }) =>
+		plural(L, count, { one: '{n} file was not written', other: '{n} files were not written' }),
+	removeAndRescrub: ({ count }) =>
+		plural(L, count, { one: 'Remove it and scrub again', other: 'Remove these {n} and scrub again' }),
+	caveatsTitle: () =>
+		'What this does not guarantee',
+	removedAndFlagged: ({ removed, flagged, distinct }) => {
+		// Occurrences, not values: a name written five times is five removals and
+		// one value. Verification counts values, so the two numbers differed on
+		// screen with nothing saying why ("137 removed", "all 121 are gone").
+		let gone = plural(L, removed, {
+			one: '{n} occurrence removed',
+			other: '{n} occurrences removed'
+		});
+		if (distinct !== undefined && distinct !== removed) {
+			const values = plural(L, distinct, {
+				one: '{n} distinct value',
+				other: '{n} distinct values'
+			});
+			gone += ` (${values})`;
+		}
 		if (flagged === 0) return `${gone}.`;
 		const seen = plural(L, flagged, {
 			one: '{n} flagged for review',
@@ -158,6 +179,7 @@ export const en = {
 		});
 		return `${gone}, ${seen}.`;
 	},
+
 	hiddenRemovedTitle: () => 'Hidden content removed',
 	hiddenPendingTitle: () => 'Hidden content that will be removed',
 	hiddenParts: ({ count }) =>
@@ -196,6 +218,52 @@ export const en = {
 	errorMissingComponent: ({ message }) => `A component is missing. ${message}`,
 	errorInFile: ({ file, message }) => `${file}: ${message}`,
 
+	settings: () => 'Settings',
+	filePosition: ({ index, total }) => `File ${index} of ${total}`,
+	stepPosition: ({ position, total }) => `Step ${position} of ${total}`,
+	runOptions: () => 'Run options',
+	runOptionsShort: () => 'Options',
+	viewOriginal: () => 'Original',
+	viewAsModel: () => 'As the AI will see it',
+	valuesFound: () => 'Values found',
+	closeDetail: () => 'Close',
+	moreTypes: ({ count }) => `${count} more`,
+	fewerTypes: () => 'fewer',
+	chooseFiles: () => 'Choose files…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Document removed.', other: '{n} documents removed.' }),
+	undo: () => 'Undo',
+	offPage: ({ count }) =>
+		plural(L, count, {
+			one: '{n} value was found outside the pages (document properties or an attachment); the List shows it.',
+			other: '{n} values were found outside the pages (document properties or an attachment); the List shows them.'
+		}),
+	pageImage: ({ page, pages }) => `Page ${page} of ${pages}, as the document shows it`,
+	pageOf: ({ page, pages }) => `${page} / ${pages}`,
+	viewPages: () => 'Pages',
+	viewText: () => 'Extracted text',
+	addedByYou: () => 'Removed by you',
+	addedRemoved: ({ count }) => plural(L, count, { one: 'once in this document', other: '{n} times in this document' }),
+	addedNotFound: () => 'not in this document',
+	addedCovered: () => 'already inside a longer value',
+	addedElsewhere: () => 'Also in the other files',
+	dropAdded: ({ value }) => `Remove ${value} from the list`,
+	termsInviteTitle: () => 'Removing these often?',
+	termsInviteBody: () => 'Save them in the encrypted term list: they will be removed from every document scrubbed with it.',
+	termsInviteSave: ({ count }) => `Save ${count} in the list`,
+	termsInviteOpen: () => 'Unlock the list you opened',
+	showFiles: ({ count }) => `Show the files (${count})`,
+	addScopeDocument: () => 'This document only',
+	addScopeList: () => 'Always (term list)',
+	addScopeLabel: () => 'Where a value you add applies',
+	termBadge: () => 'list',
+	termsRetyped: ({ value }) => `${value}: type changed`,
+	termType: ({ value }) => `Type of ${value}`,
+	termsOfferTitle: ({ count }) => `Add these ${count} to the list?`,
+	termsOfferBody: () => 'Untick ordinary words: the list removes them from every document.',
+	termsOfferConfirm: ({ count }) => `Add ${count}`,
+	notNow: () => 'Not now',
+	selectionAdd: ({ value }) => `Add “${value}” to the values to remove`,
+	selectionMenu: () => 'Selected text',
 	stepsLabel: () => 'Steps',
 	stepFile: () => 'File',
 	stepReview: () => 'Review',
@@ -263,10 +331,15 @@ export const en = {
 		'Which layers run. Fewer layers find less; the engine states what each one covers.',
 
 	verificationPassed: () => 'Verified',
+	verificationTooShort: ({ count }) =>
+		plural(L, count, {
+			one: '{n} value was too short to search for, so it was not checked.',
+			other: '{n} values were too short to search for, so they were not checked.'
+		}),
 	verificationPassedHint: ({ checked }) =>
 		plural(L, checked, {
-			one: 'The output was re-opened and searched: {n} value is gone.',
-			other: 'The output was re-opened and searched: all {n} values are gone.'
+			one: 'The output was re-opened and searched: the value is no longer in it.',
+			other: 'The output was re-opened and searched: none of the {n} values is in it any more.'
 		}),
 	leftTitle: ({ count }) =>
 		plural(L, count, {
@@ -350,6 +423,18 @@ export const en = {
 		}),
 	placeholderExample: ({ example }) => `written as ${example}`,
 
+	role: {
+		'shape-name': () => 'a shape\'s name, not shown on the page',
+		'alt-text': () => 'alt text',
+		link: () => 'link address',
+		picture: () => 'text in a picture',
+		'structure-name': () => 'name in the file\'s structure'
+	},
+	restoreKind: {
+		'picture-changed': () => 'the picture with this value in it changed',
+		'placeholder-survived': () => 'the placeholder is still in the text',
+		'value-missing': () => 'the placeholder is gone but the value did not arrive'
+	},
 	stage: {
 		router: () => 'choosing a reader',
 		extract: () => 'reading the document',

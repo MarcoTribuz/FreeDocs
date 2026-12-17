@@ -170,7 +170,7 @@ def _png_name(package: OoxmlPackage, part: str) -> str:
     return candidate
 
 
-def scrub_image_metadata(package: OoxmlPackage, warn: Callable[[str], None]) -> list[HiddenItem]:
+def scrub_image_metadata(package: OoxmlPackage, warn: Callable[..., None]) -> list[HiddenItem]:
     """Remove what each picture carries about itself, and say which ones did.
 
     Runs in ``scrub_hidden``, before extraction, so OCR reads the picture as it
@@ -253,7 +253,7 @@ class MediaText:
     would mean trusting that MuPDF lays it out identically twice.
     """
 
-    def __init__(self, package: OoxmlPackage, name: str, warn: Callable[[str], None]) -> None:
+    def __init__(self, package: OoxmlPackage, name: str, warn: Callable[..., None]) -> None:
         self.package = package
         self.name = name
         self.warn = warn
@@ -305,27 +305,45 @@ class MediaText:
                 read.append(part)
 
         if read:
-            self.warn(
-                f"text inside {_count(read)} ({', '.join(read)}) was read by OCR. A "
-                "value OCR misreads cannot be detected, so check those pictures by "
-                "eye before sending the file"
+            self._warn_listing(
+                read,
+                "text inside {} was read by OCR. A value OCR misreads cannot be "
+                "detected, so check those pictures by eye before sending the file",
             )
         if unread and reason is not None:
-            self.warn(
-                f"{_count(unread)} ({', '.join(unread)}) were not read, because OCR "
-                f"is not available: {reason}. Text inside them was not redacted"
+            self._warn_listing(
+                unread,
+                "{} were not read, because OCR is not available: "
+                + reason.replace("{", "{{").replace("}", "}}")
+                + ". Text inside them was not redacted",
             )
         if drawings:
-            self.warn(
-                f"{_count(drawings)} ({', '.join(drawings)}) are in a format this "
-                "build cannot read (EMF, WMF, SVG, WebP or similar). Text inside them "
-                "was not redacted"
+            self._warn_listing(
+                drawings,
+                "{} are in a format this build cannot read (EMF, WMF, SVG, WebP or "
+                "similar). Text inside them was not redacted",
             )
         if animated:
-            self.warn(
-                f"{_count(animated)} ({', '.join(animated)}) are animated and only "
-                "the first frame was read. Text in later frames was not redacted"
+            self._warn_listing(
+                animated,
+                "{} are animated and only the first frame was read. Text in later "
+                "frames was not redacted",
             )
+
+    def _warn_listing(self, parts: list[str], sentence: str) -> None:
+        """One warning naming ``parts``, with a brief form that does not.
+
+        ``sentence`` has one ``{}`` where the pictures are named. The full form
+        reads "3 pictures (a.png, b.png, c.png) ..." for the report and the
+        console; the brief one "3 pictures ..." for the preview, which lists
+        the parts behind a toggle instead of in the sentence.
+        """
+        counted = _count(parts)
+        self.warn(
+            sentence.format(f"{counted} ({', '.join(parts)})"),
+            brief=sentence.format(counted),
+            parts=parts,
+        )
 
     def _open(self, part: str, data: bytes, kind: str, header: Header | None) -> _Picture | None:
         fitz = _pymupdf()

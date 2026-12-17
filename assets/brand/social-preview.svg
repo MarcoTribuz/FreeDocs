@@ -3,11 +3,11 @@
        wants a PNG; render it with `node scripts/brand.mjs`. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2f9e79"/>
-      <stop offset="1" stop-color="#186049"/>
+      <stop offset="0" stop-color="#1c4336"/>
+      <stop offset="1" stop-color="#0b211a"/>
     </linearGradient>
   </defs>
-  <rect width="1280" height="640" fill="#0e1013"/>
+  <rect width="1280" height="640" fill="#0f2a22"/>
   <g transform="translate(96 160) scale(0.3125)">
     <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
     <path d="M330 220H604L724 340V774a30 30 0 0 1-30 30H330a30 30 0 0 1-30-30V250a30 30 0 0 1 30-30Z" fill="#ffffff"/>
@@ -26,7 +26,7 @@
   <text x="472" y="300" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-2.5">
     <tspan fill="#e9efec">Free</tspan><tspan fill="#3fbb92">Docs</tspan>
   </text>
-  <text font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="34" fill="#aab2bf">
+  <text font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="34" fill="#8fb3a6">
     <tspan x="476" y="370">Take the confidential data out of a</tspan>
     <tspan x="476" y="414">document before an AI ever sees it.</tspan>
   </text>

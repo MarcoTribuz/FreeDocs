@@ -151,3 +151,12 @@ def test_a_refused_symlink_still_says_so(tmp_path: Path):
     (tmp_path / "out.txt").symlink_to(elsewhere)
     with pytest.raises(OutputRefused, match="symbolic link"):
         write_output(tmp_path / "out.txt", b"redirected")
+
+
+def test_a_copy_never_takes_its_source_name():
+    """A copy named after its source replaced the source when both shared a folder."""
+    from freedocs.core.outputs import restored_name, scrubbed_name
+
+    assert scrubbed_name(Path("rapport.docx")) == "rapport (scrubbed).docx"
+    assert restored_name(Path("offerta (scrubbed).docx")) == "offerta (restored).docx"
+    assert restored_name(Path("risposta.md")) == "risposta (restored).md"

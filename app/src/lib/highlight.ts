@@ -1,4 +1,4 @@
-import type { Finding, Part } from './engine';
+import type { Finding, Part, Role } from './engine';
 
 /**
  * Turning an extracted document plus its findings into something renderable.
@@ -17,6 +17,8 @@ export interface Block {
 	index: number;
 	/** The page, sheet or slide this came from. Empty for separator text. */
 	part: string;
+	/** What this stretch is when it is not the page's words; see `Role`. */
+	role?: string;
 	/** UTF-16 offsets into the document text. */
 	start: number;
 	end: number;
@@ -103,7 +105,11 @@ export function codePointOffsets(text: string): {
  * cells and slides. They belong to no part, and they are rendered anyway: an
  * extraction the user cannot see all of is not a preview.
  */
-function ranges(text: string, parts: Part[]): { part: string; start: number; end: number }[] {
+function ranges(
+	text: string,
+	parts: Part[],
+	roles: Role[] = []
+): { part: string; role?: string; start: number; end: number }[] {
 	const out: { part: string; start: number; end: number }[] = [];
 	let cursor = 0;
 	for (const part of parts) {
@@ -112,7 +118,40 @@ function ranges(text: string, parts: Part[]): { part: string; start: number; end
 		cursor = Math.max(cursor, part.end);
 	}
 	if (cursor < text.length) out.push({ part: '', start: cursor, end: text.length });
-	return out.filter((range) => range.end > range.start);
+	return withRoles(
+		out.filter((range) => range.end > range.start),
+		roles
+	);
+}
+
+/**
+ * Cut each part's range again where a role begins or ends, so a shape's name
+ * or a link's address is its own block and can be shown as what it is.
+ * Roles come in document order from the engine and never straddle a part.
+ */
+function withRoles(
+	parts: { part: string; start: number; end: number }[],
+	roles: Role[]
+): { part: string; role?: string; start: number; end: number }[] {
+	if (!roles.length) return parts;
+	const sorted = [...roles].sort((a, b) => a.start - b.start);
+	const out: { part: string; role?: string; start: number; end: number }[] = [];
+	let next = 0;
+	for (const range of parts) {
+		let at = range.start;
+		while (next < sorted.length && sorted[next].end <= at) next += 1;
+		for (let i = next; i < sorted.length && sorted[i].start < range.end; i += 1) {
+			const role = sorted[i];
+			const start = Math.max(role.start, at);
+			const end = Math.min(role.end, range.end);
+			if (end <= start) continue;
+			if (start > at) out.push({ part: range.part, start: at, end: start });
+			out.push({ part: range.part, role: role.role, start, end });
+			at = end;
+		}
+		if (at < range.end) out.push({ part: range.part, start: at, end: range.end });
+	}
+	return out;
 }
 
 function inDocumentOrder(findings: Finding[]): number[] {
@@ -138,13 +177,19 @@ function inDocumentOrder(findings: Finding[]): number[] {
  * one finding. 800 puts a 400 000-character document at roughly five hundred
  * blocks.
  */
-export function blocks(text: string, parts: Part[], findings: Finding[], min = 800): Block[] {
+export function blocks(
+	text: string,
+	parts: Part[],
+	findings: Finding[],
+	min = 800,
+	roles: Role[] = []
+): Block[] {
 	const order = inDocumentOrder(findings);
 	const out: Block[] = [];
 	let next = 0;
 	let cursor = 0;
 
-	for (const range of ranges(text, parts)) {
+	for (const range of ranges(text, parts, roles)) {
 		if (range.end <= cursor) continue;
 		let start = Math.max(cursor, range.start);
 
@@ -166,7 +211,14 @@ export function blocks(text: string, parts: Part[], findings: Finding[], min = 8
 				if (findings[id].end > end) end = findings[id].end;
 			}
 
-			out.push({ index: out.length, part: range.part, start, end, findings: ids });
+			out.push({
+				index: out.length,
+				part: range.part,
+				...(range.role ? { role: range.role } : {}),
+				start,
+				end,
+				findings: ids
+			});
 			start = end;
 			cursor = end;
 		}
@@ -256,4 +308,17 @@ export function nextFinding(
 	if (count === 0) return null;
 	if (current === null) return delta > 0 ? 0 : count - 1;
 	return Math.min(count - 1, Math.max(0, current + delta));
+}
+
+/**
+ * Untouched text as it is worth showing: no run of more than one empty line.
+ *
+ * Office extraction puts a line break after every paragraph and around every
+ * shape, so a slide's text arrives with stacks of empty lines a reader takes for
+ * missing content. Only for plain pieces, never inside a mark: what is drawn
+ * stops being the exact string, which is fine where no offset is read from it
+ * and would not be inside a value.
+ */
+export function tidy(text: string): string {
+	return text.replace(/\n[ \t]*(?:\n[ \t]*){2,}/g, '\n\n');
 }

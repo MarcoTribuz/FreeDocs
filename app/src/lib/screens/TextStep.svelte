@@ -2,8 +2,6 @@
 	import { inspectPaste, pastedLength, pasteTooLong, session } from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import AdvancedPanel from './AdvancedPanel.svelte';
-	import TermListPanel from './TermListPanel.svelte';
 
 	/**
 	 * Paste in. The first step of text mode, and the only screen of it that is new:
@@ -52,10 +50,6 @@
 	</Button>
 </div>
 
-<div class="advanced">
-	<TermListPanel />
-	<AdvancedPanel />
-</div>
 
 <style>
 	h2 {
@@ -112,9 +106,4 @@
 		color: var(--danger-text);
 	}
 
-	.advanced {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
 </style>

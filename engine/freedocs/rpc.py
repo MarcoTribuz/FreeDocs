@@ -26,6 +26,7 @@ reach a report, a warning or an error's ``data`` block.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import json
 import os
@@ -45,7 +46,7 @@ from .core.errors import (
     ModelNotFound,
     OutputRefused,
 )
-from .core.findings import EntityType
+from .core.findings import EntityType, Span
 from .core.limits import MAX_TERM_CHARS, MAX_TERMS, MAX_TEXT_CHARS
 from .core.mapping import (
     MIN_PASSPHRASE,
@@ -59,7 +60,13 @@ from .core.mapping import (
     respelled_note,
     write_key_map,
 )
-from .core.outputs import private_directory, write_output, write_private
+from .core.outputs import (
+    private_directory,
+    restored_name,
+    scrubbed_name,
+    write_output,
+    write_private,
+)
 from .core.overrides import Override, StaleOverride, parse_override
 from .core.policy import (
     DEFAULT_LOCALE,
@@ -73,6 +80,7 @@ from .core.policy import (
 from .core.sandbox import describe as describe_sandbox
 from .core.sandbox import harden
 from .core.stdio import utf8
+from .core.stream import TextStream
 from .core.terms import (
     MIN_TERM_CHARS,
     TermList,
@@ -100,9 +108,13 @@ from .detect.validators import SUPPORTED_COUNTRIES
 from .diagnostics import _module_present, engine_version, install_plan, run_checks, run_install
 from .formats.base import FormatHandler
 from .formats.pdf import (
+    PdfTextHandler,
     ScannedPdfNotSupported,
     adopt_tesseract,
     ocr_unavailable_reason,
+    page_runs,
+    render_page,
+    span_rects,
     tesseract_binary,
 )
 from .formats.router import UnsupportedFormat
@@ -873,28 +885,99 @@ class Session:
         than a second copy of those stages. The copy is how a preview comes to
         show findings the scrub that follows it does not agree with.
         """
-        path = _require_path(params, "path")
-        policy = _policy_from(params)
-        scoped = self._override_from(params).for_path(str(path))
-        scrubber = Scrubber(
-            policy=policy,
-            registry=self.registry(  # type: ignore[arg-type]
-                params.get("detectors"), _countries_from(params)
-            ),
-            overrides=scoped,
-            progress=self.stage_reporter(str(path)),
-        )
-
-        extraction = self.extraction(scrubber, path)
-        inspection = _detect(scrubber, extraction)
-
+        path, scrubber, extraction, inspection = self._inspected_file(params)
         return _inspection_payload(
             str(path),
             extraction,
             inspection,
-            policy,
+            scrubber.policy,
             include_text=bool(params.get("include_text")),
         )
+
+    def preview(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The placeholder each finding of one file would become. Writes nothing.
+
+        Takes exactly `inspect`'s parameters and runs exactly its stages, then the
+        scrub's own decision step, so the window can show the document as the
+        model will read it without composing a placeholder itself — the window
+        holds no rules, and numbering one is a rule. Separate from `inspect`
+        because most inspections are never shown this way, and the allocator
+        should not run for a view nobody opened.
+        """
+        path, scrubber, _extraction, inspection = self._inspected_file(params)
+        return _placeholders_payload(str(path), scrubber, inspection)
+
+    def render_page(self, params: dict[str, Any]) -> dict[str, Any]:
+        """One page of a PDF as a picture, and where each given span sits on it.
+
+        The window draws the page and puts a mark over each finding, which needs
+        two things it must not work out for itself: the pixels, and the geometry.
+        The spans are the findings' own engine offsets, sent back as received, so
+        the answer is the rectangles `write_back` would redact - one geometry,
+        not a second one in the window that could disagree with the scrub.
+
+        The picture is the page as it stands, so it carries what `include_text`
+        does: every value no detector found. Down the pipe and nowhere else; it
+        is never cached here, and never part of a report or an error.
+
+        Reads through the extraction cache, so a page of a scan is not OCRed
+        again to be drawn. Formats without pages are refused rather than
+        approximated: a Word document has no pages until Word lays it out.
+        """
+        path = _require_path(params, "path")
+        page = params.get("page")
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            raise RpcError(INVALID_REQUEST, "'page' must be a page number from 1")
+        scale = params.get("scale", 1.5)
+        if not isinstance(scale, int | float) or isinstance(scale, bool):
+            raise RpcError(INVALID_REQUEST, "'scale' must be a number")
+        spans = _spans_from(params.get("spans"))
+
+        scrubber = Scrubber(
+            policy=_policy_from(params),
+            registry=self.registry(  # type: ignore[arg-type]
+                params.get("detectors"), _countries_from(params)
+            ),
+            progress=self.stage_reporter(str(path)),
+        )
+        extraction = self.extraction(scrubber, path)
+        handler = extraction.handler
+        if not isinstance(handler, PdfTextHandler):
+            raise RpcError(INVALID_REQUEST, f"{path.name} has no pages to render")
+        try:
+            png, width, height = render_page(handler, page - 1, float(scale))
+        except ValueError as exc:
+            raise RpcError(INVALID_REQUEST, str(exc)) from exc
+        stream = extraction.stream
+        return {
+            "path": str(path),
+            "page": page,
+            "pages": handler._doc.page_count,
+            "width": width,
+            "height": height,
+            "png": base64.b64encode(png).decode("ascii"),
+            "rects": [
+                [list(rect) for rect in span_rects(stream, span, page - 1)] for span in spans
+            ],
+            # The page's text, positioned, so the window can lay a selectable
+            # layer over the picture: a value no layer found is then selected
+            # where it is seen and removed from the right-click menu.
+            "text": [list(run) for run in page_runs(stream, page - 1)],
+        }
+
+    def _inspected_file(self, params: dict[str, Any]) -> tuple[Path, Scrubber, Extraction, Any]:
+        """`inspect`'s stages for a file, shared with `preview` so they cannot differ."""
+        path = _require_path(params, "path")
+        scrubber = Scrubber(
+            policy=_policy_from(params),
+            registry=self.registry(  # type: ignore[arg-type]
+                params.get("detectors"), _countries_from(params)
+            ),
+            overrides=self._override_from(params).for_path(str(path)),
+            progress=self.stage_reporter(str(path)),
+        )
+        extraction = self.extraction(scrubber, path)
+        return path, scrubber, extraction, _detect(scrubber, extraction)
 
     def scrub(self, params: dict[str, Any]) -> dict[str, Any]:
         """Write scrubbed copies, reporting progress per file."""
@@ -961,7 +1044,7 @@ class Session:
         except _SCRUB_REFUSALS as exc:
             return _scrub_refusal(path, exc)
 
-        destination = output_dir / path.name
+        destination = output_dir / scrubbed_name(path)
         try:
             # Left to the umask: this is the copy the caller sends on, and stage 6
             # has already searched it for every value that was meant to be gone.
@@ -1058,7 +1141,7 @@ class Session:
         # here is the originals, reassembled - the key file's permissions were
         # careful and this was not.
         private_directory(output_dir)
-        destination = output_dir / path.name
+        destination = output_dir / restored_name(path)
         # Written even when incomplete. The opposite of a leak: a scrub that
         # failed verification must write nothing because a nearly-clean document
         # gets sent, while a half-restored one is still the caller's best artifact
@@ -1084,10 +1167,21 @@ class Session:
 
     def inspect_text(self, params: dict[str, Any]) -> dict[str, Any]:
         """`inspect` for a paste. The text is always returned: the caller sent it."""
+        scrubber, extraction, inspection = self._inspected_text(params)
+        return _inspection_payload(
+            PASTED_NAME, extraction, inspection, scrubber.policy, include_text=True
+        )
+
+    def preview_text(self, params: dict[str, Any]) -> dict[str, Any]:
+        """`preview` for a paste: `inspect_text`'s parameters, nothing written."""
+        scrubber, _extraction, inspection = self._inspected_text(params)
+        return _placeholders_payload(PASTED_NAME, scrubber, inspection)
+
+    def _inspected_text(self, params: dict[str, Any]) -> tuple[Scrubber, Extraction, Any]:
+        """`inspect_text`'s stages, shared with `preview_text` so they cannot differ."""
         handler = _text_handler(params)
-        policy = _policy_from(params)
         scrubber = Scrubber(
-            policy=policy,
+            policy=_policy_from(params),
             registry=self.registry(  # type: ignore[arg-type]
                 params.get("detectors"), _countries_from(params)
             ),
@@ -1095,8 +1189,7 @@ class Session:
             progress=self.stage_reporter(PASTED_NAME),
         )
         extraction = _read(scrubber, handler)
-        inspection = _detect(scrubber, extraction)
-        return _inspection_payload(PASTED_NAME, extraction, inspection, policy, include_text=True)
+        return scrubber, extraction, _detect(scrubber, extraction)
 
     def scrub_text(self, params: dict[str, Any]) -> dict[str, Any]:
         """Scrub a paste and return the scrubbed text. Nothing touches disk.
@@ -1233,6 +1326,30 @@ def _as_path(value: Any) -> Path:
     if not isinstance(value, str) or not value:
         raise RpcError(INVALID_REQUEST, f"expected a path string, got {value!r}")
     return Path(value).expanduser()
+
+
+#: How many spans one `render_page` may ask about. A page has at most a few
+#: hundred findings; the bound is against a request, not a document.
+MAX_RENDER_SPANS = 20_000
+
+
+def _spans_from(value: Any) -> list[Span]:
+    """`[[start, end], ...]` in the engine's code points, as `inspect` sent them."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_RENDER_SPANS:
+        raise RpcError(INVALID_REQUEST, "'spans' must be a list of [start, end] pairs")
+    spans: list[Span] = []
+    for item in value:
+        if (
+            not isinstance(item, list)
+            or len(item) != 2
+            or not all(isinstance(n, int) and not isinstance(n, bool) for n in item)
+            or not 0 <= item[0] <= item[1]
+        ):
+            raise RpcError(INVALID_REQUEST, "'spans' must be a list of [start, end] pairs")
+        spans.append(Span(item[0], item[1]))
+    return spans
 
 
 def _require_path(params: dict[str, Any], key: str, *, must_exist: bool = True) -> Path:
@@ -1596,7 +1713,46 @@ def _preview(stream: Any, handler: FormatHandler) -> dict[str, Any]:
             for segment in stream.part_segments()
             if segment.start < end
         ],
+        # Stretches that are not words on the page - a shape's name, alt text,
+        # a link's address, text read out of a picture - so the preview can say
+        # so instead of running them into the body. Body text is absent, which
+        # is most of every document.
+        "roles": _roles(stream, handler, end),
     }
+
+
+def _warning_parts(handler: FormatHandler, warning: str) -> dict[str, Any] | None:
+    found = handler.warning_parts.get(warning)
+    return None if found is None else {"brief": found[0], "parts": list(found[1])}
+
+
+def _roles(stream: TextStream, handler: FormatHandler, end: int) -> list[dict[str, Any]]:
+    """Each run of anchors sharing a role, joined across the filler between them.
+
+    One entry per run rather than per anchor: a picture read by OCR is one
+    anchor per word, and the reader needs "text in a picture" once, not once a
+    word. Runs never join across a part, so a role never straddles a heading.
+    """
+    runs: list[dict[str, Any]] = []
+    for anchor in stream.anchors:
+        if anchor.start >= end:
+            break
+        role = handler.anchor_role(anchor)
+        if role is None:
+            continue
+        last = runs[-1] if runs else None
+        if (
+            last is not None
+            and last["role"] == role
+            and last["part"] == anchor.part
+            and not stream.text[last["end"] : anchor.start].strip()
+        ):
+            last["end"] = min(anchor.end, end)
+            continue
+        runs.append(
+            {"part": anchor.part, "role": role, "start": anchor.start, "end": min(anchor.end, end)}
+        )
+    return [{"role": r["role"], "start": r["start"], "end": r["end"]} for r in runs]
 
 
 def _inspection_payload(
@@ -1621,7 +1777,17 @@ def _inspection_payload(
         # checksum layer narrowed to two countries looks exactly like a
         # preview taken with all thirteen, and the difference is the whole
         # point of the option.
-        "warnings": inspection.warnings,
+        # Without the "not found" sentences: `removals` below says the same of
+        # each typed value, beside the value, so it is not said twice.
+        "warnings": [*extraction.warnings, *inspection.notes],
+        # Aligned with `warnings`: for one that names a list of parts, the same
+        # sentence without the list, and the list - so a preview can say "37
+        # pictures were read by OCR" and fold the thirty-seven names. Null for
+        # the rest. The handler wrote both forms; nothing here edits a sentence.
+        "warning_parts": [
+            _warning_parts(extraction.handler, warning)
+            for warning in [*extraction.warnings, *inspection.notes]
+        ],
         # Occurrences the detection layer will deliberately leave behind, so
         # the preview can say why a value it shows as confidential is still
         # visible three lines further down.
@@ -1664,6 +1830,25 @@ def _inspection_payload(
             for finding in inspection.findings
         ],
     }
+    if isinstance(extraction.handler, PdfTextHandler):
+        # Present only where `render_page` can answer, so the window offers the
+        # drawn pages by asking whether there are any, never by reading a format
+        # name - which would be a rule about the engine's naming.
+        payload["pages"] = extraction.handler._doc.page_count
+    # What each value the person typed did here, so the window can list them
+    # with a count instead of swallowing what was typed. Values, so the pipe
+    # only: `build_report` reads none of this.
+    payload["removals"] = [
+        {"value": r.value, "removed": r.removed, "first": r.first, "present": r.present}
+        for r in inspection.removals
+    ]
+    # The list's entries that matched, by their own spelling and type, so the
+    # window can retype one or drop it from the list beside the document.
+    # Matched ones only: see `Override.terms_found`.
+    payload["terms_found"] = [
+        {"value": t.value, "entity": t.entity, "removed": t.removed, "first": t.first}
+        for t in inspection.terms_found
+    ]
     if inspection.terms is not None:
         payload["terms"] = {
             "loaded": inspection.terms.loaded,
@@ -1672,6 +1857,26 @@ def _inspection_payload(
     if include_text:
         payload.update(_preview(stream, extraction.handler))
     return payload
+
+
+def _placeholders_payload(label: str, scrubber: Scrubber, inspection: Any) -> dict[str, Any]:
+    """Each rewritten finding's span and placeholder, in the engine's code points.
+
+    Spans rather than an index into the findings list, so a caller holding an
+    inspection from a moment earlier cannot pin a placeholder on the wrong row:
+    a span that matches nothing it holds is visibly stale. Findings the policy
+    leaves alone are absent — they are shown as they stand. No value is in
+    here; the value-to-placeholder table stays inside the allocator.
+    """
+    findings = inspection.findings
+    return {
+        "path": label,
+        "placeholders": [
+            {"start": f.span.start, "end": f.span.end, "placeholder": replacement}
+            for f, replacement in zip(findings, scrubber.placeholders(findings), strict=True)
+            if replacement is not None
+        ],
+    }
 
 
 #: What one document's scrub can fail with, reported in place so a batch goes on.
@@ -1785,6 +1990,8 @@ def _handlers(session: Session) -> dict[str, Callable[[dict[str, Any]], dict[str
         "model_status": session.model_status,
         "model_fetch": session.model_fetch,
         "inspect": session.inspect,
+        "preview": session.preview,
+        "render_page": session.render_page,
         "scrub": session.scrub,
         "restore": session.restore,
         "forget": session.forget,
@@ -1799,6 +2006,7 @@ def _handlers(session: Session) -> dict[str, Callable[[dict[str, Any]], dict[str
         "terms_export": session.terms_export,
         "terms_rekey": session.terms_rekey,
         "inspect_text": session.inspect_text,
+        "preview_text": session.preview_text,
         "scrub_text": session.scrub_text,
         "restore_text": session.restore_text,
     }

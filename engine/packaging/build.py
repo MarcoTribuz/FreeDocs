@@ -129,6 +129,13 @@ def smoke_test(bundle: Path) -> None:
         scratch.mkdir()
         sample = Path(scratch) / "activité.txt"
         sample.write_text(SMOKE_TEXT, encoding="utf-8")
+        # The names the engine writes, asked of the engine's own module rather
+        # than spelled here: this smoke test read `clean / sample.name` after 2.0
+        # stopped writing a copy under its source's name, and failed on all three
+        # runners while the local gate, which never builds the sidecar, was green.
+        from freedocs.core.outputs import restored_name, scrubbed_name
+
+        scrubbed = scrubbed_name(sample)
         clean = Path(scratch) / "clean"
         keys = Path(scratch) / "keys"
         back = Path(scratch) / "back"
@@ -163,7 +170,7 @@ def smoke_test(bundle: Path) -> None:
                         "id": 4,
                         "method": "restore",
                         "params": {
-                            "path": str(clean / sample.name),
+                            "path": str(clean / scrubbed),
                             "map": str(keys / (sample.stem + ".fdmap")),
                             "passphrase": SMOKE_PASSPHRASE,
                             "output_dir": str(back),
@@ -211,7 +218,7 @@ def smoke_test(bundle: Path) -> None:
         # Read while the scratch directory still exists. The assertion is below
         # with the others, but the evidence only lives inside this block.
         restored_text = ""
-        restored_file = back / sample.name
+        restored_file = back / restored_name(Path(scrubbed))
         if restored_file.is_file():
             restored_text = restored_file.read_text(encoding="utf-8")
     if completed.returncode != 0:  # pragma: no cover - packaging only

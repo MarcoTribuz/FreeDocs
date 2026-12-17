@@ -31,14 +31,22 @@ green is.
 
 | Token | Light | Dark | Where |
 |---|---|---|---|
+| `--bar-bg` | `#0f2a22` | `#0b211a` | the window's top bar; the social preview's ground |
+| tile gradient | `#1c4336` → `#0b211a` | same | the app icon's tile |
 | `--accent` | `#22785c` | `#3fbb92` | the sheet, the bar |
-| gradient | `#2f9e79` → `#186049` | same | the tile, the sheet in `mark.svg` |
+| gradient | `#2f9e79` → `#186049` | same | the sheet in `mark.svg` |
 | `--accent-border` | `#b9e0d0` | `#1f4b3c` | the folded corner |
 | `--accent-text` | `#1f6f54` | `#6fd0ab` | "Docs" in the wordmark |
 | `--text` | `#12211c` | `#e9efec` | "Free" in the wordmark |
 
 The contrast of each token is measured and written beside it in `app.css`. Pick
 from there rather than eyeballing a new shade.
+
+**The deep green is the brand's ground** since the window redesign (December
+2026, `docs/plans/ui-redesign.md`): the top bar is that colour in both themes,
+so the icon's tile and the social preview took it too, and the dock icon and the
+window read as one thing. The mark itself kept its accent green, because it sits
+on that ground everywhere it now appears.
 
 ## Rules
 
@@ -66,7 +74,12 @@ npx tauri icon ../assets/brand/app-icon.svg -o /tmp/icons
 # android/, ios/ and 64x64.png, which this project does not ship
 ```
 
-`favicon.png` (64 px) and `social-preview.png` (1280 px) were rendered with
-[resvg](https://github.com/linebender/resvg), which is also what `tauri icon`
-uses internally, so the two agree pixel for pixel. Any SVG renderer that loads
-system fonts will do.
+`favicon.png` (64 px) is the `64x64.png` that command writes, so it is the same
+resvg render as every other icon. `social-preview.png` (1280 px) has live text, so
+it needs a renderer that loads system fonts; the current one was made with
+headless Chrome from the SVG inlined in a page:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+  --hide-scrollbars --window-size=1280,640 --screenshot=social-preview.png page.html
+```

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding, Part } from './engine';
-import { blocks, codePointOffsets, nextFinding, rebucket, segment } from './highlight';
+import { blocks, codePointOffsets, nextFinding, rebucket, segment, tidy } from './highlight';
 
 /**
  * The offset arithmetic, which is the one thing in this frontend that fails
@@ -214,5 +214,40 @@ describe('nextFinding', () => {
 		// the first without noticing they have been round once.
 		expect(nextFinding(4, 5, 1)).toBe(4);
 		expect(nextFinding(0, 5, -1)).toBe(0);
+	});
+});
+
+describe('roles', () => {
+	const text = 'Titolo\nObject 3\nCorpo del testo\n';
+	const parts = [{ part: 'ppt/slides/slide1.xml', start: 0, end: text.length }];
+	const roles = [{ role: 'shape-name', start: 7, end: 15 }];
+
+	it('gives a role its own block, inside its part', () => {
+		const out = blocks(text, parts, [], 800, roles);
+		const named = out.find((block) => block.role === 'shape-name');
+		expect(named && text.slice(named.start, named.end)).toBe('Object 3');
+		expect(named?.part).toBe('ppt/slides/slide1.xml');
+	});
+
+	it('still covers every character exactly once', () => {
+		const out = blocks(text, parts, [], 800, roles);
+		expect(out.map((block) => text.slice(block.start, block.end)).join('')).toBe(text);
+	});
+
+	it('keeps a finding inside a role whole', () => {
+		const findings = [{ start: 7, end: 13, entity: 'PERSON' } as never];
+		const out = blocks(text, parts, findings, 800, roles);
+		const named = out.find((block) => block.role === 'shape-name');
+		expect(named?.findings).toEqual([0]);
+	});
+});
+
+describe('tidy', () => {
+	it('folds a stack of empty lines into one', () => {
+		expect(tidy('a\n\n\n\n\nb')).toBe('a\n\nb');
+		expect(tidy('a\n \n\t\n\nb')).toBe('a\n\nb');
+	});
+	it('leaves one empty line and single breaks alone', () => {
+		expect(tidy('a\n\nb\nc')).toBe('a\n\nb\nc');
 	});
 });

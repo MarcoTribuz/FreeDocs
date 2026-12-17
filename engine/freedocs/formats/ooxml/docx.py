@@ -25,7 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...core.errors import MalformedDocument
-from ...core.stream import AnchorEdit, TextStream, TextStreamBuilder
+from ...core.stream import Anchor, AnchorEdit, TextStream, TextStreamBuilder
 from ..base import FormatHandler, HiddenItem, RedactedPicture, Region
 from .common import (
     add_drawing_properties,
@@ -33,12 +33,14 @@ from .common import (
     add_relationship_targets,
     apply_ooxml_edits,
     is_drawing_properties,
+    warn_zeroed_numbers,
 )
 from .docprops import unextracted_properties_text
 from .docx_hidden import scrub_docx_hidden
 from .media import MediaText, picture_ranges, scrub_image_metadata
 from .nested import EmbeddedPackages
 from .regions import ooxml_region
+from .roles import ooxml_anchor_role
 from .zip_part import OoxmlPackage, qn
 
 #: The part holding the document body.
@@ -192,6 +194,9 @@ class DocxHandler(FormatHandler):
         chunks = [unextracted_properties_text(self.package, mine), *theirs]
         return "\n".join(chunk for chunk in chunks if chunk)
 
+    def anchor_role(self, anchor: Anchor) -> str | None:
+        return ooxml_anchor_role(anchor)
+
     def region_of(self, part: str) -> Region:
         if part.startswith("xl/"):
             # An embedded workbook's parts: the data behind a chart.
@@ -207,6 +212,7 @@ class DocxHandler(FormatHandler):
 
     def write_back(self, edits: list[AnchorEdit]) -> bytes:
         own, nested = self.embedded.split(edits)
+        warn_zeroed_numbers(self.warn, own)
         apply_ooxml_edits(self.package, self.media.write_back(own))
         self.embedded.write_back(nested)
         self.redacted_pictures = [*self.media.redacted, *self.embedded.redacted_pictures()]

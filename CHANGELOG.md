@@ -23,6 +23,36 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 2.0.0 — 2026-12-17
+
+- **A copy never takes its source's name.** `scrub` writes `NAME (scrubbed).EXT`
+  and `restore` writes `NAME (restored).EXT`, taking a `(scrubbed)` already in
+  the name off first. Choosing the source's own folder as the destination used
+  to overwrite the original with the scrubbed copy, without asking. This changes
+  what the CLI writes, which is why this is a major version: anything that
+  expected the output under the input's name has to look for the new one.
+- **The window was rebuilt.** One bar across the top in place of the side rail;
+  a file step to drop documents onto, with pasting text offered there; a review
+  in three panes, with a PDF shown as its pages and each finding outlined where
+  the redaction will go; a right-click on a selection to add it to the values
+  to remove; the term list in the review's sidebar, where an entry can change
+  type; and a result that leads with the outcome. Reading a file is shown as the
+  engine's stages, with a PDF's pages counted. In it/de/fr/en, as before. See
+  [docs/desktop-app.md](docs/desktop-app.md).
+- **A removed number in a chart stays a number.** A Word, Excel or PowerPoint
+  chart keeps its plotted values in a cache that Word reads as numbers; a
+  placeholder written there made Word refuse to open the file. A decimal is no
+  longer read as an identifier at all, and a whole number long enough to be one
+  is replaced by `0`, with a warning giving the count.
+- **A removed number in a spreadsheet cell makes the cell text.** A placeholder
+  written into a numeric cell made the workbook invalid; the cell is now an
+  inline string, and a formula's cached result keeps its formula.
+- The scrub's progress shows one bar for a single file instead of two.
+- The pipe gained `render_page` (a PDF page as a picture held in memory, with
+  the rectangles the redaction will cover) and `preview` (each finding's
+  placeholder, written nowhere). The pipe is not covered by the 1.0
+  commitments; both ship with the window that asks for them.
+
 ## 1.7.0 — 2026-12-16
 
 - **A value on the term list is always removed, whatever type it is filed

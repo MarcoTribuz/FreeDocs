@@ -32,7 +32,7 @@ from pathlib import Path
 
 from .core.errors import MissingDependency
 from .core.findings import Finding
-from .core.overrides import Override, TermsUse
+from .core.overrides import Override, RemovalUse, TermFound, TermsUse
 from .core.policy import Action, Policy, SurrogateAllocator, placeholder_labels
 from .core.stream import Edit, TextStream
 from .detect.llm_review import LlmReviewer, ReviewOutcome
@@ -105,6 +105,10 @@ class Inspection:
     #: The term list's counts for this document, or ``None`` when no list was
     #: used - which is not the same as a list that matched nothing.
     terms: TermsUse | None = None
+    #: What each value the caller typed did here. Values: the pipe only.
+    removals: list[RemovalUse] = field(default_factory=list)
+    #: The term-list entries that matched here, by their own spelling.
+    terms_found: list[TermFound] = field(default_factory=list)
 
     @property
     def stream(self) -> TextStream:
@@ -537,6 +541,8 @@ class Scrubber:
             notes=list(self.registry.notes),
             unmatched=self.overrides.unmatched(text),
             terms=self.overrides.terms_use(findings),
+            removals=self.overrides.removal_use(text, findings),
+            terms_found=self.overrides.terms_found(findings),
         )
 
     def scrub(self, source: Path | FormatHandler) -> ScrubResult:
@@ -620,6 +626,22 @@ class Scrubber:
         if self.strict and not verify.ok:
             raise LeakDetected(verify)
         return result
+
+    def placeholders(self, findings: list[Finding]) -> list[str | None]:
+        """What the scrub would write in place of each finding, writing nothing.
+
+        Aligned with ``findings``; None where the policy leaves the value alone.
+        The same ``_decide`` the scrub runs, with a fresh allocator closed the
+        same way, so the numbering is the scrub's: a preview that composed its
+        own would promise a ``[PERSON_2]`` the scrub then writes as
+        ``[PERSON_1]``. Placeholders are labels the scrubbed output publishes,
+        not values, and the allocator's value-to-label table never leaves here.
+        """
+        allocator = SurrogateAllocator(placeholder_labels(self.policy.placeholder_locale))
+        try:
+            return [decision.replacement for decision in self._decide(findings, allocator)]
+        finally:
+            allocator.close()
 
     def _review(self, verify: VerifyResult, plan: Sequence[str] = STAGES) -> ReviewOutcome | None:
         """Ask the reviewer about the scrubbed text, if there is one to ask.

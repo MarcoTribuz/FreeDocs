@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from freedocs.core.findings import EntityType
+from freedocs.core.outputs import scrubbed_name
 from freedocs.rpc import (
     INVALID_REQUEST,
     LEAK_DETECTED,
@@ -647,12 +648,20 @@ def test_a_requested_value_appears_in_the_preview_as_human(session: Session, doc
     assert added[0]["entity"] == EntityType.OTHER.value
 
 
-def test_a_requested_value_that_is_absent_is_reported_as_a_warning(
+def test_a_requested_value_that_is_absent_is_reported_beside_the_value(
     session: Session, document: Path
 ):
-    """ "Removed" and "was not there" look identical in the output."""
+    """ "Removed" and "was not there" look identical in the output.
+
+    Said once, as a field on the value rather than a sentence in `warnings`:
+    the window lists every typed value with what it did, and a second English
+    sentence about the same value would be the same fact twice.
+    """
     found = result_of(session, "inspect", path=str(document), remove=["Cognome Assente"])
-    assert any("Cognome Assente" in warning for warning in found["warnings"])
+    assert found["removals"] == [
+        {"value": "Cognome Assente", "removed": 0, "first": None, "present": False}
+    ]
+    assert not any("Cognome Assente" in warning for warning in found["warnings"])
 
 
 def test_a_scrub_names_an_absent_value_on_the_pipe_and_not_in_its_report(
@@ -1241,7 +1250,7 @@ def test_the_restored_document_is_owner_only_over_the_pipe_too(
     restored = result_of(
         session,
         "restore",
-        path=str(out_dir / document.name),
+        path=str(out_dir / scrubbed_name(document)),
         map=str(keys / (document.stem + ".fdmap")),
         passphrase=PASSPHRASE,
         output_dir=str(back),
@@ -1528,7 +1537,7 @@ def test_a_wrong_passphrase_leaks_neither_it_nor_a_value(
     assert response["error"]["code"] == INVALID_REQUEST
     assert "not the passphrase at all" not in blob
     assert CANARIES["IBAN"] not in blob
-    assert not (tmp_path / "back" / "scheda.txt").exists()
+    assert not (tmp_path / "back" / "scheda (restored).txt").exists()
 
 
 def test_restore_needs_a_passphrase(session: Session, tmp_path: Path):
@@ -1566,7 +1575,7 @@ def test_restore_announces_its_stages(document: Path, tmp_path: Path):
                 "id": 2,
                 "method": "restore",
                 "params": {
-                    "path": str(tmp_path / "out" / "scheda.txt"),
+                    "path": str(tmp_path / "out" / "scheda (scrubbed).txt"),
                     "map": str(tmp_path / "keys" / "scheda.fdmap"),
                     "passphrase": PASSPHRASE,
                     "output_dir": str(tmp_path / "back"),
@@ -1988,7 +1997,7 @@ def test_use_terms_with_a_locked_list_is_refused_and_writes_nothing(
         error = error_of(session, method, use_terms=True, **params)
         assert error["code"] == INVALID_REQUEST
         assert "locked" in error["message"]
-    assert not (out / document.name).exists()
+    assert not (out / scrubbed_name(document)).exists()
 
 
 def test_a_scrub_with_the_list_removes_it_and_reports_counts(

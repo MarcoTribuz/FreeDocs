@@ -4,6 +4,7 @@
 		clearFiles,
 		goTo,
 		removeSurvivor,
+		removeSurvivorsAndRerun,
 		session,
 		survivorQueued,
 		writeAnyway,
@@ -12,12 +13,13 @@
 	import { LEAK_DETECTED, type ScrubResult } from '$lib/engine';
 	import { survivors, writtenWithLeaks } from '$lib/leaks';
 	import { i18n } from '$lib/i18n/index.svelte';
-	import { basename } from '$lib/format';
+	import { basename, countryName } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import Disclosure from '$lib/components/Disclosure.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import HiddenList from './HiddenList.svelte';
 	import InsideWords from './InsideWords.svelte';
@@ -27,6 +29,26 @@
 
 	/** The preview's findings for a file: where a survivor's value is read from. */
 	const findingsOf = (result: ScrubResult) => session.inspections[result.path]?.findings ?? [];
+
+	/*
+	 * The headline says the outcome, not the step's name. "Result" over a refusal
+	 * and over a clean run read the same; the one fact the person came for — is it
+	 * safe to send — was in a badge on each card.
+	 */
+	const refused = $derived(session.results.filter((result) => !result.ok).length);
+	const allVerified = $derived(
+		session.results.length > 0 &&
+			session.results.every((result) => result.ok && !writtenWithLeaks(result))
+	);
+
+	/** Every survivor of one refused file, when each has a value to name. */
+	function namedSurvivors(result: ScrubResult): { value: string; entity: string }[] | null {
+		const items = survivors(result, findingsOf(result));
+		if (!items.length || items.some((item) => !item.value)) return null;
+		return items.map((item) => ({ value: item.value!, entity: item.entity }));
+	}
+
+	let caveatsOpen = $state(false);
 </script>
 
 <!--
@@ -65,8 +87,22 @@
 	</ul>
 {/snippet}
 
+<div class="result">
 <div class="head">
-	<h2 bind:this={heading} tabindex="-1">{m.resultTitle()}</h2>
+	<div class="headline" class:ok={allVerified} class:bad={refused > 0}>
+		{#if refused > 0}
+			<Icon name="alert-triangle" size={28} />
+		{:else if allVerified}
+			<Icon name="shield-check" size={28} />
+		{/if}
+		<h2 bind:this={heading} tabindex="-1">
+			{refused > 0
+				? m.resultRefused({ count: refused })
+				: allVerified
+					? m.resultVerified({ files: session.results.length })
+					: m.resultTitle()}
+		</h2>
+	</div>
 	<div class="actions">
 		<Button variant="secondary" onclick={() => goTo('review')}>{m.back()}</Button>
 		<Button variant="ghost" onclick={clearFiles}>{m.scrubAgain()}</Button>
@@ -99,7 +135,14 @@
 			<p>
 				{m.removedAndFlagged({
 					removed: result.removed ?? 0,
-					flagged: result.flagged ?? 0
+					flagged: result.flagged ?? 0,
+					// Every distinct value stage 6 was handed: the ones it searched for
+					// and the ones too short to search for. The same unit the line
+					// under it counts, so the two numbers can be read together.
+					distinct: result.report
+						? result.report.verification.values_checked +
+							result.report.verification.values_too_short_to_check
+						: undefined
 				})}
 			</p>
 			{#if result.report && writtenWithLeaks(result)}
@@ -110,6 +153,14 @@
 			{:else if result.report}
 				<p class="hint">
 					{m.verificationPassedHint({ checked: result.report.verification.values_checked })}
+					<!-- Said rather than folded into "all gone": a value below the
+					     engine's search length was removed and never looked for, and the
+					     line above would otherwise claim it too. -->
+					{#if result.report.verification.values_too_short_to_check}
+						{m.verificationTooShort({
+							count: result.report.verification.values_too_short_to_check
+						})}
+					{/if}
 				</p>
 				{#if result.report.terms}
 					<!-- Counts from the report. The entries that matched nothing are
@@ -140,7 +191,11 @@
 							</Badge>
 							<span class="mono">{counts.removed}</span>
 							{#if counts.countries?.length}
-								<span class="countries mono">{counts.countries.join(' ')}</span>
+								<!-- Country names, not codes: "CH IT" is the engine's
+								     vocabulary, and the window translates an enum. -->
+								<span class="countries"
+									>{counts.countries.map((code) => countryName(code, i18n.locale)).join(', ')}</span
+								>
 							{/if}
 						</li>
 					{/each}
@@ -221,9 +276,23 @@
 			<p class="hint">{m.leftHint()}</p>
 			{@render survivorList(result, true)}
 			<div class="leakactions">
+				<!-- The safe way on is the filled one. "Write anyway" was the only
+				     filled button here, so skipping verification had the most weight
+				     on the screen. -->
+				{#if namedSurvivors(result)}
+					{@const items = namedSurvivors(result)!}
+					<Button
+						variant="primary"
+						loading={session.busy === 'scrub'}
+						disabled={session.busy !== null || writeAnywayBlocker() !== null}
+						onclick={() => removeSurvivorsAndRerun(result.path, items)}
+					>
+						{m.removeAndRescrub({ count: items.length })}
+					</Button>
+				{/if}
 				<Button variant="secondary" onclick={() => goTo('review')}>{m.backToReview()}</Button>
 				<Button
-					variant="danger"
+					variant="danger-quiet"
 					disabled={session.busy !== null || writeAnywayBlocker() !== null}
 					onclick={() => writeAnyway(result.path)}
 				>
@@ -242,15 +311,39 @@
 {/each}
 
 {#if session.caps?.caveats.length}
-	<!-- The engine's own words about what this tool does not guarantee. Quoted
-	     rather than paraphrased: report.CAVEATS is where they are maintained, and a
-	     second wording here would drift from the one on disk. -->
-	<Callout tone="info" verbatim>
-		{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
-	</Callout>
+	<!-- The engine's own words about what this tool does not guarantee, quoted
+	     rather than paraphrased: report.CAVEATS is where they are maintained.
+	     Collapsed, so the outcome is what the screen leads with; never removed. -->
+	<Disclosure bind:open={caveatsOpen} summary={m.caveatsTitle()}>
+		<Callout tone="info" verbatim>
+			{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
+		</Callout>
+	</Disclosure>
 {/if}
+</div>
 
 <style>
+	.result {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		max-width: 52rem;
+		margin: 0 auto;
+	}
+	.headline {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.headline.ok {
+		color: var(--success-text);
+	}
+	.headline.bad {
+		color: var(--warn-text);
+	}
+	.headline h2 {
+		color: var(--text);
+	}
 	.head {
 		display: flex;
 		align-items: center;
@@ -292,10 +385,6 @@
 		color: var(--success-text);
 	}
 
-	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-3);
-	}
 
 	.keylabel {
 		font-size: var(--text-sm);
@@ -332,10 +421,6 @@
 		font-size: var(--text-sm);
 	}
 
-	.countries {
-		text-transform: uppercase;
-	}
-
 	.warnline {
 		margin: var(--space-1) 0;
 		font-size: var(--text-sm);
@@ -357,8 +442,6 @@
 		display: inline-block;
 		margin-right: var(--space-1);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		color: var(--text-3);
 	}
 

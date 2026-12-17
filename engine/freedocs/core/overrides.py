@@ -154,6 +154,36 @@ class TermsUse:
 
 
 @dataclass(frozen=True)
+class TermFound:
+    """One term-list entry that removed something here. See ``terms_found``."""
+
+    value: str
+    entity: str
+    removed: int
+    first: int
+
+
+@dataclass(frozen=True)
+class RemovalUse:
+    """What one value a person asked to remove did in this document.
+
+    For the preview, so the person sees where what they typed went: the window
+    showed nothing, and a value that matched nothing looked exactly like one
+    that worked. ``removed`` counts the occurrences this value will replace;
+    ``present`` is false only when the text does not contain it at all, so
+    ``removed == 0`` with ``present`` true means a longer value or a kept span
+    already covers every occurrence. ``first`` is the earliest removed
+    occurrence's start, in code points, for "show me". Never in a report: these
+    are values.
+    """
+
+    value: str
+    removed: int
+    first: int | None
+    present: bool
+
+
+@dataclass(frozen=True)
 class Override:
     """Per-occurrence decisions layered over whatever the detectors returned."""
 
@@ -265,6 +295,59 @@ class Override:
             and item.value
             and _pattern(item.value).search(text) is None
         ]
+
+    def removal_use(self, text: str, findings: Iterable[Finding]) -> list[RemovalUse]:
+        """Each caller-named removal's count, read from the final findings.
+
+        From the findings :meth:`apply` returned, as ``terms_use`` is, so a value
+        counts what it will actually replace rather than what a second search
+        finds. The term list is left out: its entries are a register, and the
+        person did not type them into this document.
+        """
+        findings = [f for f in findings if f.detector == DETECTOR]
+        out: list[RemovalUse] = []
+        for item in self.remove:
+            if item.detector != DETECTOR or not item.value:
+                continue
+            pattern = _pattern(item.value)
+            hits = [f for f in findings if pattern.fullmatch(f.text)]
+            out.append(
+                RemovalUse(
+                    value=item.value,
+                    removed=len(hits),
+                    first=min((f.span.start for f in hits), default=None),
+                    present=pattern.search(text) is not None,
+                )
+            )
+        return out
+
+    def terms_found(self, findings: Iterable[Finding]) -> list[TermFound]:
+        """The term-list entries that removed something in this document.
+
+        Only the ones that matched, and that is the line ``terms_use`` draws: an
+        entry absent from a document is named nowhere, because a register is
+        mostly absent and listing its misses would hand out the register. One
+        that matched is already on this pipe as a finding's text; this adds the
+        entry's own spelling and type, so the window can retype it or take it
+        out of the list from where the person is looking.
+        """
+        findings = [f for f in findings if f.detector == TERMS_DETECTOR]
+        out: list[TermFound] = []
+        for item in self.remove:
+            if item.detector != TERMS_DETECTOR or not item.value:
+                continue
+            pattern = _pattern(item.value)
+            hits = [f for f in findings if pattern.fullmatch(f.text)]
+            if hits:
+                out.append(
+                    TermFound(
+                        value=item.value,
+                        entity=item.entity.value,
+                        removed=len(hits),
+                        first=min(f.span.start for f in hits),
+                    )
+                )
+        return out
 
     def terms_use(self, findings: Iterable[Finding]) -> TermsUse | None:
         """The term list's counts for this document, or None when none was used.

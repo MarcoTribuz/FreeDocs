@@ -227,6 +227,56 @@ second place doing the arithmetic. `MAX_PREVIEW_CHARS` truncates and the respons
 says so; **the finding list is never truncated with it**, because a finding
 hidden to make the numbers agree is the failure this feature must not introduce.
 
+**The document as the model will read it comes from `preview`.** `preview` and
+`preview_text` take `inspect`'s parameters, run its stages, then the scrub's own
+`_decide` through `Scrubber.placeholders`, and answer with each rewritten
+finding's span and placeholder — no value, no write. The window shows that view
+without composing a placeholder, which would be a rule: its numbering is the
+allocator's, and a preview that numbered on its own would promise `[PERSON_2]`
+where the file says `[PERSON_1]`. A separate request rather than an `inspect`
+field because most inspections are never shown that way. `tests/test_preview.py`
+pins the one property that makes it honest: the placeholders put in at their
+spans give exactly the text the scrub writes.
+
+**A PDF page is drawn from `render_page`, and its geometry is the scrub's.**
+The window shows a PDF as its pages and outlines each finding on them. Both
+halves come from here: the page as a PNG (scale capped so its longer side stays
+within `MAX_RENDER_SIDE`), and, for spans the caller sends back exactly as
+`inspect` gave them, the rectangles `write_back` would redact — one per anchor
+touched, built from the same `char_boxes`. A second geometry in the window would
+be a second answer to "where is this value" that could disagree with the
+redaction. The picture is the unredacted page, so it is `include_text`'s
+exposure: down the pipe only, read through the extraction cache (a scan is not
+OCRed again to be drawn) and never kept. A format without pages is refused, not
+approximated — a Word document has none until Word lays it out. The answer also carries the
+page's text as positioned runs (`page_runs`, the same `char_boxes`), which the
+window lays invisibly over the picture so a value no layer found can be
+selected where it is seen and added from a right-click.
+
+**The preview's `roles` say which text is not the page.** A slide's extraction
+carries each shape's name between its paragraphs, and alt text, link targets and
+OCR'd picture text sit in the same flat stream, because a value can hide in any
+of them. Rendered as body text they read as words nobody can find on the slide.
+`FormatHandler.anchor_role` names them from the closed `ANCHOR_ROLES`, and
+`_roles` joins runs across filler so a picture is one "text in a picture", not
+one per word. It decides nothing: every anchor is still detected and scrubbed.
+
+**A typed value says what it did, and a long warning comes in two forms.**
+`inspect` carries `removals` — each value the caller typed, how many
+occurrences it will replace, the first one's offset, and whether the text holds
+it at all — read from the final findings like `terms_use`, so the window can
+list what was typed instead of swallowing it. The "not found" sentence left
+`warnings` on the pipe for the same reason the inside-a-word one did: the field
+says it once, beside the value. The report is unchanged and counts. And a
+handler warning that enumerates parts (`warn(..., brief=, parts=)`) also gives
+the sentence without the list; `warning_parts` carries it aligned with
+`warnings`, so the preview folds thirty-seven part names behind a toggle while
+the report and the console keep the whole sentence. The handler writes both
+forms — the window cutting a list out of English would be a rule about wording.
+`terms_found` names the term-list entries that matched here, by their own
+spelling and type, so the window can retype one or drop it from the list beside
+the document; an entry that matched nothing is still named nowhere.
+
 **One read-and-detect path, used by the preview and the scrub.**
 `Scrubber.read` and `Scrubber.detect_in` replaced a second copy of those stages
 that lived in `rpc.py`. Two copies is how a preview comes to show findings the
@@ -251,11 +301,15 @@ reach a report. A `forget` method releases them, named or all, and the window
 calls it on every path that drops a document: removing one file, clearing them
 all, changing mode. Fire and forget from the window — nothing the user is doing
 depends on the answer, and a tidy-up that can fail a screen transition is worse
-than one occasionally skipped. Passphrases are not in this list because they never
-reach the engine's memory beyond the request that carried them. Two things are,
-and each is released only when named: the unlocked term list (`forget {terms}`,
-`terms_lock`), and a pasted text's mapping held under a handle
-(`forget {text_maps}`) — see *Pasted text* under *The reverse path*.
+than one occasionally skipped. Clearing every document is the one delayed path:
+the window offers Undo for eight seconds and sends `forget` when that closes (or
+when new documents or a mode change end it early), because Undo needs the
+extractions to come back to without re-reading — for a scan, re-OCRing — every
+file. Passphrases are not in this list because they never reach the engine's
+memory beyond the request that carried them. Two things are, and each is released
+only when named: the unlocked term list (`forget {terms}`, `terms_lock`), and a
+pasted text's mapping held under a handle (`forget {text_maps}`) — see *Pasted
+text* under *The reverse path*.
 
 **Extractions are cached per `(path, mtime, size)`, four at a time.** Every kept
 occurrence re-inspects, because propagation means one decision can change other
@@ -353,6 +407,14 @@ quoting form for the console and the pipe, which already carry matched text.
 `test_the_report_does_not_quote_a_requested_value_it_did_not_find` is the
 guard, and it was confirmed to fail on the code before the fix. This had to
 land before a persistent term list, which would have made it the normal path.
+
+**A scrubbed copy never takes its source's name.** It used to, so choosing the
+document's own folder as the output replaced the original with the scrubbed
+copy without a word, and on a real report the original was gone.
+`outputs.scrubbed_name` gives `NAME (scrubbed).EXT` in every folder, not only
+the source's: refusing that folder was the alternative, and a name that cannot
+collide is the same safety with nothing to refuse. A restore had the same
+hole the other way and gets `NAME (restored).EXT`, `(scrubbed)` taken off first.
 
 **Who may read an output is decided by what is in it, and one module decides.**
 `core/outputs.py` answers both halves. A file from which the document could be
@@ -1326,6 +1388,13 @@ in ten arbitrary numbers of that length. Do not lower this without measuring the
 over-redaction cost. A `t="s"` cell's `<v>` is an index into the string table, not
 text — editing it repoints the cell at an unrelated string.
 
+**A removed number makes its cell text.** A cell without `t` is a number, and
+a placeholder in its `<v>` gave a workbook neither Excel nor openpyxl would
+read. `CellValueLocator` changes the cell's type when what is written is not
+a number: a formula's cached result becomes `t="str"`, a plain value an
+inline string, an external link's cache `t="str"`. Unlike a chart cache, a
+cell can hold the placeholder, so it keeps it.
+
 **A PowerPoint chart embeds a whole workbook, and it is scrubbed recursively.**
 `PptxHandler` nests an `XlsxHandler` per `ppt/embeddings/*.xlsx` and folds its
 anchors into the parent stream, routing write-back by `id(locator)` rather than by
@@ -1347,6 +1416,16 @@ rejects the text. GLiNER2 labelled two adjacent chart amounts a credit card at
 0.87 — no threshold separates that from a real finding. `validators.confirms`
 checks the checksum only, not the regex, so a model can still contribute a real
 identifier written in a format the L1 pattern would not nominate.
+
+**A chart's numbers are numbers.** `c:numCache` caches the plotted values as
+`xsd:double`, and a placeholder written there made Word refuse a real report
+outright ("Word experienced an error trying to open the file") with every part
+well-formed: 39 cached percentages, seventeen digits after the point, had
+passed a phone plan, a Luhn check or a national-ID checksum. So a cached value
+is anchored only when it is a whole number of `MIN_NUMERIC_LENGTH` digits —
+no identifier covered here has a decimal point — and a removed one is written
+as `0` through `NumberLocator`, with a warning that counts them, because a zero
+in a chart reads as data. A restore cannot put such a value back.
 
 **Separator choice is not cosmetic.** Cache values get `\n`, spreadsheet cells
 within a row get `\t`. Joining two independent cached amounts with a tab is what

@@ -145,18 +145,37 @@ export const it = {
 	modelDeferredTitle: () => 'Nomi e indirizzi non vengono cercati',
 	modelDeferredLead: () => 'Il modello che li trova non è ancora stato scaricato.',
 	resultTitle: () => 'Risultato',
-	removedAndFlagged: ({ removed, flagged }) => {
-		const gone = plural(L, removed, {
-			one: '{n} valore rimosso',
-			other: '{n} valori rimossi'
+	resultVerified: ({ files }) =>
+		plural(L, files, { one: 'Il file è pulito e verificato', other: '{n} file puliti e verificati' }),
+	resultRefused: ({ count }) =>
+		plural(L, count, { one: '{n} file non è stato scritto', other: '{n} file non sono stati scritti' }),
+	removeAndRescrub: ({ count }) =>
+		plural(L, count, { one: 'Rimuovilo e ripulisci', other: 'Rimuovi questi {n} e ripulisci' }),
+	caveatsTitle: () =>
+		'Cosa questo non garantisce',
+	removedAndFlagged: ({ removed, flagged, distinct }) => {
+		// Occurrences, not values: a name written five times is five removals and
+		// one value. Verification counts values, so the two numbers differed on
+		// screen with nothing saying why ("137 removed", "all 121 are gone").
+		let gone = plural(L, removed, {
+			one: '{n} occorrenza rimossa',
+			other: '{n} occorrenze rimosse'
 		});
+		if (distinct !== undefined && distinct !== removed) {
+			const values = plural(L, distinct, {
+				one: '{n} valore diverso',
+				other: '{n} valori diversi'
+			});
+			gone += ` (${values})`;
+		}
 		if (flagged === 0) return `${gone}.`;
 		const seen = plural(L, flagged, {
-			one: '{n} segnalato per la revisione',
-			other: '{n} segnalati per la revisione'
+			one: '{n} segnalata per la revisione',
+			other: '{n} segnalate per la revisione'
 		});
 		return `${gone}, ${seen}.`;
 	},
+
 	hiddenRemovedTitle: () => 'Contenuto nascosto rimosso',
 	hiddenPendingTitle: () => 'Contenuto nascosto che verrà rimosso',
 	hiddenParts: ({ count }) =>
@@ -198,6 +217,52 @@ export const it = {
 	errorMissingComponent: ({ message }) => `Manca un componente. ${message}`,
 	errorInFile: ({ file, message }) => `${file}: ${message}`,
 
+	settings: () => 'Impostazioni',
+	filePosition: ({ index, total }) => `File ${index} di ${total}`,
+	stepPosition: ({ position, total }) => `Passo ${position} di ${total}`,
+	runOptions: () => 'Opzioni di esecuzione',
+	runOptionsShort: () => 'Opzioni',
+	viewOriginal: () => 'Originale',
+	viewAsModel: () => 'Come lo vedrà l’AI',
+	valuesFound: () => 'Valori trovati',
+	closeDetail: () => 'Chiudi',
+	moreTypes: ({ count }) => `altri ${count}`,
+	fewerTypes: () => 'meno',
+	chooseFiles: () => 'Scegli i file…',
+	filesCleared: ({ count }) => plural(L, count, { one: 'Documento tolto.', other: '{n} documenti tolti.' }),
+	undo: () => 'Annulla',
+	offPage: ({ count }) =>
+		plural(L, count, {
+			one: '{n} valore è stato trovato fuori dalle pagine (proprietà del documento o un allegato); l’Elenco lo mostra.',
+			other: '{n} valori sono stati trovati fuori dalle pagine (proprietà del documento o un allegato); l’Elenco li mostra.'
+		}),
+	pageImage: ({ page, pages }) => `Pagina ${page} di ${pages}, come la mostra il documento`,
+	pageOf: ({ page, pages }) => `${page} / ${pages}`,
+	viewPages: () => 'Pagine',
+	viewText: () => 'Testo estratto',
+	addedByYou: () => 'Rimossi da te',
+	addedRemoved: ({ count }) => plural(L, count, { one: '{n} volta in questo documento', other: '{n} volte in questo documento' }),
+	addedNotFound: () => 'non c’è in questo documento',
+	addedCovered: () => 'già dentro un valore più lungo',
+	addedElsewhere: () => 'Anche negli altri file',
+	dropAdded: ({ value }) => `Togli ${value} dall’elenco`,
+	termsInviteTitle: () => 'Li togli spesso?',
+	termsInviteBody: () => 'Salvali nella lista termini cifrata: verranno tolti da ogni documento ripulito con quella lista.',
+	termsInviteSave: ({ count }) => `Salva ${count} nella lista`,
+	termsInviteOpen: () => 'Sblocca la lista già scelta',
+	showFiles: ({ count }) => `Mostra i file (${count})`,
+	addScopeDocument: () => 'Solo questo documento',
+	addScopeList: () => 'Sempre (lista termini)',
+	addScopeLabel: () => 'Dove vale un valore che aggiungi',
+	termBadge: () => 'lista',
+	termsRetyped: ({ value }) => `${value}: tipo cambiato`,
+	termType: ({ value }) => `Tipo di ${value}`,
+	termsOfferTitle: ({ count }) => `Aggiungere questi ${count} alla lista?`,
+	termsOfferBody: () => 'Togli la spunta alle parole comuni: la lista le toglie da ogni documento.',
+	termsOfferConfirm: ({ count }) => `Aggiungi ${count}`,
+	notNow: () => 'Non ora',
+	selectionAdd: ({ value }) => `Aggiungi «${value}» ai valori da togliere`,
+	selectionMenu: () => 'Testo selezionato',
 	stepsLabel: () => 'Passi',
 	stepFile: () => 'File',
 	stepReview: () => 'Verifica',
@@ -265,10 +330,15 @@ export const it = {
 		'Quali livelli girano. Meno livelli trovano meno; il motore dichiara cosa copre ognuno.',
 
 	verificationPassed: () => 'Verificato',
+	verificationTooShort: ({ count }) =>
+		plural(L, count, {
+			one: '{n} valore era troppo corto per essere cercato e non è stato controllato.',
+			other: '{n} valori erano troppo corti per essere cercati e non sono stati controllati.'
+		}),
 	verificationPassedHint: ({ checked }) =>
 		plural(L, checked, {
-			one: 'Il risultato è stato riaperto e cercato: {n} valore non c’è più.',
-			other: 'Il risultato è stato riaperto e cercato: tutti i {n} valori non ci sono più.'
+			one: 'Il file è stato riaperto e cercato: il valore non c’è più.',
+			other: 'Il file è stato riaperto e cercato: nessuno dei {n} valori c’è più.'
 		}),
 	leftTitle: ({ count }) =>
 		plural(L, count, {
@@ -352,6 +422,18 @@ export const it = {
 		}),
 	placeholderExample: ({ example }) => `scritto come ${example}`,
 
+	role: {
+		'shape-name': () => 'nome di una forma, non visibile sul foglio',
+		'alt-text': () => 'testo alternativo',
+		link: () => 'indirizzo del link',
+		picture: () => 'testo in un’immagine',
+		'structure-name': () => 'nome nella struttura del file'
+	},
+	restoreKind: {
+		'picture-changed': () => 'l’immagine che conteneva questo valore è cambiata',
+		'placeholder-survived': () => 'il segnaposto è ancora nel testo',
+		'value-missing': () => 'il segnaposto non c’è più ma il valore non è arrivato'
+	},
 	stage: {
 		router: () => 'scelgo il lettore',
 		extract: () => 'leggo il documento',

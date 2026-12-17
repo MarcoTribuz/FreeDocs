@@ -73,8 +73,6 @@
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-caps);
 		text-align: left;
 		cursor: pointer;
 	}

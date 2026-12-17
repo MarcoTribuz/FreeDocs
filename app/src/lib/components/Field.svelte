@@ -68,12 +68,6 @@
 		min-width: 0;
 	}
 
-	.hint {
-		font-size: var(--text-xs);
-		line-height: var(--lh-xs);
-		color: var(--text-3);
-		max-width: 42rem;
-	}
 
 	.error {
 		font-size: var(--text-xs);
