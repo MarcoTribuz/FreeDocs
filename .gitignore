@@ -51,6 +51,7 @@ app/src-tauri/target/
 app/dist-portable/
 # The Intune package and its settings sheet, rebuilt from the .msi on demand.
 app/dist-intune/
+app/dist-msix/
 app/src-tauri/webview2/
 app/src-tauri/gen/
 

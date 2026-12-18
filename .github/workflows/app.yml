@@ -234,6 +234,31 @@ jobs:
             app/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.exe
           if-no-files-found: warn
 
+      # -- the Microsoft Store package ------------------------------------------
+      #
+      # The MSI above, repackaged as an MSIX with the identity Partner Center
+      # assigned. Additive like everything below: it reads the MSI and writes
+      # beside it, after the installers are uploaded, so a failure here costs
+      # nothing that already succeeded.
+      #
+      # A workflow artifact and not a release asset. The `.msix` is unsigned
+      # because the Store signs it after certification; nobody can install it
+      # from a download page, and putting it there would read as a fourth
+      # installer that does not work. The test-signed copy is for one PC, and
+      # `--verify` installs it on this runner, checks the engine is inside, and
+      # removes it - the spike's install check, kept.
+      - name: Build the MSIX for the Store
+        if: runner.os == 'Windows'
+        run: python app/packaging/msix.py --test-sign --verify
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os == 'Windows'
+        with:
+          name: freedocs-msix
+          path: app/dist-msix/*
+          if-no-files-found: error
+          compression-level: 0
+
       # -- the portable bundle --------------------------------------------------
       #
       # Everything above is untouched, and that is the point: the installers are

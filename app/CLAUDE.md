@@ -428,6 +428,21 @@ The MSI path reaches PowerShell through an environment variable because
 the path becomes code, measured with `pwsh`. Nothing past the script's checks
 has run on Windows; `docs/intune.md` holds the pilot table.
 
+**The Store gets an MSIX made from the MSI, and the Store signs it.**
+`app/packaging/msix.py` unpacks the `.msi` with `msiexec /a` (the installed
+layout, nothing run) and packs it with the identity Partner Center assigned —
+`MarcoTribuzio.FreeDocs`, `CN=B64CE17E-…`, display name `Marco Tribuzio` —
+copied into constants and pinned by `test_msix.py`, because a typo is an upload
+refused after a 26-minute build. The package for the Store stays unsigned; a
+separate `-test.msix` is signed with a self-signed certificate whose subject is
+that publisher, since Windows installs a package only when signer and
+`Publisher` match, and the private key is deleted the moment it has signed.
+`app.yml` installs that copy on the runner and removes it. It replaced
+`msix_spike.ps1`, whose deeper checks (the engine run inside the package
+context, the window spawning its sidecar) passed on 13 October 2026 and live in
+the history. The Store listing, the submission and `runFullTrust`'s
+justification happen in Partner Center, not in this repository.
+
 One-dir, not one-file: a one-file bundle unpacks half a gigabyte of torch to a
 temp directory on every launch. `tauri.conf.json` ships it as a resource and
 `src-tauri/src/engine.rs` spawns the executable inside it, falling back to the
