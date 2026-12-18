@@ -98,7 +98,7 @@ values.** Say how many, say where, say what kind.
 
 **Verified.** Both new tests confirmed red against the parent commit — the failure
 printed the leaked filename verbatim. By hand: a workbook with a visible sheet
-named `RSSMRA85T10A562S` and a `veryHidden` sheet named `CHE-116.281.710`,
+named `RSSMRA85T10A562S` and a `veryHidden` sheet named `CHE-526.018.151`,
 scrubbed with `--report`, then `grep -c` for both names in the report → **0**,
 with the actionable half still present.
 

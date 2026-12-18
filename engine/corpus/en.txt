@@ -13,7 +13,7 @@ The Swiss branch reported that the AHV number [NATIONAL_ID:756.1234.5678.97] of 
 seconded employee [PERSON:Robert Nash] is wrong in the payroll records.
 
 Payments go to [IBAN:CH93 0076 2011 6238 5295 7] and the company identification
-number is [COMPANY_ID:CHE-116.281.710]. The [LOCATION:Zurich] office takes over the
+number is [COMPANY_ID:CHE-526.018.151]. The [LOCATION:Zurich] office takes over the
 engagement in April, and the [JOB_TITLE:technical lead] [PERSON:Alan Pritchard]
 will relocate to [LOCATION:Geneva] for six months.
 

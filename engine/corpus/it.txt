@@ -27,7 +27,7 @@ La controparte [ORGANISATION:Studio Legale Moretti e Associati] di
 Linea diretta [PHONE:02 8632 1470], senza prefisso internazionale.
 
 Fatturazione a [ORGANISATION:Fiordaliso Consulting SA],
-[ADDRESS:Bahnhofstrasse 12, 8001 Zurigo], UID [COMPANY_ID:CHE-116.281.710].
+[ADDRESS:Bahnhofstrasse 12, 8001 Zurigo], UID [COMPANY_ID:CHE-526.018.151].
 Il server di test resta [IP_ADDRESS:10.42.7.19] fino al collaudo.
 
 Ordine numero 90210 del 03.03.2024, 250 pezzi, consegna prevista in aprile.

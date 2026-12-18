@@ -47,7 +47,7 @@ def build() -> Path:
     document.add_heading("Fornitore", level=2)
     supplier = document.add_paragraph()
     supplier.add_run("Fiordaliso Consulting SA").bold = True
-    supplier.add_run("\nBahnhofstrasse 12, 8001 Zurigo\nUID: CHE-116.281.710")
+    supplier.add_run("\nBahnhofstrasse 12, 8001 Zurigo\nUID: CHE-526.018.151")
 
     document.add_heading("Cliente", level=2)
     client = document.add_paragraph()

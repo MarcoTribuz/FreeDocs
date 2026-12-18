@@ -68,7 +68,7 @@ CANARIES: dict[str, str] = {
     "IT_PARTITA_IVA": "00743110157",
     "IBAN": "CH93 0076 2011 6238 5295 7",
     "CH_AHV": "756.1234.5678.97",
-    "CH_UID": "CHE-116.281.710",
+    "CH_UID": "CHE-526.018.151",
     "CREDIT_CARD": "4111 1111 1111 1111",
     "EMAIL": "mario.rossi@example.com",
     "IP_ADDRESS": "192.168.13.37",
@@ -144,7 +144,7 @@ NEAR_MISSES: list[str] = [
     "00743110158",  # partita IVA, last digit changed
     "CH93 0076 2011 6238 5295 8",  # IBAN failing mod-97
     "756.1234.5678.98",  # AHV with the wrong EAN-13 check digit
-    "CHE-116.281.711",  # UID failing its mod-11 check
+    "CHE-526.018.152",  # UID failing its mod-11 check
     "4111 1111 1111 1112",  # card failing Luhn
     "999.999.999.999",  # not a v4 address
     "36574261800",  # German IdNr, last digit changed
