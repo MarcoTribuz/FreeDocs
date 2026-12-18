@@ -105,6 +105,20 @@ How to build and launch on each of these by hand, and where to record the result
 is [building](building.md). Deploying the Windows `.msi` through Intune is
 [intune](intune.md).
 
+**The Microsoft Store package.** On Windows `app.yml` also runs
+`app/packaging/msix.py`, which unpacks the `.msi` with an administrative install
+and repackages that exact layout as an `.msix` carrying the identity Partner
+Center assigned (`MarcoTribuzio.FreeDocs`, publisher display name
+`Marco Tribuzio`). It is a workflow artifact, `freedocs-msix`, and not a release
+asset: the Store package is unsigned because the Store signs it after
+certification, so it cannot be installed from a download page. Beside it are a
+copy signed with a throwaway certificate, `FreeDocs-test.cer` and
+`install-test.ps1`, for installing on one test PC; the certificate's private key
+is deleted right after signing. The job installs that copy, checks the engine is
+inside, and removes it. The script refuses a development version (the Store
+wants `X.Y.Z.0`, always higher than the last submission) and any file whose
+installed path under `WindowsApps` would reach 260 characters.
+
 **Nothing is signed, and nothing is set up to be.** The repository has no secrets
 at all, and `app.yml` deliberately sets no Apple signing variables: an unset
 secret does not arrive absent, it arrives as a set-and-empty variable, which
