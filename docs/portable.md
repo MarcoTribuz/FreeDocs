@@ -203,8 +203,8 @@ belongs.
 - **No Tesseract binary**, per the section above.
 - **Theme and locale are not portable.** They live in `localStorage`, which means
   the webview's profile under the OS app-data directory keyed by
-  `ch.realise.freedocs` — so a portable copy leaves those two values behind on the
-  host. Deliberate: `theme.svelte.ts` resolves the preference *during module
+  `io.github.marcotribuz.freedocs` — so a portable copy leaves those two values
+  behind on the host. Deliberate: `theme.svelte.ts` resolves the preference *during module
   import* so nothing paints before it, and moving it to a file would reintroduce
   the async read at boot, and with it the flash of the wrong theme. Two enum
   values are not worth that.

@@ -110,7 +110,7 @@ class DocxSpec:
     title: str = "Scheda cliente riservata"
     subject: str = "mario.rossi@example.com"
     keywords: str = "CH93 0076 2011 6238 5295 7"
-    company: str = "Realise Consulting SA"
+    company: str = "Fiordaliso Consulting SA"
     manager: str = "Giuseppe Conti"
     template: str = "C:\\Users\\mtribuzio\\Templates\\Riservato.dotx"
     #: Hyperlink targets Word also caches in ``docProps/app.xml`` ``HLinks``.

@@ -83,7 +83,7 @@ def test_a_lowercase_name_carrying_a_legal_form_is_kept():
 
 def test_checksum_backed_types_are_never_looked_at():
     """A suppression rule that second-guesses a check digit is a bug."""
-    identifier = finding("CHE-116.281.710", EntityType.COMPANY_ID)
+    identifier = finding("CHE-526.018.151", EntityType.COMPANY_ID)
     assert keeps([identifier]) == [identifier]
 
 

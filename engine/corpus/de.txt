@@ -13,7 +13,7 @@ Die AHV-Nummer [NATIONAL_ID:756.1234.5678.97] des entsandten Mitarbeiters
 [PERSON:Andreas Weber] ist im System falsch erfasst.
 
 Zahlungen erfolgen auf [IBAN:CH93 0076 2011 6238 5295 7], die
-Unternehmens-Identifikationsnummer lautet [COMPANY_ID:CHE-116.281.710].
+Unternehmens-Identifikationsnummer lautet [COMPANY_ID:CHE-526.018.151].
 Die Niederlassung [LOCATION:Bern] ubernimmt die Betreuung ab April, der
 [JOB_TITLE:technische Leiter] [PERSON:Markus Baumann] wechselt nach
 [LOCATION:Winterthur].

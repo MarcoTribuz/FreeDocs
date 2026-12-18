@@ -749,7 +749,7 @@ Wireframe (desktop; mobile stacks in the same order):
 │  Free · AGPL-3.0 · macOS, Windows, Linux · no account           │
 ├─────────────────────────────────────────────────────────────────┤
 │  Before                         │ After                         │
-│  Realise Consulting SA …        │ [ORGANISATION_1] …            │
+│  Fiordaliso Consulting SA …        │ [ORGANISATION_1] …            │
 │  …il foro competente è Zurigo.  │ …il foro competente è Zurigo. │
 │  ↳ Why the last row matters (2 sentences)  · Try the sample file│
 ├─────────────────────────────────────────────────────────────────┤

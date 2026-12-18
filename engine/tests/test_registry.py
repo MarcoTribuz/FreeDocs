@@ -316,17 +316,17 @@ class TestWhatGrantsAnAllowance:
         that contains it once - and the allowance is a count, so the second one
         is a hole a failed write-back could hide in.
         """
-        text = "Realise SA a livre le rapport. La societe realise les travaux."
+        text = "Execute SA a livre le rapport. La societe execute les travaux."
         registry = self._registry(
             lambda t: (
-                self._spans(t, "Realise", EntityType.ORGANISATION)
-                + self._spans(t, "realise", EntityType.ORGANISATION)
+                self._spans(t, "Execute", EntityType.ORGANISATION)
+                + self._spans(t, "execute", EntityType.ORGANISATION)
             )
         )
         _, suppressed = registry.detect_with_suppressions(text)
         starts = [s.finding.span.start for s in suppressed]
         assert starts == sorted(set(starts))
-        assert starts == [text.index("realise", text.index("societe"))]
+        assert starts == [text.index("execute", text.index("societe"))]
 
     def test_no_state_survives_between_calls(self):
         """One registry serves a whole session, and a batch is more than one file.
