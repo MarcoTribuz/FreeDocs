@@ -46,7 +46,7 @@ def build() -> Path:
 
     document.add_heading("Fornitore", level=2)
     supplier = document.add_paragraph()
-    supplier.add_run("Realise Consulting SA").bold = True
+    supplier.add_run("Fiordaliso Consulting SA").bold = True
     supplier.add_run("\nBahnhofstrasse 12, 8001 Zurigo\nUID: CHE-116.281.710")
 
     document.add_heading("Cliente", level=2)
@@ -87,7 +87,7 @@ def build() -> Path:
     # report, and no amount of reading the visible text reveals it.
     document.core_properties.author = "Mario Rossi"
     document.core_properties.last_modified_by = "Anna Bianchi"
-    document.core_properties.company = "Realise Consulting SA"
+    document.core_properties.company = "Fiordaliso Consulting SA"
 
     target = HERE / "offerta-esempio.docx"
     document.save(target)

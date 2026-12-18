@@ -434,7 +434,7 @@ def test_the_macro_project_does_not_survive(loaded: Path):
 @pytest.mark.leak
 def test_metadata_does_not_survive(loaded: Path):
     output = l1_scrubber().scrub_file(loaded).output
-    for value in ("Marco Tribuzio", "Riservato", "Realise Consulting SA"):
+    for value in ("Marco Tribuzio", "Riservato", "Fiordaliso Consulting SA"):
         assert not survives_anywhere(output, value), value
 
 

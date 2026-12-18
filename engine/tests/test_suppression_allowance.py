@@ -39,7 +39,7 @@ JURISDICTION_DOC = (
 #: A company whose name is also an ordinary lowercase word. The rule that drops
 #: the second is case-sensitive; verification casefolds. Both are correct.
 LOWERCASE_DOC = (
-    "Realise SA a livre le rapport d'avancement.\nLa societe realise les travaux depuis mars.\n"
+    "Execute SA a livre le rapport d'avancement.\nLa societe execute les travaux depuis mars.\n"
 )
 
 
@@ -109,7 +109,7 @@ def test_the_jurisdiction_mention_is_still_in_the_output(tmp_path: Path):
 def test_a_lowercase_copy_of_a_confirmed_name_is_removed(tmp_path: Path):
     """A confirmed company propagates onto its lowercase occurrences, and stays.
 
-    This case used to be an allowance: the model claimed `Realise` and the
+    This case used to be an allowance: the model claimed `Execute` and the
     lowercase rule dropped the propagated copy, so the copy stayed in the output
     and stage 6 had to be told to permit it. Exempting copies from that rule -
     which the `swica` filename case forced - fixes it at the root instead, and a
@@ -122,7 +122,7 @@ def test_a_lowercase_copy_of_a_confirmed_name_is_removed(tmp_path: Path):
     copy sitting inside a compound token - `_swica_` has a separator beside it
     and a verb in prose does not - which needs the text and a measured case.
     """
-    result = scrubber_for("Realise", EntityType.ORGANISATION).scrub_file(
+    result = scrubber_for("Execute", EntityType.ORGANISATION).scrub_file(
         source(tmp_path, LOWERCASE_DOC)
     )
     assert result.verify.ok, result.verify.summary()

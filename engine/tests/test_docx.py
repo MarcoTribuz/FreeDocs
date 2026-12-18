@@ -132,9 +132,9 @@ def test_every_anchor_maps_back_to_its_element(tmp_path: Path):
 
 def test_header_and_footer_text_is_extracted(tmp_path: Path):
     """Where the client name sits on every page, and where tools forget to look."""
-    path = make(tmp_path / "s.docx", header="Realise Consulting SA", footer="Pagina 1")
+    path = make(tmp_path / "s.docx", header="Fiordaliso Consulting SA", footer="Pagina 1")
     stream = handler_for(path).extract()
-    assert "Realise Consulting SA" in stream.text
+    assert "Fiordaliso Consulting SA" in stream.text
     assert "Pagina 1" in stream.text
 
 
@@ -362,7 +362,7 @@ def loaded(tmp_path: Path) -> Path:
         deleted="Il precedente referente era Anna Bianchi",
         inserted="Nuovo referente confermato",
         comment="verificare con il titolare",
-        header="Realise Consulting SA",
+        header="Fiordaliso Consulting SA",
         footer="Pagina 1",
     )
 
