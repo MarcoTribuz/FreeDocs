@@ -300,6 +300,51 @@ describe('what this machine can do', () => {
 	});
 });
 
+describe('decisions about one occurrence', () => {
+	// The engine counts code points; the review pane slices UTF-16. With an
+	// emoji before the value the two disagree by one, and a decision built from
+	// the rendering copy would describe text the person never saw.
+	const DOC = '/docs/note.txt';
+	const finding = {
+		start: 2,
+		end: 13,
+		text: 'Mario Rossi',
+		entity: 'PERSON',
+		action: 'surrogate',
+		confidence: 0.9,
+		detector: 'gliner2:person',
+		layer: 'L2'
+	};
+
+	beforeEach(() => {
+		app.setMode('scrub');
+		session.files = [DOC];
+		session.keptSpans = {};
+		session.removedSpans = {};
+		session.extraValues = {};
+		fakes.engine.answer('inspect', { findings: [finding], text: '\u{1F600} Mario Rossi' });
+	});
+
+	it('keeps an occurrence by the engine offsets, past an emoji', async () => {
+		await app.loadInspection(DOC);
+		const shown = session.inspections[DOC].findings[0];
+		app.toggleDecision(DOC, shown);
+		await vi.waitFor(() => expect(fakes.engine.sent('inspect')).toHaveLength(2));
+
+		expect(fakes.engine.sent('inspect')[1]).toMatchObject({
+			path: DOC,
+			keep_spans: [{ start: 2, end: 13, text: 'Mario Rossi', path: DOC }]
+		});
+	});
+
+	it('asks for the text the review renders, and nothing more than that file', async () => {
+		await app.loadInspection(DOC);
+
+		expect(fakes.engine.sent('inspect')[0]).toMatchObject({ path: DOC, include_text: true });
+		expect(fakes.engine.sent('inspect')[0]).not.toHaveProperty('keep_spans');
+	});
+});
+
 describe('the restore passphrase', () => {
 	beforeEach(() => {
 		restore.file = '/back/reply.docx';
