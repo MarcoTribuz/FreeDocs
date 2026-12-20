@@ -552,8 +552,9 @@ has none to abuse. That second half is the justification; the sandbox is the bon
 The cost is the transport: a 400 MB PDF in base64 is a 533 MB line on a
 newline-delimited channel, so it needs a side channel. Its own piece of work, not a
 patch. Only the app gains — the CLI runs in the user's own shell, where the process
-already *is* the user. macOS is blocked further back anyway: the hardened runtime is
-applied by code signing, which this project has decided against.
+already *is* the user. On macOS the hardened runtime is now on, applied when the app and
+the engine are signed for Developer ID (`app/packaging/sign_macos.py`); it
+constrains what the process may load and execute, not which files it may open.
 
 `doctor` prints both halves in one line, and `capabilities` publishes
 `network_blocked` and `hardening`, so the absence cannot be read as presence.
@@ -1143,7 +1144,7 @@ and a flag is never a removal.
 **The case that needs no propagation to happen is the case-asymmetry one.**
 `_is_lowercase_common_noun` is case-sensitive on purpose — a company name is
 capitalised in all four languages the model reads — and verification casefolds on
-purpose. `Réalise` the company and `réalise` the verb are one value to stage 6
+purpose. `Élabore` the company and `élabore` the verb are one value to stage 6
 and two occurrences to the suppression pass. Neither side is wrong and neither
 should be changed to match the other: making the rule case-insensitive would
 redact the verb throughout the document.

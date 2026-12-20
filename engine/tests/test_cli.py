@@ -38,7 +38,7 @@ def document(tmp_path: Path) -> Path:
     """A plain text file carrying one identifier L1 is certain about."""
     path = tmp_path / "offerta.txt"
     path.write_text(
-        "Fattura per Realise Consulting SA.\n"
+        "Fattura per Fiordaliso Consulting SA.\n"
         "IBAN CH93 0076 2011 6238 5295 7 entro trenta giorni.\n",
         encoding="utf-8",
     )
@@ -56,7 +56,7 @@ def docx(tmp_path: Path) -> Path:
     return write_docx(
         tmp_path / "scheda.docx",
         DocxSpec(
-            paragraphs=[["Cliente ", "Realise Consulting SA"]],
+            paragraphs=[["Cliente ", "Fiordaliso Consulting SA"]],
             comment="cliente moroso",
             deleted="sconto riservato 40%",
         ),
@@ -637,11 +637,11 @@ TERMS_PASSPHRASE = "correct horse battery staple"
 def test_remove_takes_out_a_value_no_detector_found(document: Path, tmp_path: Path):
     out = tmp_path / "out"
     status = cli.main(
-        ["scrub", str(document), "-o", str(out), *L1, "--remove", "Realise Consulting SA"]
+        ["scrub", str(document), "-o", str(out), *L1, "--remove", "Fiordaliso Consulting SA"]
     )
     assert status == cli.EXIT_OK
     scrubbed = (out / scrubbed_name(document)).read_text(encoding="utf-8")
-    assert "Realise Consulting SA" not in scrubbed
+    assert "Fiordaliso Consulting SA" not in scrubbed
 
 
 def test_a_term_list_is_used_by_scrub_and_counted_in_the_report(
@@ -653,7 +653,7 @@ def test_a_term_list_is_used_by_scrub_and_counted_in_the_report(
     assert cli.main(["terms", "create", str(terms)]) == cli.EXIT_OK
     monkeypatch.setenv(cli.TERMS_PASSPHRASE_ENV, TERMS_PASSPHRASE)
     assert (
-        cli.main(["terms", "add", str(terms), "Realise Consulting SA", "Progetto Aurora"])
+        cli.main(["terms", "add", str(terms), "Fiordaliso Consulting SA", "Progetto Aurora"])
         == cli.EXIT_OK
     )
 
@@ -674,7 +674,7 @@ def test_a_term_list_is_used_by_scrub_and_counted_in_the_report(
     )
     assert status == cli.EXIT_OK
     scrubbed = (out / scrubbed_name(document)).read_text(encoding="utf-8")
-    assert "Realise Consulting SA" not in scrubbed
+    assert "Fiordaliso Consulting SA" not in scrubbed
     written = report.read_text(encoding="utf-8")
     assert '"loaded": 2' in written and '"matched": 1' in written
     assert "Progetto Aurora" not in written

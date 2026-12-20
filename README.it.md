@@ -91,7 +91,7 @@ Quell'esecuzione è riproducibile — il file è
 
 | Prima | Dopo |
 |---|---|
-| Realise Consulting SA<br>Bahnhofstrasse 12, 8001 Zurigo<br>UID: CHE-116.281.710 | `[ORGANISATION_1]`<br>`[ADDRESS_1]`<br>UID: `[COMPANY_ID_1]` |
+| Fiordaliso Consulting SA<br>Bahnhofstrasse 12, 8001 Zurigo<br>UID: CHE-526.018.151 | `[ORGANISATION_1]`<br>`[ADDRESS_1]`<br>UID: `[COMPANY_ID_1]` |
 | Referente: Laura Esposito, responsabile acquisti | Referente: `[PERSON_1]`, responsabile acquisti |
 | IBAN per i pagamenti: CH93 0076 2011 6238 5295 7 | IBAN per i pagamenti: `[IBAN_1]` |
 | …il foro competente è **Zurigo**. | …il foro competente è **Zurigo**. |
@@ -154,7 +154,9 @@ cd app && npm install
 npm run tauri build     # oppure: npm run tauri dev
 ```
 
-Non c'è ancora una release firmata da scaricare. Gli installer vengono costruiti
+Dalla 2.1.0 l'app per macOS è firmata e notarizzata da Apple, quindi si apre
+senza avvisi; gli installer per Windows non sono firmati, perché su Windows la
+copia firmata è quella del Microsoft Store. Gli installer vengono costruiti
 in CI per macOS, Linux e Windows a ogni push su `main`; macOS è il solo che una
 persona abbia effettivamente lanciato, quindi per gli altri due leggi "si
 compila" e non "funziona". → [packaging](docs/packaging.md)
@@ -311,7 +313,7 @@ oltre è lavoro nuovo, non una milestone rimasta.
 </details>
 
 Lacune note, dichiarate invece di nascoste: nessuna build per macOS Intel (serve
-una macchina Intel), nessuna release firmata, nessun binario Tesseract nel bundle
+una macchina Intel), nessun installer Windows firmato (quello firmato è il pacchetto dello Store), nessun binario Tesseract nel bundle
 portable (non può esserci: PyMuPDF lo invoca come processo esterno), e torch pesa
 501 MB su un bundle da 1,0 GB che un export ONNX ridurrebbe in gran parte — dopo
 aver rieseguito il benchmark per dimostrare che i numeri tengono. Gli installer

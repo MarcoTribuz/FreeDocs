@@ -91,7 +91,7 @@ Dieser Lauf ist reproduzierbar — die Datei ist
 
 | Vorher | Nachher |
 |---|---|
-| Realise Consulting SA<br>Bahnhofstrasse 12, 8001 Zurigo<br>UID: CHE-116.281.710 | `[ORGANISATION_1]`<br>`[ADDRESS_1]`<br>UID: `[COMPANY_ID_1]` |
+| Fiordaliso Consulting SA<br>Bahnhofstrasse 12, 8001 Zurigo<br>UID: CHE-526.018.151 | `[ORGANISATION_1]`<br>`[ADDRESS_1]`<br>UID: `[COMPANY_ID_1]` |
 | Referente: Laura Esposito, responsabile acquisti | Referente: `[PERSON_1]`, responsabile acquisti |
 | IBAN per i pagamenti: CH93 0076 2011 6238 5295 7 | IBAN per i pagamenti: `[IBAN_1]` |
 | …il foro competente è **Zurigo**. | …il foro competente è **Zurigo**. |
@@ -157,7 +157,9 @@ cd app && npm install
 npm run tauri build     # oder: npm run tauri dev
 ```
 
-Es gibt noch kein signiertes Release zum Herunterladen. Die Installer werden in
+Ab 2.1.0 ist die macOS-App von Apple signiert und notarisiert und öffnet sich
+ohne Warnung; die Windows-Installer sind nicht signiert, denn unter Windows ist
+die signierte Fassung die aus dem Microsoft Store. Die Installer werden in
 der CI für macOS, Linux und Windows bei jedem Push auf `main` gebaut; macOS ist
 das einzige, das ein Mensch tatsächlich gestartet hat — für die anderen zwei lesen
 Sie also "baut" und nicht "funktioniert". → [Packaging](docs/packaging.md)
@@ -319,7 +321,7 @@ kein offener Meilenstein.
 </details>
 
 Bekannte Lücken, genannt statt versteckt: kein Build für Intel-macOS (braucht
-einen Intel-Rechner), noch kein signiertes Release, keine Tesseract-Binary im
+einen Intel-Rechner), kein signierter Windows-Installer (signiert ist das Store-Paket), keine Tesseract-Binary im
 portablen Bundle (die kann es nicht geben — PyMuPDF ruft sie als externen Prozess
 auf), und torch macht 501 MB eines 1,0-GB-Bundles aus, das ein ONNX-Export
 größtenteils entfernen würde — nachdem der Benchmark erneut gelaufen ist und

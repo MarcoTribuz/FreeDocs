@@ -1,7 +1,7 @@
 Verbale di riunione - documento riservato
 
 Presenti: [PERSON:Mario Rossi] ([JOB_TITLE:direttore commerciale]), [PERSON:Anna Bianchi] e
-[PERSON:Giuseppe Conti] per [ORGANISATION:Realise Consulting SA].
+[PERSON:Giuseppe Conti] per [ORGANISATION:Fiordaliso Consulting SA].
 
 Il cliente [ORGANISATION:Ferrovie del Sud Srl], con sede in
 [ADDRESS:Via Garibaldi 42, 20121 Milano], ha confermato il rinnovo del contratto.
@@ -26,8 +26,8 @@ La controparte [ORGANISATION:Studio Legale Moretti e Associati] di
 [EMAIL:segreteria@studiomoretti.example], telefono [PHONE:+39 06 4820 1177].
 Linea diretta [PHONE:02 8632 1470], senza prefisso internazionale.
 
-Fatturazione a [ORGANISATION:Realise Consulting SA],
-[ADDRESS:Bahnhofstrasse 12, 8001 Zurigo], UID [COMPANY_ID:CHE-116.281.710].
+Fatturazione a [ORGANISATION:Fiordaliso Consulting SA],
+[ADDRESS:Bahnhofstrasse 12, 8001 Zurigo], UID [COMPANY_ID:CHE-526.018.151].
 Il server di test resta [IP_ADDRESS:10.42.7.19] fino al collaudo.
 
 Ordine numero 90210 del 03.03.2024, 250 pezzi, consegna prevista in aprile.
@@ -64,7 +64,7 @@ Protocollo 2024/00841. Scadenza periodo di prova 30.09.2024.
 
 Fattura - copia interna
 
-Emittente: [ORGANISATION:Realise Consulting SA], [ADDRESS:Bahnhofstrasse 12, 8001 Zurigo]
+Emittente: [ORGANISATION:Fiordaliso Consulting SA], [ADDRESS:Bahnhofstrasse 12, 8001 Zurigo]
 UID [COMPANY_ID:CHE-105.213.041]
 
 Destinatario: [ORGANISATION:Adriatica Logistica SpA]
@@ -95,10 +95,10 @@ Segnalazione tecnica - riservata
 
 Il guasto e stato aperto da [PERSON:Roberto Firenze], [JOB_TITLE:sistemista],
 che lavora nella sede di [LOCATION:Firenze]. Il suo indirizzo di posta e
-[EMAIL:r.firenze@realise.example] e il numero diretto [PHONE:+41 58 219 44 12].
+[EMAIL:r.firenze@fiordaliso.example] e il numero diretto [PHONE:+41 58 219 44 12].
 
 I server coinvolti sono [IP_ADDRESS:192.168.14.7] e [IP_ADDRESS:10.42.7.19],
-raggiungibili dal portale [URL:https://monitor.realise.example/incidenti].
+raggiungibili dal portale [URL:https://monitor.fiordaliso.example/incidenti].
 La scheda di rete sostituita aveva indirizzo [MAC_ADDRESS:00:1B:44:11:3A:B7].
 
 Ha collaborato [PERSON:Elena Milano] della sede di [LOCATION:Milano], insieme al
@@ -127,8 +127,8 @@ Fornitore sospeso: [ORGANISATION:Cartotecnica Lombarda SpA], partita IVA
 [VAT_ID:07364511001], sede [ADDRESS:Viale Certosa 210, 20156 Milano].
 Contatto amministrativo [EMAIL:amministrazione@cartolombarda.example].
 
-Portale ordini: [URL:https://fornitori.realise.example/portale/accesso]
-Documentazione tecnica: [URL:http://wiki.realise.example/logistica]
+Portale ordini: [URL:https://fornitori.fiordaliso.example/portale/accesso]
+Documentazione tecnica: [URL:http://wiki.fiordaliso.example/logistica]
 
 Apparati di rete censiti nel magazzino di [LOCATION:Chiasso]:
 switch principale [MAC_ADDRESS:3C:22:FB:8A:41:0D] su [IP_ADDRESS:172.16.4.2]

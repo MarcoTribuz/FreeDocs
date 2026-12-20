@@ -125,7 +125,7 @@ def smoke_test(bundle: Path) -> None:
         # Accented on purpose. A Windows engine reading stdin as cp1252 refused
         # every file under `C:\Users\JürgMüller\` as "does not exist", and
         # an ASCII temp path on a CI runner could never have shown it.
-        scratch = Path(root) / "Jürg Müller - Réalise"
+        scratch = Path(root) / "Jürg Müller - Élabore"
         scratch.mkdir()
         sample = Path(scratch) / "activité.txt"
         sample.write_text(SMOKE_TEXT, encoding="utf-8")

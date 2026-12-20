@@ -69,6 +69,9 @@ A section named in italics in one file may be in another of the three. **A fact
 worth remembering about this project goes in one of these files or in `docs/`,
 never only in Claude's local memory**, which does not travel with the repository.
 The repository is public: nothing personal, no client names, no credentials.
+FreeDocs is developed by one person and belongs to no company: the app
+identifier (`io.github.marcotribuz.freedocs`), the Store identity and the sample
+documents name none, and a fictitious company in an example stays fictitious.
 
 The rules that hold everywhere, each argued in the file that owns it:
 

@@ -44,7 +44,7 @@ class XlsxSpec:
     sheets: list[Sheet] = field(default_factory=list)
     creator: str = "Marco Tribuzio"
     title: str = "Riservato"
-    company: str = "Realise Consulting SA"
+    company: str = "Fiordaliso Consulting SA"
     #: Blankable so a genuinely clean workbook can be built for the tests.
     total_time: str = "91"
     #: Emitted as ``TitlesOfParts``, which is where Excel repeats sheet names.

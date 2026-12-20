@@ -68,7 +68,7 @@ Also seen in R0:
   the screen does not say so. To check against the engine's fields before
   rewording, not by guessing in the window.
 - A mark followed by a full stop can leave the stop alone at the start of the next
-  line (`CHE-116.281.710` then "."). The page view must not break between a mark
+  line (`CHE-526.018.151` then "."). The page view must not break between a mark
   and its trailing punctuation.
 
 The method is repeatable and touches nothing in the repository. Record the

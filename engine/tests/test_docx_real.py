@@ -55,7 +55,7 @@ def build_realistic(path: Path) -> Path:
     table.rows[0].cells[1].text = "seconda cella"
 
     section = document.sections[0]
-    section.header.paragraphs[0].text = "Realise Consulting SA"
+    section.header.paragraphs[0].text = "Fiordaliso Consulting SA"
     section.footer.paragraphs[0].text = "Pagina 1"
 
     document.save(path)

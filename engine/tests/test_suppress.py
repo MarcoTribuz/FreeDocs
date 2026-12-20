@@ -83,7 +83,7 @@ def test_a_lowercase_name_carrying_a_legal_form_is_kept():
 
 def test_checksum_backed_types_are_never_looked_at():
     """A suppression rule that second-guesses a check digit is a bug."""
-    identifier = finding("CHE-116.281.710", EntityType.COMPANY_ID)
+    identifier = finding("CHE-526.018.151", EntityType.COMPANY_ID)
     assert keeps([identifier]) == [identifier]
 
 
@@ -191,15 +191,15 @@ def test_drop_non_identifying_reports_the_country_it_dropped():
 def test_drop_non_identifying_reports_the_lowercase_noun_it_dropped():
     """The case that made this necessary, and it needs no propagation to happen.
 
-    ``Réalise`` is a company and ``réalise`` is a verb. The rule is
+    ``Élabore`` is a company and ``élabore`` is a verb. The rule is
     case-sensitive on purpose; verification casefolds on purpose. Neither is
     wrong and together they turn a correct suppression into a reported leak.
     """
-    company = finding("Réalise", EntityType.ORGANISATION)
-    verb = finding("réalise", EntityType.ORGANISATION, start=60)
+    company = finding("Élabore", EntityType.ORGANISATION)
+    verb = finding("élabore", EntityType.ORGANISATION, start=60)
     kept, suppressed = drop_non_identifying([company, verb])
-    assert [f.text for f in kept] == ["Réalise"]
-    assert [(s.rule, s.finding.text) for s in suppressed] == [(NON_IDENTIFYING, "réalise")]
+    assert [f.text for f in kept] == ["Élabore"]
+    assert [(s.rule, s.finding.text) for s in suppressed] == [(NON_IDENTIFYING, "élabore")]
 
 
 def test_dropping_nothing_reports_nothing():

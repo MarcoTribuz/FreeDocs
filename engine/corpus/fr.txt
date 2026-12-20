@@ -13,7 +13,7 @@ Le numéro AVS [NATIONAL_ID:756.1234.5678.97] du collaborateur détaché est err
 dans les archives et doit etre corrige.
 
 Les paiements se font sur [IBAN:CH93 0076 2011 6238 5295 7], le numéro
-d'identification de l'entreprise est [COMPANY_ID:CHE-116.281.710].
+d'identification de l'entreprise est [COMPANY_ID:CHE-526.018.151].
 La succursale de [LOCATION:Neuchatel] reprend le dossier des avril, et le
 [JOB_TITLE:directeur des operations] [PERSON:Nicolas Perret] sera détaché a
 [LOCATION:Fribourg] pour six mois.

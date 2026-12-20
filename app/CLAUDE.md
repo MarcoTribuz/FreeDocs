@@ -428,6 +428,31 @@ The MSI path reaches PowerShell through an environment variable because
 the path becomes code, measured with `pwsh`. Nothing past the script's checks
 has run on Windows; `docs/intune.md` holds the pilot table.
 
+**The Store gets an MSIX made from the MSI, and the Store signs it.**
+`app/packaging/msix.py` unpacks the `.msi` with `msiexec /a` (the installed
+layout, nothing run) and packs it with the identity Partner Center assigned —
+`MarcoTribuzio.FreeDocs`, `CN=B64CE17E-…`, display name `Marco Tribuzio` —
+copied into constants and pinned by `test_msix.py`, because a typo is an upload
+refused after a 26-minute build. The package for the Store stays unsigned; a
+separate `-test.msix` is signed with a self-signed certificate whose subject is
+that publisher, since Windows installs a package only when signer and
+`Publisher` match, and the private key is deleted the moment it has signed.
+`app.yml` installs that copy on the runner and removes it. It replaced
+`msix_spike.ps1`, whose deeper checks (the engine run inside the package
+context, the window spawning its sidecar) passed on 13 October 2026 and live in
+the history. The Store listing, the submission and `runFullTrust`'s
+justification happen in Partner Center, not in this repository.
+
+**The Mac app is Developer ID signed and notarized, and the engine is signed
+before Tauri sees it.** Tauri signs what it builds; the sidecar is a resource
+directory of ~140 Mach-O files that PyInstaller signs only ad hoc, and
+notarization refuses the app over any one of them. `app/packaging/sign_macos.py`
+signs them inside-out (no `--deep`), found by header rather than extension
+because torch ships `protoc` with none, and does nothing without an identity, so
+a local unsigned build is unchanged. No entitlements: the hardened-runtime engine
+passed the whole smoke test without one, and each one would be a protection
+switched off. Details and the six secrets in `docs/packaging.md`.
+
 One-dir, not one-file: a one-file bundle unpacks half a gigabyte of torch to a
 temp directory on every launch. `tauri.conf.json` ships it as a resource and
 `src-tauri/src/engine.rs` spawns the executable inside it, falling back to the
@@ -440,6 +465,8 @@ NER layer present in a bundle that had no model stack in it at all, and the firs
 real document failed. The smoke test now inspects a sentence with a name in it and
 demands a `PERSON` finding. Anything imported inside a function needs
 `collect_submodules` in the spec; PyInstaller cannot see call-time imports.
+
+**`tauri build` refuses Tauri crates and `@tauri-apps/*` packages a minor apart, and `tauri dev` does not check.** Dependabot moves the cargo and npm groups separately, so after a `tauri-safe` bump `Cargo.lock` was on `tauri` 2.13 and `tauri-plugin-dialog` 2.9 while npm held 2.12 and 2.8: the window ran fine in development and all three bundle jobs of the 2.0.0 release failed. Align the npm packages in the same branch as the crate bump, and dispatch `app.yml` before tagging.
 
 **`CI=true` is required for `tauri build`.** The `.dmg` step runs AppleScript to
 arrange icons in a Finder window; without Finder automation permission it fails

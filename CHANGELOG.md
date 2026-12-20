@@ -23,6 +23,27 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 2.1.0 — 2026-12-20
+
+- **The Mac app is signed and notarized.** It is signed with a Developer ID in
+  the name of Marco Tribuzio and notarized by Apple, so it opens without the
+  "unidentified developer" warning or a trip to System Settings. Every binary of
+  the engine inside it is signed too, with the hardened runtime on.
+- **Windows gets a Microsoft Store package.** Each release now builds an MSIX
+  with the identity the Store assigned, for submission there; the Store signs
+  it and keeps it up to date. The `.msi` and the NSIS installer on this page are
+  unchanged and stay unsigned: on Windows, the Store is the signed route. The
+  package declares English, Italian, German and French, the languages the
+  window speaks.
+- **FreeDocs names no company.** It is developed by one person: the app
+  identifier is now `io.github.marcotribuz.freedocs`, and the sample documents
+  use an invented company and an invented company number. Changing the
+  identifier moves the app's own settings, so the theme and the language go
+  back to their defaults once after updating. Documents, key files and term lists are
+  not affected.
+- **A privacy policy**, `PRIVACY.md`: nothing is collected, and the two network
+  connections the app can make are named.
+
 ## 2.0.0 — 2026-12-17
 
 - **A copy never takes its source's name.** `scrub` writes `NAME (scrubbed).EXT`
