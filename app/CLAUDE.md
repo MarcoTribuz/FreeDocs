@@ -443,6 +443,16 @@ context, the window spawning its sidecar) passed on 13 October 2026 and live in
 the history. The Store listing, the submission and `runFullTrust`'s
 justification happen in Partner Center, not in this repository.
 
+**The Mac app is Developer ID signed and notarized, and the engine is signed
+before Tauri sees it.** Tauri signs what it builds; the sidecar is a resource
+directory of ~140 Mach-O files that PyInstaller signs only ad hoc, and
+notarization refuses the app over any one of them. `app/packaging/sign_macos.py`
+signs them inside-out (no `--deep`), found by header rather than extension
+because torch ships `protoc` with none, and does nothing without an identity, so
+a local unsigned build is unchanged. No entitlements: the hardened-runtime engine
+passed the whole smoke test without one, and each one would be a protection
+switched off. Details and the six secrets in `docs/packaging.md`.
+
 One-dir, not one-file: a one-file bundle unpacks half a gigabyte of torch to a
 temp directory on every launch. `tauri.conf.json` ships it as a resource and
 `src-tauri/src/engine.rs` spawns the executable inside it, falling back to the

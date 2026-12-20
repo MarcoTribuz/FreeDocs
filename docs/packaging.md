@@ -119,14 +119,29 @@ inside, and removes it. The script refuses a development version (the Store
 wants `X.Y.Z.0`, always higher than the last submission) and any file whose
 installed path under `WindowsApps` would reach 260 characters.
 
-**Nothing is signed, and nothing is set up to be.** The repository has no secrets
-at all, and `app.yml` deliberately sets no Apple signing variables: an unset
-secret does not arrive absent, it arrives as a set-and-empty variable, which
-`tauri build` reads as "sign this" and then dies in
-`security: SecKeychainItemImport`. Restoring signing means adding the certificate
-*and* those variables together, in that order. An earlier version of this
-paragraph claimed signing was opt-in through secrets and that an unsigned build
-still worked; neither was true.
+**The macOS app is signed with a Developer ID and notarized; Linux and Windows
+installers are not signed.** Six repository secrets carry it: `APPLE_CERTIFICATE`
+(the `.p12`, base64) and `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`
+(`Developer ID Application: Marco Tribuzio (54DQ78PZAB)`), and the App Store
+Connect API key as `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_P8`.
+The macOS job fails when any is missing rather than shipping an unsigned `.dmg`.
+
+The order is what matters. The certificate is imported into a keychain made for
+the job; `app/packaging/sign_macos.py` then signs every Mach-O in the engine
+sidecar — about 140 files, deepest first, hardened runtime and a secure
+timestamp, `Python.framework` as a bundle, the engine executable last — before
+`tauri build` copies it into `Contents/Resources`. Tauri signs the app around it,
+notarizes it with the API key and staples the ticket, and a last step checks the
+result the way a user's Mac will (`codesign --verify --deep --strict`, `spctl`,
+`stapler validate`). The engine needs no entitlements: signed with the hardened
+runtime it passed the full smoke test, model and torch included.
+
+`tauri-action` is deliberately never given `APPLE_CERTIFICATE`. It would import
+the certificate into a second keychain of its own after the engine had already
+needed it, and an unset secret arrives as a set-and-empty variable, which
+`tauri build` reads as "sign this" and dies on in `SecKeychainItemImport` — which
+is how both macOS jobs once failed after five minutes of bundling. The Apple
+variables it does get are set on macOS only.
 
 `macos-14` was working when it was replaced by `macos-15`. It is *deprecated*,
 which is the state `macos-13` was in shortly before it stopped being assigned
