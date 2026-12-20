@@ -1,5 +1,3 @@
-import { open, save } from '@tauri-apps/plugin-dialog';
-import { getCurrentWebview } from '@tauri-apps/api/webview';
 import {
 	type Capabilities,
 	type CountryCoverage,
@@ -61,6 +59,7 @@ import { placeholdersByFinding } from './placeholders';
 import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
+import { platform } from './platform';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -447,9 +446,7 @@ export async function start(): Promise<() => void> {
 	}
 
 	unsubscribes.push(
-		await getCurrentWebview().onDragDropEvent((event) => {
-			if (event.payload.type === 'drop') addFiles(event.payload.paths);
-		})
+		await platform.onFilesDropped(addFiles)
 	);
 
 	return () => {
@@ -637,7 +634,7 @@ export async function recheck(): Promise<void> {
  * half-updated capabilities object.
  */
 export async function locateTesseract(): Promise<void> {
-	const picked = await open({ multiple: false, directory: false, title: i18n.m.chooseTesseract() });
+	const picked = await platform.choose({ multiple: false, directory: false, title: i18n.m.chooseTesseract() });
 	if (typeof picked !== 'string') return;
 	session.rechecking = true;
 	try {
@@ -994,7 +991,7 @@ export function passphraseMinimum(): number {
 }
 
 export async function pickKeyDirectory(): Promise<void> {
-	const chosen = await open({
+	const chosen = await platform.choose({
 		directory: true,
 		multiple: false,
 		title: i18n.m.chooseKeyDirectory()
@@ -1004,14 +1001,14 @@ export async function pickKeyDirectory(): Promise<void> {
 }
 
 export async function pickRestoreFile(): Promise<void> {
-	const chosen = await open({ multiple: false, directory: false });
+	const chosen = await platform.choose({ multiple: false, directory: false });
 	if (!chosen || Array.isArray(chosen)) return;
 	session.restoreFile = chosen;
 	session.restoreResult = null;
 }
 
 export async function pickRestoreMap(): Promise<void> {
-	const chosen = await open({
+	const chosen = await platform.choose({
 		multiple: false,
 		directory: false,
 		title: i18n.m.chooseKeyFile(),
@@ -1051,7 +1048,7 @@ export async function runRestore(): Promise<void> {
 	const key = session.restoreMap;
 	if (!document || !key || !session.restorePassphrase) return;
 
-	const target = await open({
+	const target = await platform.choose({
 		directory: true,
 		multiple: false,
 		title: i18n.m.chooseOutputDirectory()
@@ -1084,8 +1081,18 @@ export async function runRestore(): Promise<void> {
 	}
 }
 
+/**
+ * Show a written file in its folder.
+ *
+ * An action rather than a platform call from the screen, so the screens reach
+ * the operating system only through the session (frontend-mvvm.md, step 1).
+ */
+export function openFolder(path: string): void {
+	void platform.revealInFolder(path);
+}
+
 export async function pickFiles(): Promise<void> {
-	const chosen = await open({ multiple: true, directory: false });
+	const chosen = await platform.choose({ multiple: true, directory: false });
 	if (!chosen) return;
 	addFiles(Array.isArray(chosen) ? chosen : [chosen]);
 }
@@ -1584,7 +1591,7 @@ async function rerunOne(path: string, allowLeaks: boolean): Promise<void> {
 
 export async function runScrub(): Promise<void> {
 	if (session.mode === 'text') return runScrubText();
-	const target = await open({
+	const target = await platform.choose({
 		directory: true,
 		multiple: false,
 		title: i18n.m.chooseOutputDirectory()
@@ -1675,7 +1682,7 @@ const TERMS_FILTER = () => [{ name: i18n.m.termsFilter(), extensions: ['fdterms'
 /** Choose an existing list. Whatever was unlocked is locked first: one list at a time. */
 /** Whether a file was chosen, so a caller can go on to the passphrase. */
 export async function pickTermsFile(): Promise<boolean> {
-	const chosen = await open({
+	const chosen = await platform.choose({
 		multiple: false,
 		directory: false,
 		title: i18n.m.termsChooseFile(),
@@ -1690,7 +1697,7 @@ export async function pickTermsFile(): Promise<boolean> {
 
 /** Name a new list. Nothing is written until the passphrase is given twice. */
 export async function pickNewTermsFile(): Promise<boolean> {
-	const chosen = await save({
+	const chosen = await platform.chooseTarget({
 		title: i18n.m.termsChooseNew(),
 		defaultPath: 'firm.fdterms',
 		filters: TERMS_FILTER()
@@ -1851,7 +1858,7 @@ async function changeTerms(
  * file is not this tool's decision. The notice stays until dismissed.
  */
 export async function importTerms(): Promise<void> {
-	const chosen = await open({
+	const chosen = await platform.choose({
 		multiple: false,
 		directory: false,
 		title: i18n.m.termsChooseImport(),
@@ -1888,7 +1895,7 @@ export function armExport(armed: boolean): void {
 /** Second click: choose where, and write the list out unencrypted. */
 export async function exportTerms(): Promise<void> {
 	if (!session.termsExportArmed) return;
-	const chosen = await save({ title: i18n.m.termsChooseExport(), defaultPath: 'terms.txt' });
+	const chosen = await platform.chooseTarget({ title: i18n.m.termsChooseExport(), defaultPath: 'terms.txt' });
 	session.termsExportArmed = false;
 	if (!chosen) return;
 	session.termsBusy = true;

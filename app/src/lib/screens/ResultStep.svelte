@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { revealItemInDir } from '@tauri-apps/plugin-opener';
 	import {
 		clearFiles,
 		goTo,
@@ -8,7 +7,8 @@
 		session,
 		survivorQueued,
 		writeAnyway,
-		writeAnywayBlocker
+		writeAnywayBlocker,
+		openFolder
 	} from '$lib/app.svelte';
 	import { LEAK_DETECTED, type ScrubResult } from '$lib/engine';
 	import { survivors, writtenWithLeaks } from '$lib/leaks';
@@ -175,7 +175,7 @@
 					<Button
 						variant="link"
 						icon="folder-open"
-						onclick={() => revealItemInDir(result.output!)}
+						onclick={() => openFolder(result.output!)}
 					>
 						{m.openFolder()}
 					</Button>
@@ -213,7 +213,7 @@
 					<Button
 						variant="link"
 						icon="folder-open"
-						onclick={() => revealItemInDir(result.key_file!)}
+						onclick={() => openFolder(result.key_file!)}
 					>
 						{m.openFolder()}
 					</Button>

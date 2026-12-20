@@ -10,10 +10,10 @@
 		start,
 		textKeepBlocker,
 		totalFindings,
-		type Step
+		type Step,
+		openFolder
 	} from '$lib/app.svelte';
 	import RunOptions from '$lib/screens/RunOptions.svelte';
-	import { revealItemInDir } from '@tauri-apps/plugin-opener';
 	import { reachable as reachableIn } from '$lib/steps';
 	import { NEEDS_OCR } from '$lib/engine';
 	import Button from '$lib/components/Button.svelte';
@@ -193,7 +193,7 @@
 					<Button
 						variant="primary"
 						icon="folder-open"
-						onclick={() => revealItemInDir(firstWritten)}
+						onclick={() => openFolder(firstWritten)}
 					>
 						{m.openFolder()}
 					</Button>
