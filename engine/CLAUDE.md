@@ -1143,7 +1143,7 @@ and a flag is never a removal.
 **The case that needs no propagation to happen is the case-asymmetry one.**
 `_is_lowercase_common_noun` is case-sensitive on purpose — a company name is
 capitalised in all four languages the model reads — and verification casefolds on
-purpose. `Réalise` the company and `réalise` the verb are one value to stage 6
+purpose. `Élabore` the company and `élabore` the verb are one value to stage 6
 and two occurrences to the suppression pass. Neither side is wrong and neither
 should be changed to match the other: making the rule case-insensitive would
 redact the verb throughout the document.
