@@ -13,7 +13,6 @@ import {
 	type Progress,
 	type Stage,
 	type RemovedValue,
-	type RestoreResult,
 	type ScrubOptions,
 	type ScrubResult,
 	type TesseractRefusal,
@@ -33,7 +32,6 @@ import {
 	forget as forgetExtractions,
 	inspect,
 	onNotify,
-	restore,
 	reviewModels,
 	scrub,
 	forgetTextMaps,
@@ -54,6 +52,7 @@ import { offerSetup } from './setup';
 import { platform } from './platform';
 import * as storage from './storage';
 import { terms } from './vm/terms.svelte';
+import { restore } from './vm/restore.svelte';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -223,12 +222,6 @@ export const session = $state({
 	keyConfirm: '',
 	/** Where the engine put each key file, by document. Shown on the result step. */
 	keyFiles: {} as Record<string, string>,
-
-	/** The returned document, its key file, and what opens it. */
-	restoreFile: null as string | null,
-	restoreMap: null as string | null,
-	restorePassphrase: '',
-	restoreResult: null as RestoreResult | null,
 
 	/**
 	 * Text mode. The paste, what became of it, and the reply.
@@ -855,7 +848,7 @@ function unstashFiles(): void {
 function forgetSecrets(): void {
 	session.keyPassphrase = '';
 	session.keyConfirm = '';
-	session.restorePassphrase = '';
+	restore.forget();
 }
 
 /** Whether the key-file controls can do anything, which is the engine's answer. */
@@ -903,87 +896,6 @@ export async function pickKeyDirectory(): Promise<void> {
 	});
 	if (!chosen || Array.isArray(chosen)) return;
 	session.keyDir = chosen;
-}
-
-export async function pickRestoreFile(): Promise<void> {
-	const chosen = await platform.choose({ multiple: false, directory: false });
-	if (!chosen || Array.isArray(chosen)) return;
-	session.restoreFile = chosen;
-	session.restoreResult = null;
-}
-
-export async function pickRestoreMap(): Promise<void> {
-	const chosen = await platform.choose({
-		multiple: false,
-		directory: false,
-		title: i18n.m.chooseKeyFile(),
-		filters: [{ name: i18n.m.keyFileFilter(), extensions: ['fdmap'] }]
-	});
-	if (!chosen || Array.isArray(chosen)) return;
-	session.restoreMap = chosen;
-	session.restoreResult = null;
-}
-
-export function clearRestore(): void {
-	session.restoreFile = null;
-	session.restoreMap = null;
-	session.restoreResult = null;
-	session.step = 'file';
-	forgetSecrets();
-}
-
-/** What is still missing before a restore can run. Null means ready. */
-export function restoreBlocker(): 'document' | 'key' | 'passphrase' | null {
-	if (!session.restoreFile) return 'document';
-	if (!session.restoreMap) return 'key';
-	if (!session.restorePassphrase) return 'passphrase';
-	return null;
-}
-
-/**
- * Put the values back, and show what did not come back.
- *
- * `ok: false` is not a failure of this call and does not go through `fail()`: the
- * engine wrote the file either way, and the result screen names every placeholder
- * that did not make it. A half-restored document is still the user's best
- * artifact — the opposite of a scrub that leaked, where nothing is written.
- */
-export async function runRestore(): Promise<void> {
-	const document = session.restoreFile;
-	const key = session.restoreMap;
-	if (!document || !key || !session.restorePassphrase) return;
-
-	const target = await platform.choose({
-		directory: true,
-		multiple: false,
-		title: i18n.m.chooseOutputDirectory()
-	});
-	if (!target || Array.isArray(target)) return;
-
-	session.busy = 'restore';
-	session.problem = null;
-	session.restoreResult = null;
-	try {
-		const result = await restore(document, key, session.restorePassphrase, target);
-		session.restoreResult = result;
-		session.step = 'result';
-		announce(
-			result.ok
-				? i18n.m.announceRestored({
-						count: result.restored.reduce((sum, entry) => sum + entry.occurrences, 0)
-					})
-				: i18n.m.announceRestoredWithProblems({ count: result.problems.length }),
-			{ assertive: !result.ok }
-		);
-	} catch (error) {
-		fail(describe(error), codeOf(error));
-	} finally {
-		session.busy = null;
-		session.stage = null;
-		// Held for the call and no longer. Retyping it is the correct cost of a
-		// secret this window is not allowed to keep.
-		forgetSecrets();
-	}
 }
 
 /**
@@ -1703,4 +1615,23 @@ terms.attach({
 	reinspectAll,
 	sendValuesToList: () => setAddScope('list'),
 	describe
+});
+
+restore.attach({
+	begin: () => {
+		session.busy = 'restore';
+		session.problem = null;
+	},
+	end: () => {
+		session.busy = null;
+		session.stage = null;
+	},
+	fail: (error) => fail(describe(error), codeOf(error)),
+	showResult: () => {
+		session.step = 'result';
+	},
+	backToStart: () => {
+		session.step = 'file';
+	},
+	forgetSecrets
 });

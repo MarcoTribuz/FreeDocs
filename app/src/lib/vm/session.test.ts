@@ -35,6 +35,7 @@ vi.mock('../platform', () => ({
 
 const app = await import('../app.svelte');
 const { terms } = await import('./terms.svelte');
+const { restore } = await import('./restore.svelte');
 const { session } = app;
 
 const LIST = '/firm/firm.fdterms';
@@ -194,26 +195,26 @@ describe("the review's invite", () => {
 
 describe('the restore passphrase', () => {
 	beforeEach(() => {
-		session.restoreFile = '/back/reply.docx';
-		session.restoreMap = '/keys/offer.fdmap';
-		session.restorePassphrase = SECRET;
+		restore.file = '/back/reply.docx';
+		restore.map = '/keys/offer.fdmap';
+		restore.typePassphrase(SECRET);
 	});
 
 	it('is sent once and forgotten after a refusal', async () => {
 		fakes.platform.pick('/out');
 		fakes.engine.answer('restore', () => refusal('wrong passphrase'));
-		await app.runRestore();
+		await restore.run();
 
 		expect(fakes.engine.sent('restore')).toHaveLength(1);
 		expect(fakes.engine.sent('restore')[0]).toMatchObject({ passphrase: SECRET });
-		expect(session.restorePassphrase).toBe('');
+		expect(restore.passphrase).toBe('');
 	});
 
 	it('is kept when the folder dialog is dismissed, since nothing was sent', async () => {
 		fakes.platform.pick(null);
-		await app.runRestore();
+		await restore.run();
 
 		expect(fakes.engine.requests).toEqual([]);
-		expect(session.restorePassphrase).toBe(SECRET);
+		expect(restore.passphrase).toBe(SECRET);
 	});
 });

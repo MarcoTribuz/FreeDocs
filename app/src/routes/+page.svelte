@@ -14,6 +14,7 @@
 		openFolder
 	} from '$lib/app.svelte';
 	import RunOptions from '$lib/screens/RunOptions.svelte';
+	import { restore } from '$lib/vm/restore.svelte';
 	import { reachable as reachableIn } from '$lib/steps';
 	import { NEEDS_OCR } from '$lib/engine';
 	import Button from '$lib/components/Button.svelte';
@@ -68,7 +69,7 @@
 		reachableIn(session.mode, {
 			files: session.files.length,
 			results: session.results.length,
-			restored: session.restoreResult !== null,
+			restored: restore.result !== null,
 			textScrubbed: session.textResult !== null
 		})
 	);
