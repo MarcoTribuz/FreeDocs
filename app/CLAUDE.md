@@ -49,15 +49,53 @@ review.
 app.css                 the only global stylesheet: tokens, reset, focus ring
 routes/+layout.svelte   chrome (theme, language), skip link, the two live regions
 routes/+page.svelte     orchestrator: which step, what is reachable, the terminal failure
-lib/app.svelte.ts       the session: caps, files, inspections, results, options, actions
-lib/vm/                 view models split out of the session (docs/plans/frontend-mvvm.md)
-lib/vm/terms.svelte.ts  the term list: path, unlock, editor slice, the held passphrase
+lib/app.svelte.ts       start(), the actions that cross view models, and their wiring
+lib/vm/wizard           mode, step, what is running, the failure; a leaf, imports no view model
+lib/vm/machine          capabilities, identity, doctor, coverage, OCR repair
+lib/vm/options          countries, threshold, placeholder language, the local review
+lib/vm/documents        the batch, inspections, placeholders, Undo's offer, every inspect
+lib/vm/decisions        types left alone, kept/removed occurrences, named values (engine offsets)
+lib/vm/run              the key file and its passphrase, the scrub, results, write anyway
+lib/vm/terms            the term list: path, unlock, editor slice, the held passphrase
+lib/vm/text, restore    the two other modes, each with its own one-call secret
+lib/vm/review           per-file review state: selection, filter, block and segment caches
 lib/platform.ts         the only Tauri imports besides engine.ts: dialogs, reveal, drop, window
-lib/review.svelte.ts    per-file review state: selection, filter, block and segment caches
 lib/highlight.ts        PURE: blocks(), segment(), rebucket(), codePointOffsets()
+lib/added.ts, findings.ts, errors.ts   PURE: what the screens used to work out inline
 lib/i18n/               a typed message contract plus en, it, de, fr
 lib/components/         the primitives; lib/screens/ the three steps and their panes
 ```
+
+**The window is MVVM, and `npm run check` keeps it so.** Each view model is a
+class with `$state` fields, getters and methods, exported as one instance; the
+views read its fields and call its methods. Three rules, each a drift that
+happened once without anyone deciding it (docs/plans/frontend-mvvm.md), are
+checked by `app/scripts/layers.mjs` on every `npm run check`:
+
+- **A view never binds into a view model field.** A binding writes the field
+  without the view model knowing, which is how a passphrase could be set past
+  the one method that clears it. A view uses a function binding,
+  `bind:value={() => run.keyPassphrase, (v) => run.typeKeyPassphrase(v)}`, or a
+  value plus an event. The list of view models is read from `lib/vm/`, so a new
+  one is covered without editing the check. `review` is exempt: it is a plain
+  `$state` object of discardable view state.
+- **The operating system is reached through `lib/platform.ts`.** No other file
+  but `lib/engine.ts` imports `@tauri-apps/*`.
+- **The dependencies point one way.** `wizard` is a leaf; `documents` reads
+  `decisions` and `options`; `run` reads `documents`; nothing reads `run`. What
+  a view model may not import it reads through the host it is given by
+  `attach(host)`, all of them wired at the bottom of `app.svelte.ts`, and no view
+  model imports that module. Options are their own view model rather than part
+  of `run`, because an inspection is asked with them too and `documents` reading
+  `run` would be a cycle.
+
+Secrets are private fields (`#keyPassphrase`, `#passphrase`) with a getter and a
+`type…` method, never a public field. `lib/vm/session.test.ts` drives the view
+models against `FakeEngine` (`lib/vm/testing.ts`), which sits at
+`invoke('engine_request')` so the real `engine.ts` runs and every request body
+is recorded; it pins the secrets' lifetimes, the text-mode request bodies and a
+kept span past an emoji. Those are the frontend tests that are not pure-function
+tests, and they test request bodies and state, never rendering.
 
 **Tokens carry their measured contrast ratio as a comment.** There is no contrast
 checker in this pipeline, so a number beside the token is the cheapest thing that
@@ -294,7 +332,8 @@ the other three do not, which is measured in `plural.test.ts` — that single fa
 is why the `(s)` suffix the old window used was wrong rather than merely ugly.
 
 **The frontend tests are Node-only, and that is a scope decision.** Vitest covers
-`highlight.ts`, the plural rules, the display names and the catalogues; there are
+`highlight.ts`, `added.ts`, the plural rules, the display names and the catalogues,
+plus the view models against a fake engine (above); there are
 no component tests, because rendering a `Chip` to assert `aria-pressed="true"`
 tests that Svelte writes an attribute we wrote. The discipline that replaces them
 is to push logic out of components until they are too dumb to be worth testing —
@@ -346,7 +385,7 @@ continue against a different engine than the session began with.
 
 ### Decisions, text mode and restore in the window
 
-**The window gained controls, not rules.** `lib/app.svelte.ts` collects spans and
+**The window gained controls, not rules.** `lib/vm/decisions.svelte.ts` collects spans and
 strings and sends them; every judgement about what happens to them is in Python,
 the same reason `app/src/lib/engine.ts` carries messages and nothing else. The two
 `keep` controls are deliberately separate in the UI and on the wire: `keep` names
@@ -376,8 +415,8 @@ highlighter slices with are UTF-16 and the ones the engine indexes with are code
 points, and they differ the moment a document contains an emoji.
 
 **In the window, text mode borrows the review screen rather than copying it.**
-The paste is `session.files = ['pasted.txt']`, so `ReviewStep`, `DocumentText`
-and every decision control are the scrub's own, and `loadInspection` is the one
+The paste is `documents.files = ['pasted.txt']`, so `ReviewStep`, `DocumentText`
+and every decision control are the scrub's own, and `documents.loadInspection` is the one
 place that branches. The scrub mode's files are stashed on the way in and put
 back on the way out. Reachability moved to `lib/steps.ts` so it is tested, and a
 kept span is built by `keptSpanFor` from the engine's offsets, because pasted
@@ -389,11 +428,11 @@ from; each mode owns its own step order in `ORDER` and reachability stays derive
 The key-file controls sit with the *scrub* options because the engine writes the
 file inside the `scrub` request — which is what keeps the mapping from ever
 crossing the pipe into the window. Neither passphrase touches `localStorage`: they
-live in `session` for one call and are cleared in a `finally`, mode changes
+live in private fields of `run` and `restore` for one call and are cleared in a `finally`, mode changes
 included. The passphrase floor is **read from `capabilities`**
 (`passphrase_min_characters`) and exists in the window only so the engine's
 refusal is not the first the user hears of it; the engine wins. It used to be a
-`const MIN_PASSPHRASE = 8` in `app.svelte.ts`, which was the one rule this window
+`const MIN_PASSPHRASE = 8` in the session module, which was the one rule this window
 held: raising the floor in `core/mapping.py` left the window accepting eight
 characters, the engine refusing inside the `scrub` request, and the failure
 arriving after the scrubbed copies were written. With no capabilities answer yet
@@ -421,9 +460,9 @@ error.** Each leak in the refusal's `data.detail` and in the report carries
 `lib/leaks.ts` names the value from the preview findings the window already holds
 at those offsets. Both sides are the engine's numbers, so the UTF-16 trap does not
 arise: nothing is sliced, two integers are compared. The result card lists what is
-left with "Remove everywhere" (feeds the same `extraValues` as the "also remove"
+left with "Remove everywhere" (feeds the same `decisions.extraValues` as the "also remove"
 box) and offers "Write this file anyway", which re-runs that one file with
-`allow_leaks` and the options of the run it follows (`scrubOptions`), and is then
+`allow_leaks` and the options of the run it follows (`run.optionsFor`), and is then
 badged "Not verified" — never the green line. It is disabled when a key file was
 asked for and its passphrase has already been forgotten, because writing without
 the key file would be a different run than the one chosen. The default is
