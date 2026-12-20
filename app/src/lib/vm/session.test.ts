@@ -17,7 +17,7 @@
  * and did exactly that.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Capabilities } from '../engine';
+import { NEEDS_OCR, type Capabilities } from '../engine';
 import { FakeEngine, FakePlatform, refusal } from './testing';
 
 const fakes = vi.hoisted(() => ({
@@ -37,6 +37,7 @@ const app = await import('../app.svelte');
 const { terms } = await import('./terms.svelte');
 const { restore } = await import('./restore.svelte');
 const { text } = await import('./text.svelte');
+const { machine } = await import('./machine.svelte');
 const { session } = app;
 
 const LIST = '/firm/firm.fdterms';
@@ -47,7 +48,7 @@ beforeEach(async () => {
 		.answer('terms_lock', { locked: true, was_unlocked: true })
 		.answer('terms_list', { path: LIST, count: 2, terms: [] });
 	fakes.platform = new FakePlatform();
-	session.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
+	machine.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
 	session.files = [];
 	await terms.close();
 	fakes.engine.requests.length = 0;
@@ -252,6 +253,50 @@ describe('text mode', () => {
 		await text.restore();
 
 		expect(fakes.engine.sent('restore_text')).toEqual([{ text: 'Dear [PERSON_1]', handle: 'h1' }]);
+	});
+});
+
+describe('what this machine can do', () => {
+	const caps = { terms_available: true, passphrase_min_characters: 8, ocr_available: false } as Capabilities;
+
+	beforeEach(() => {
+		fakes.engine
+			.answer('capabilities', { ...caps, ocr_available: true })
+			.answer('doctor', { checks: [] });
+	});
+
+	it('keeps a refused Tesseract as an enum and re-asks nothing about it', async () => {
+		machine.caps = caps;
+		fakes.platform.pick('/usr/local/bin/tesseract-5');
+		fakes.engine.answer('use_tesseract', {
+			accepted: false,
+			refused: 'wrong_name',
+			ocr_available: false,
+			ocr_unavailable_reason: 'not found'
+		});
+		await machine.locateTesseract();
+
+		expect(fakes.engine.sent('use_tesseract')).toEqual([{ path: '/usr/local/bin/tesseract-5' }]);
+		expect(machine.tesseractRefusal).toBe('wrong_name');
+	});
+
+	it('clears a refused scan once a Tesseract is accepted, then re-checks', async () => {
+		machine.caps = caps;
+		session.problem = 'needs OCR';
+		session.problemCode = NEEDS_OCR;
+		fakes.platform.pick('/opt/homebrew/bin/tesseract');
+		fakes.engine.answer('use_tesseract', {
+			accepted: true,
+			refused: null,
+			ocr_available: true,
+			ocr_unavailable_reason: null
+		});
+		await machine.locateTesseract();
+
+		expect(session.problem).toBeNull();
+		expect(fakes.engine.requests.map((r) => r.method)).toEqual(['use_tesseract', 'capabilities', 'doctor']);
+		expect(machine.caps?.ocr_available).toBe(true);
+		expect(machine.rechecking).toBe(false);
 	});
 });
 

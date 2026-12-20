@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { session } from '$lib/app.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -36,8 +37,8 @@
 
 <div class="go">
 	<span class="count" class:error={tooLong}>
-		{tooLong && session.caps
-			? m.textTooLong({ max: session.caps.text_max_characters })
+		{tooLong && machine.caps
+			? m.textTooLong({ max: machine.caps.text_max_characters })
 			: m.textCount({ count: text.length })}
 	</span>
 	<Button

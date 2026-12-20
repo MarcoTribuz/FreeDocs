@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { goTo, pickFiles, session, setMode, totalFindings } from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Badge from '$lib/components/Badge.svelte';
@@ -27,7 +28,7 @@
 	</svg>
 	<h2 bind:this={heading} tabindex="-1">{m.dropTitle()}</h2>
 	<p class="lead">{m.tagline()}</p>
-	{#if session.caps}<p class="formats">{session.caps.formats.join(' · ')}</p>{/if}
+	{#if machine.caps}<p class="formats">{machine.caps.formats.join(' · ')}</p>{/if}
 	<!--
 		Real buttons. The drop target is the whole window either way: the Tauri
 		drag-and-drop event is subscribed once, in the session. Pasting text is the
@@ -53,17 +54,17 @@
 	</div>
 {/if}
 
-{#if session.caps}
+{#if machine.caps}
 	<section class="status" aria-label={m.capabilitiesLabel()}>
-		<Badge>{m.engineVersion({ version: session.caps.version })}</Badge>
-		<Badge>{session.caps.layers.join(' + ')}</Badge>
-		<Badge tone={session.caps.ocr_available ? 'neutral' : 'warn'}>
-			{session.caps.ocr_available ? m.ocrAvailable() : m.ocrMissing()}
+		<Badge>{m.engineVersion({ version: machine.caps.version })}</Badge>
+		<Badge>{machine.caps.layers.join(' + ')}</Badge>
+		<Badge tone={machine.caps.ocr_available ? 'neutral' : 'warn'}>
+			{machine.caps.ocr_available ? m.ocrAvailable() : m.ocrMissing()}
 		</Badge>
 		<!-- The premise of the tool, stated where the capabilities are, because it
 		     is one: nothing here reaches a network. -->
 		<Badge tone="success">{m.nothingLeaves()}</Badge>
-		{#if session.caps.model_source === 'bundled'}
+		{#if machine.caps.model_source === 'bundled'}
 			<!-- Only the bundled case. The engine decides which it is; reading the
 			     shape of a path here would be the window holding a rule about how
 			     the app was packaged. -->
@@ -82,12 +83,12 @@
 		</div>
 	{/if}
 
-	{#if !session.caps.ocr_available && session.caps.ocr_unavailable_reason}
+	{#if !machine.caps.ocr_available && machine.caps.ocr_unavailable_reason}
 		<!-- The engine has always sent the reason and the window always threw it
 		     away, so a scanned PDF was refused with an explanation the user could
 		     only see in a terminal. -->
 		<Callout tone="warn" title={m.ocrReasonTitle()} verbatim>
-			<p>{session.caps.ocr_unavailable_reason}</p>
+			<p>{machine.caps.ocr_unavailable_reason}</p>
 		</Callout>
 		<!--
 			Outside the callout above, deliberately: `verbatim` puts `lang="en"` on
@@ -104,11 +105,11 @@
 		</div>
 	{/if}
 
-	{#if session.caps.limitations.length}
+	{#if machine.caps.limitations.length}
 		<!-- A missing layer must be visible. A build that quietly finds less is the
 		     failure this project refuses. -->
 		<Callout tone="warn" title={m.limitationsTitle()} verbatim>
-			{#each session.caps.limitations as limitation (limitation)}<p>{limitation}</p>{/each}
+			{#each machine.caps.limitations as limitation (limitation)}<p>{limitation}</p>{/each}
 		</Callout>
 	{/if}
 {/if}

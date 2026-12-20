@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import {
 		keyFileAvailable,
 		keyFileBlocker,
@@ -101,8 +102,8 @@
 		     `ocr_unavailable_reason` exists to prevent one feature over. The engine's
 		     own sentence says which half is missing, so it is quoted. -->
 		<p class="error">{m.keyFileUnavailable()}</p>
-		{#if session.caps?.mapping_unavailable_reason}
-			<p class="hint" lang="en">{session.caps.mapping_unavailable_reason}</p>
+		{#if machine.caps?.mapping_unavailable_reason}
+			<p class="hint" lang="en">{machine.caps.mapping_unavailable_reason}</p>
 		{/if}
 	{/if}
 </Card>

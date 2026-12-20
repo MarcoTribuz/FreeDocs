@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { session } from '$lib/app.svelte';
 	import { restore } from '$lib/vm/restore.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -71,7 +72,7 @@
 	</div>
 </Card>
 
-{#if session.caps?.restore_caveats.length}
+{#if machine.caps?.restore_caveats.length}
 	<!-- The engine's own words, quoted rather than paraphrased: report.RESTORE_CAVEATS
 	     is where they are maintained, and a second wording here would drift from the
 	     one that reaches the JSON report. -->
@@ -79,7 +80,7 @@
 		<h3>{m.restoreCaveatsTitle()}</h3>
 		<p class="quoted">{m.quotedFromEngine()}</p>
 		<ul lang="en">
-			{#each session.caps.restore_caveats as caveat (caveat)}
+			{#each machine.caps.restore_caveats as caveat (caveat)}
 				<li>{caveat}</li>
 			{/each}
 		</ul>

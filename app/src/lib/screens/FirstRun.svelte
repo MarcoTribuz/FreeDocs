@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { onMount } from 'svelte';
-	import { session } from '$lib/app.svelte';
 	import { eta, megabytes } from '$lib/download';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { closeModel, deferModel, fetchModel, model } from '$lib/model.svelte';
@@ -54,7 +54,7 @@
 	 */
 	const sample = $derived.by(() => {
 		const placeholder = (name: string) =>
-			session.entityList.find((entity) => entity.name === name)?.placeholder;
+			machine.entityList.find((entity) => entity.name === name)?.placeholder;
 		const person = placeholder('PERSON');
 		const organisation = placeholder('ORGANISATION');
 		const address = placeholder('ADDRESS');
@@ -78,10 +78,10 @@
 			<div class="actions">
 				<!-- Disabled during a Tesseract install: the engine serves one request
 				     at a time, so a download pressed now would only queue behind it. -->
-				<Button variant="primary" disabled={session.installing} onclick={fetchModel}>
+				<Button variant="primary" disabled={machine.installing} onclick={fetchModel}>
 					{m.modelDownload()}
 				</Button>
-				<Button variant="ghost" disabled={session.installing} onclick={deferModel}>
+				<Button variant="ghost" disabled={machine.installing} onclick={deferModel}>
 					{m.modelNotNow()}
 				</Button>
 			</div>
@@ -146,7 +146,7 @@
 				<Button
 					variant="primary"
 					icon="arrow-right"
-					disabled={session.installing}
+					disabled={machine.installing}
 					onclick={closeModel}
 				>
 					{m.setupContinue()}

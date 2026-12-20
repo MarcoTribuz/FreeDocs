@@ -1,9 +1,6 @@
 <script lang="ts">
-	import {
-		goTo,
-		newText,
-		session
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { goTo, newText, session } from '$lib/app.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
@@ -235,9 +232,9 @@
 	{/if}
 {/if}
 
-{#if session.caps?.caveats.length}
+{#if machine.caps?.caveats.length}
 	<Callout tone="info" verbatim>
-		{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
+		{#each machine.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
 	</Callout>
 {/if}
 

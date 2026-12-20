@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import {
 		clearFiles,
 		goTo,
@@ -310,13 +311,13 @@
 	</Card>
 {/each}
 
-{#if session.caps?.caveats.length}
+{#if machine.caps?.caveats.length}
 	<!-- The engine's own words about what this tool does not guarantee, quoted
 	     rather than paraphrased: report.CAVEATS is where they are maintained.
 	     Collapsed, so the outcome is what the screen leads with; never removed. -->
 	<Disclosure bind:open={caveatsOpen} summary={m.caveatsTitle()}>
 		<Callout tone="info" verbatim>
-			{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
+			{#each machine.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
 		</Callout>
 	</Disclosure>
 {/if}

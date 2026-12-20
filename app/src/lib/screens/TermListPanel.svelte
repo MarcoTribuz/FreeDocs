@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { addFromSidebar, passphraseMinimum, session, setAddScope } from '$lib/app.svelte';
 	import { terms } from '$lib/vm/terms.svelte';
 	import { basename } from '$lib/format';
@@ -71,7 +72,7 @@
 	 * and wrong in a picker asking what a value is.
 	 */
 	const entityOptions = $derived(
-		session.entityList.map((entity) => ({
+		machine.entityList.map((entity) => ({
 			value: entity.name,
 			label:
 				entity.name === 'OTHER'
@@ -110,8 +111,8 @@
 		<!-- Disabled rather than offered and refused. The engine's sentence says
 		     which half is missing, so it is quoted. -->
 		<p class="error">{m.termsUnavailable()}</p>
-		{#if session.caps?.terms_unavailable_reason}
-			<p class="hint" lang="en">{session.caps.terms_unavailable_reason}</p>
+		{#if machine.caps?.terms_unavailable_reason}
+			<p class="hint" lang="en">{machine.caps.terms_unavailable_reason}</p>
 		{/if}
 	{:else if !terms.unlocked}
 		<div class="row">
@@ -199,7 +200,7 @@
 			<TextField
 				label={compact ? m.addValueLabel() : m.termsNewValue()}
 				bind:value={() => terms.newValue, (value) => terms.setNewValue(value)}
-				maxlength={session.caps?.term_max_characters}
+				maxlength={machine.caps?.term_max_characters}
 				onEnter={add}
 			/>
 			<Select label={m.termsEntity()} bind:value={() => terms.newEntity, (value) => terms.setNewEntity(value)} options={entityOptions} />
@@ -207,7 +208,7 @@
 				variant="secondary"
 				icon="plus"
 				loading={terms.busy}
-				disabled={terms.newValue.trim().length < (session.caps?.term_min_characters ?? 1)}
+				disabled={terms.newValue.trim().length < (machine.caps?.term_min_characters ?? 1)}
 				onclick={add}
 			>
 				{m.termsAdd()}

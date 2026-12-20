@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	/**
 	 * The type of one term-list entry, changeable in place.
 	 *
@@ -6,7 +7,6 @@
 	 * in a row beside the value it describes, which is what the name says. The
 	 * choice is sent to the engine at once - retyping is a save of the list.
 	 */
-	import { session } from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 
 	interface Props {
@@ -23,7 +23,7 @@
 	// OTHER is named for what it means here; its ordinary label is "yours",
 	// which is right in the findings table and wrong in a picker.
 	const options = $derived(
-		session.entityList.map((entity) => ({
+		machine.entityList.map((entity) => ({
 			value: entity.name,
 			label:
 				entity.name === 'OTHER'

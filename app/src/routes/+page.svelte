@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import {
 		ORDER,
 		goTo,
-		locateTesseract,
 		runScrub,
 		session,
 		start,
@@ -160,14 +160,14 @@
 
 {#snippet runOptions()}<RunOptions />{/snippet}
 
-{#if session.engineProblem}
+{#if machine.problem}
 	<!-- Terminal, and deliberately alone on the screen: every control below it
 	     would be a control that cannot work. -->
 	<div class="frame">
 		<TopBar minimal />
 		<div class="terminal">
 			<Callout tone="danger" title={m.engineNotStarted()} live verbatim>
-				<p>{session.engineProblem}</p>
+				<p>{machine.problem}</p>
 			</Callout>
 		</div>
 	</div>
@@ -246,8 +246,8 @@
 							<Button
 								variant="secondary"
 								size="sm"
-								loading={session.rechecking}
-								onclick={locateTesseract}
+								loading={machine.rechecking}
+								onclick={() => machine.locateTesseract()}
 							>
 								{i18n.m.locateTesseract()}
 							</Button>

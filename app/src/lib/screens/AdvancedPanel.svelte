@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	import {
 		applyConfidence,
 		forgetModels,
@@ -24,7 +25,7 @@
 	let open = $state(false);
 
 	const languageOptions = $derived(
-		(session.caps?.placeholder_languages ?? []).map((code) => ({
+		(machine.caps?.placeholder_languages ?? []).map((code) => ({
 			value: code,
 			label: languageName(code, i18n.locale)
 		}))
@@ -48,11 +49,11 @@
 	 * nothing.
 	 */
 	const example = $derived(
-		session.entityList.find((entity) => entity.name === 'PERSON')?.placeholder ?? ''
+		machine.entityList.find((entity) => entity.name === 'PERSON')?.placeholder ?? ''
 	);
 
 	const detail = $derived(
-		new Map((session.coverage?.countries ?? []).map((country) => [country.code, country]))
+		new Map((machine.coverage?.countries ?? []).map((country) => [country.code, country]))
 	);
 
 	/**
@@ -63,7 +64,7 @@
 	 * slider with no way to see what it silenced is a mystery control.
 	 */
 	const silenced = $derived(
-		(session.coverage?.countries ?? []).reduce(
+		(machine.coverage?.countries ?? []).reduce(
 			(total, country) =>
 				total + country.rules.filter((rule) => rule.inert_without_context).length,
 			0
@@ -119,7 +120,7 @@
 				aria-labelledby="adv-countries"
 				aria-describedby="adv-countries-hint"
 			>
-				{#each session.caps?.countries ?? [] as code (code)}
+				{#each machine.caps?.countries ?? [] as code (code)}
 					{@const known = detail.get(code)}
 					<!--
 						A country with no checksum-backed rule says so. The United States
@@ -139,17 +140,17 @@
 					</Chip>
 				{/each}
 			</div>
-			{#if session.coverage?.note}
+			{#if machine.coverage?.note}
 				<!-- Said while the choice is being made, not afterwards in a report the
 				     reader has already decided is clean. -->
-				<p class="warnline" lang="en">{session.coverage.note}</p>
+				<p class="warnline" lang="en">{machine.coverage.note}</p>
 			{/if}
 		</section>
 
 		<section class="wide">
 			<h3 id="adv-keep">{m.keepTitle()}</h3>
 			<div class="chips" role="group" aria-labelledby="adv-keep">
-				{#each session.entityList as entity (entity.name)}
+				{#each machine.entityList as entity (entity.name)}
 					<Chip
 						pressed={session.kept.has(entity.name)}
 						label={entityLabel(entity.name)}

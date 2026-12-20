@@ -1,9 +1,5 @@
 import {
 	type Capabilities,
-	type CountryCoverage,
-	type Doctor,
-	type EngineIdentity,
-	type EntityInfo,
 	type Finding,
 	type Inspection,
 	type KeptSpan,
@@ -15,18 +11,10 @@ import {
 	type RemovedValue,
 	type ScrubOptions,
 	type ScrubResult,
-	type TesseractRefusal,
 	type Term,
 	MISSING_DEPENDENCY,
 	NEEDS_OCR,
 	UNSUPPORTED_FORMAT,
-	capabilities,
-	countries as fetchCoverage,
-	doctor as fetchDoctor,
-	engineStatus,
-	useTesseract,
-	installTesseract,
-	entities,
 	forget as forgetExtractions,
 	inspect,
 	onNotify,
@@ -49,6 +37,7 @@ import * as storage from './storage';
 import { terms } from './vm/terms.svelte';
 import { restore } from './vm/restore.svelte';
 import { text } from './vm/text.svelte';
+import { machine } from './vm/machine.svelte';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -87,33 +76,6 @@ export const session = $state({
 	/** Which document the review screen is looking at. */
 	activePath: null as string | null,
 
-	/** Why the engine did not start. Null when it did. */
-	engineProblem: null as string | null,
-	caps: null as Capabilities | null,
-	entityList: [] as EntityInfo[],
-	/**
-	 * What each country gets at the current threshold, and what a narrowed
-	 * selection costs. Asked of the engine rather than assembled here: which
-	 * numbers have a checksum behind them is a judgement, and this window holds
-	 * none.
-	 */
-	coverage: null as CountryCoverage | null,
-	/** What this machine can do, and how to repair what it cannot. */
-	diagnostics: null as Doctor | null,
-	/**
-	 * Which engine is answering. From the shell, not the engine — see
-	 * `EngineIdentity`. Shown always, not only on a failure: a stale sidecar is
-	 * not a failing check, it is the wrong engine answering correctly.
-	 */
-	engineIdentity: null as EngineIdentity | null,
-	/** A re-check in flight, so the button can say so without leaving the tab order. */
-	rechecking: false,
-	/** Why the engine refused a chosen Tesseract. An enum, so it is translated. */
-	tesseractRefusal: null as TesseractRefusal | null,
-	/** An `install_tesseract` in flight: minutes, with the engine busy throughout. */
-	installing: false,
-	/** The installer's own English when it failed, quoted and never translated. */
-	installFailure: null as string | null,
 	/**
 	 * The engine's code for `problem`, when it had one.
 	 *
@@ -223,7 +185,7 @@ export const session = $state({
 
 /** What the model dropdown offers: the typed host's answer, else the startup one. */
 export function offeredModels(): string[] {
-	return session.models ?? session.caps?.review_models ?? [];
+	return session.models ?? machine.caps?.review_models ?? [];
 }
 
 export function totalFindings(): number {
@@ -306,10 +268,7 @@ function codeOf(error: unknown): number | null {
 export async function start(): Promise<() => void> {
 	const unsubscribes: (() => void)[] = [];
 
-	const status = await engineStatus();
-	session.engineProblem = status.problem;
-	session.engineIdentity = status.identity;
-	if (session.engineProblem) return () => {};
+	if (!(await machine.connect())) return () => {};
 
 	unsubscribes.push(
 		await onNotify({
@@ -337,22 +296,22 @@ export async function start(): Promise<() => void> {
 			stage: (value) => {
 				session.stage = value;
 			},
-			ready: adoptCaps,
+			ready: (value) => machine.adopt(value),
 			download: onDownload
 		})
 	);
 
 	try {
-		adoptCaps(await capabilities());
+		await machine.loadCapabilities();
 		// Before `refreshDiagnostics`, so the doctor is asked once and after the
 		// adoption. The badge may paint "OCR missing" for a few milliseconds first;
 		// that is honest — it is what the engine said at that moment.
-		await applyRememberedTesseract();
+		await machine.applyRememberedTesseract();
 		applyRememberedTerms();
-		session.entityList = (await entities(session.placeholderLanguage)).entities;
+		await machine.loadEntities(session.placeholderLanguage);
 		// After the entity list, which the first-run screen's example is drawn from.
-		await checkModel(offerSetup(session.caps, setupSeen()));
-		await Promise.all([refreshCoverage(), refreshDiagnostics()]);
+		await checkModel(offerSetup(machine.caps, setupSeen()));
+		await Promise.all([machine.refreshCoverage(), machine.refreshDiagnostics()]);
 	} catch (error) {
 		fail(describe(error), codeOf(error));
 	}
@@ -374,9 +333,7 @@ export async function start(): Promise<() => void> {
  * wrong. Only when the field is untouched, so a re-announced `ready` cannot
  * discard what the user typed.
  */
-function adoptCaps(value: Capabilities): void {
-	const first = session.caps === null;
-	session.caps = value;
+function adoptedCaps(value: Capabilities, first: boolean): void {
 	if (!session.reviewHost) session.reviewHost = value.review_host;
 	if (!session.placeholderLanguage) session.placeholderLanguage = value.placeholder_language;
 	/*
@@ -392,201 +349,6 @@ function adoptCaps(value: Capabilities): void {
 }
 
 /**
- * Re-ask what the current country selection and threshold add up to.
- *
- * Cheap — it reads the rule table, loads no model — and worth re-asking on every
- * change, because the answer is what makes the threshold slider legible: it
- * names the rules that just went silent.
- */
-export async function refreshCoverage(): Promise<void> {
-	try {
-		session.coverage = await fetchCoverage({
-			countries: activeCountries(),
-			minConfidence: session.minConfidence
-		});
-	} catch {
-		// A missing explanation must not break the panel it explains.
-		session.coverage = null;
-	}
-}
-
-/**
- * Where a chosen Tesseract is remembered, and why here.
- *
- * `localStorage`, like the theme and the locale, with the same limit stated the
- * same way: it lives in the webview profile, so it is not portable. A path is a
- * preference and a machine-specific one at that; passphrases stay out of here for
- * the opposite reason.
- *
- * Not in `Launch.env` on the Rust side. That is resolved once at startup on
- * purpose, and a store there would be a second place deciding where Tesseract is
- * — holding the choice *before* anything validated it, which is Rust holding a
- * rule about what counts as a Tesseract.
- *
- * What is remembered is the user's **choice**, never the engine's verdict. The
- * path goes back through `use_tesseract` on the next launch and is validated
- * again, so a Tesseract since uninstalled is refused rather than silently
- * trusted.
- */
-const TESSERACT_KEY = 'freedocs.tesseract';
-
-/**
- * Re-apply the remembered choice, but only where the engine says it is needed.
- *
- * The guard is `caps.ocr_available` — the engine's own answer, not a rule about
- * Tesseract — and it is what preserves the precedence `portable_env`'s `set()`
- * establishes. A `FREEDOCS_TESSERACT` from the launcher, a binary on `PATH`, or
- * one of the usual install locations all resolve before this runs, and a path
- * remembered from a previous session must not overrule any of them: a current
- * statement beats a memory.
- *
- * Startup only. `recheck()` deliberately does not call this — a user who has just
- * installed Tesseract and pressed Re-check must not have last month's choice
- * reasserted over it.
- */
-async function applyRememberedTesseract(): Promise<void> {
-	if (!storage.available()) return;
-	if (session.caps?.ocr_available !== false) return;
-	const remembered = storage.read(TESSERACT_KEY);
-	if (!remembered) return;
-	try {
-		const choice = await useTesseract(remembered);
-		if (choice.accepted) {
-			session.caps = { ...session.caps, ...ocrFields(choice) };
-			return;
-		}
-	} catch {
-		// Fall through: a remembered path that cannot be applied is not an error
-		// the user needs at startup.
-	}
-	// Refused, so forget it and say nothing. `ocr_unavailable_reason` already
-	// reports that nothing was found, which is true, and a warning about a
-	// dropped preference is noise on a screen whose warnings are about documents.
-	storage.remove(TESSERACT_KEY);
-}
-
-/** The two capability fields `use_tesseract` answers with, and only those. */
-function ocrFields(choice: {
-	ocr_available: boolean;
-	ocr_unavailable_reason: string | null;
-}): Pick<Capabilities, 'ocr_available' | 'ocr_unavailable_reason'> {
-	return {
-		ocr_available: choice.ocr_available,
-		ocr_unavailable_reason: choice.ocr_unavailable_reason
-	};
-}
-
-/**
- * Ask the engine again what this machine can do.
- *
- * Both questions, because the window shows both: `capabilities` drives the OCR
- * badge and the reason callout, `doctor` drives the pane. Until this existed the
- * only way to see a machine that had gained Tesseract was to restart the app —
- * and a *stale sidecar* looked identical to a machine with no Tesseract, which is
- * the defect this whole change is about.
- *
- * Cheap to ask: neither call loads the model.
- */
-export async function recheck(): Promise<void> {
-	session.rechecking = true;
-	try {
-		adoptCaps(await capabilities());
-		await refreshDiagnostics();
-	} catch (error) {
-		fail(describe(error), codeOf(error));
-	} finally {
-		session.rechecking = false;
-	}
-}
-
-/**
- * Let the user point the window at a Tesseract, and let the engine judge it.
- *
- * No filters on the dialog, deliberately. What counts as runnable differs by
- * platform — a permission bit here, a `PATHEXT` suffix on Windows — and the
- * engine already owns that question. A filter would be the window holding a rule
- * about what a Tesseract looks like, and on macOS an `exe` filter would hide the
- * only file that works.
- *
- * The window re-asks rather than merging the response into `session.caps`
- * wholesale: one code path shared with the Re-check button, and no chance of a
- * half-updated capabilities object.
- */
-export async function locateTesseract(): Promise<void> {
-	const picked = await platform.choose({ multiple: false, directory: false, title: i18n.m.chooseTesseract() });
-	if (typeof picked !== 'string') return;
-	session.rechecking = true;
-	try {
-		const choice = await useTesseract(picked);
-		session.tesseractRefusal = choice.refused;
-		if (!choice.accepted) return;
-		if (storage.available()) storage.write(TESSERACT_KEY, picked);
-		// A NEEDS_OCR failure from before this adoption is now stale. That
-		// staleness is window state, not an engine judgement, so clearing it here
-		// is a control and not a rule.
-		if (session.problemCode === NEEDS_OCR) {
-			session.problem = null;
-			session.problemCode = null;
-		}
-		announce(i18n.m.tesseractAccepted());
-	} catch (error) {
-		fail(describe(error), codeOf(error));
-	} finally {
-		session.rechecking = false;
-		await recheck();
-	}
-}
-
-/**
- * Ask the engine to install Tesseract, then re-ask what is true.
- *
- * Offered only where `caps.ocr_installable` said yes, which is the engine's
- * answer; nothing here knows the installer is Homebrew. The outcome is taken
- * from the response and then confirmed by the same Re-check path the button
- * uses, so the badge, the pane and the first-run list cannot disagree.
- *
- * The engine serves one request at a time, so for the minutes this takes every
- * other request waits behind it. The screens that offer it are ones where the
- * user is waiting on this and nothing else.
- */
-export async function installOcr(): Promise<void> {
-	if (session.installing) return;
-	session.installing = true;
-	session.installFailure = null;
-	announce(i18n.m.ocrInstalling());
-	try {
-		const outcome = await installTesseract();
-		session.installFailure = outcome.failure;
-		if (session.caps) session.caps = { ...session.caps, ...ocrFields(outcome) };
-		if (outcome.installed) {
-			// Same staleness as after Locate: a refused scan from before this is
-			// window state, and clearing it is a control, not a rule.
-			if (session.problemCode === NEEDS_OCR) {
-				session.problem = null;
-				session.problemCode = null;
-			}
-			announce(i18n.m.ocrInstalled());
-		} else {
-			announce(i18n.m.ocrInstallFailedTitle(), { assertive: true });
-		}
-	} catch (error) {
-		session.installFailure = describe(error);
-		announce(i18n.m.ocrInstallFailedTitle(), { assertive: true });
-	} finally {
-		session.installing = false;
-		await recheck();
-	}
-}
-
-export async function refreshDiagnostics(): Promise<void> {
-	try {
-		session.diagnostics = await fetchDoctor(session.reviewHost || undefined);
-	} catch {
-		session.diagnostics = null;
-	}
-}
-
-/**
  * Change the placeholder language, and re-ask what it writes.
  *
  * The example placeholders come from the engine, composed by the allocator that
@@ -597,7 +359,7 @@ export async function refreshDiagnostics(): Promise<void> {
 export async function setPlaceholderLanguage(locale: string): Promise<void> {
 	session.placeholderLanguage = locale;
 	try {
-		session.entityList = (await entities(locale)).entities;
+		await machine.loadEntities(locale);
 	} catch (error) {
 		fail(describe(error), codeOf(error));
 	}
@@ -834,7 +596,7 @@ function forgetSecrets(): void {
 
 /** Whether the key-file controls can do anything, which is the engine's answer. */
 export function keyFileAvailable(): boolean {
-	return session.caps?.mapping_available ?? false;
+	return machine.caps?.mapping_available ?? false;
 }
 
 /**
@@ -866,7 +628,7 @@ export function keyFileBlocker(): 'directory' | 'passphrase' | 'mismatch' | null
  * `keyFileAvailable()`, which is false until capabilities arrive.
  */
 export function passphraseMinimum(): number {
-	return session.caps?.passphrase_min_characters ?? Infinity;
+	return machine.passphraseMinimum;
 }
 
 export async function pickKeyDirectory(): Promise<void> {
@@ -1231,7 +993,7 @@ export function toggleKeep(name: string): void {
 
 /** The threshold changed: re-inspect, and re-ask what it silenced. */
 export function applyConfidence(): void {
-	void refreshCoverage();
+	void machine.refreshCoverage();
 	void reinspectAll();
 }
 
@@ -1241,8 +1003,8 @@ export function applyConfidence(): void {
  * would also make the request claim a choice nobody made.
  */
 export function activeCountries(): string[] | undefined {
-	if (!session.caps || session.dropped.size === 0) return undefined;
-	return session.caps.countries.filter((code) => !session.dropped.has(code));
+	if (!machine.caps || session.dropped.size === 0) return undefined;
+	return machine.caps.countries.filter((code) => !session.dropped.has(code));
 }
 
 export function toggleCountry(code: string): void {
@@ -1251,9 +1013,9 @@ export function toggleCountry(code: string): void {
 	else next.add(code);
 	// Never all of them: an empty selection is refused by the engine, and it
 	// would mean scrubbing with the whole checksum layer switched off.
-	if (session.caps && next.size === session.caps.countries.length) return;
+	if (machine.caps && next.size === machine.caps.countries.length) return;
 	session.dropped = next;
-	void refreshCoverage();
+	void machine.refreshCoverage();
 	void reinspectAll();
 }
 
@@ -1442,7 +1204,7 @@ export function newText(): void {
 // The term list's view model reads the session through this, and only this:
 // the dependency points one way, so the session can import the view model.
 terms.attach({
-	available: () => session.caps?.terms_available ?? false,
+	available: () => machine.caps?.terms_available ?? false,
 	passphraseMinimum,
 	hasDocuments: () => session.files.length > 0,
 	reinspectAll,
@@ -1470,7 +1232,7 @@ restore.attach({
 });
 
 text.attach({
-	maxCharacters: () => session.caps?.text_max_characters,
+	maxCharacters: () => machine.caps?.text_max_characters,
 	startReview: async () => {
 		session.keptSpans = {};
 		session.removedSpans = {};
@@ -1513,4 +1275,22 @@ text.attach({
 		session.step = 'result';
 	},
 	forgetSecrets
+});
+
+machine.attach({
+	countries: activeCountries,
+	minConfidence: () => session.minConfidence,
+	reviewHost: () => session.reviewHost,
+	adopted: adoptedCaps,
+	fail: (error) => fail(describe(error), codeOf(error)),
+	describe,
+	// A NEEDS_OCR failure from before OCR arrived is stale. That staleness is
+	// window state, not an engine judgement, so clearing it is a control and
+	// not a rule.
+	ocrArrived: () => {
+		if (session.problemCode === NEEDS_OCR) {
+			session.problem = null;
+			session.problemCode = null;
+		}
+	}
 });
