@@ -59,18 +59,27 @@ lib/components/         the primitives; lib/screens/ the three steps and their p
 **Tokens carry their measured contrast ratio as a comment.** There is no contrast
 checker in this pipeline, so a number beside the token is the cheapest thing that
 an edit can violate. Three tokens were rejected by that measurement rather than by
-taste: white on the chosen accent `#2f9e79` is 3.34:1, below what a button label
-needs, so the fill is the same hue at `#22785c`; `--text-3` was 4.26:1 and moved;
-the `place` underline was 2.77:1 against its own tint. In dark mode a white label
-on the accent measured 2.40:1, so that label is dark.
+taste (while the brand was green): white on `#2f9e79` was 3.34:1, below what a
+button label needs, so the fill became `#22785c`; `--text-3` was 4.26:1 and moved;
+the `place` underline was 2.77:1 against its own tint. The petrol and lime that
+replaced the green in December 2026 were measured the same way before any of
+them was written down: the lime is 1.2:1 on white, so it is confined to dark
+grounds, and the dark theme's accent label is dark (11.5:1).
 
 **The brand is these tokens, and its sources are SVG.** `assets/brand/` holds
-the mark, the app icon, the wordmarks and the social preview as hand-written
-SVG; every icon under `src-tauri/icons/`, the favicon and the social PNG are
-generated from them, and `Logo.svelte` inlines the same geometry so it follows
-the theme through `--accent` and `--on-accent`. No second palette exists, so a
-token change recolours the app and the mark together. `assets/brand/README.md`
-has the rules, including why the bar is never black.
+the mark, the app icon, the wordmarks and the social preview as SVG whose
+letters are IBM Plex outlines (`scripts/brand_text.py`), because resvg and
+GitHub both render without the font; every icon under `src-tauri/icons/`, the
+favicon and the social PNG are generated from them, and `Logo.svelte` inlines
+the same geometry so it follows the theme through `--accent` (brackets) and
+`--text` (letters), or `--logo-bracket` / `--logo-ink` where the top bar sets
+its own pair. No second palette exists, so a token change recolours the app
+and the mark together. `assets/brand/README.md` has the rules, including the
+one this palette adds: the lime appears on dark grounds only. **The brand's
+source of truth is the separate repository `MarcoTribuz/freedocs-brand`**, whose
+`tokens/tokens.json` measures every contrast pair in a build; `assets/brand/`
+and these token blocks are this repository's copy of it, so change it there
+first and carry the change here.
 
 **Secondary text is a colour, not an `opacity`.** The old window built its whole
 hierarchy from twelve opacity values. Opacity cannot be measured for contrast and

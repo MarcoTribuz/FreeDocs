@@ -1,21 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="280 200 464 624" width="464" height="624" role="img" aria-label="FreeDocs">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 23 72 54" width="72" height="54" role="img" aria-label="FreeDocs">
   <!-- One colour, inherited: set `color` on the element that embeds it.
        For print, embossing, a favicon mask or a monochrome tray icon. -->
-  <defs>
-    <mask id="cut" maskUnits="userSpaceOnUse" x="280" y="200" width="464" height="624">
-      <rect x="280" y="200" width="464" height="624" fill="#ffffff"/>
-      <path d="M604 220V310a30 30 0 0 0 30 30H724" fill="none" stroke="#000000" stroke-width="18" stroke-linejoin="round"/>
-      <g fill="#000000">
-        <rect x="360" y="350" width="200" height="36" rx="18"/>
-        <rect x="360" y="600" width="304" height="36" rx="18"/>
-        <rect x="360" y="680" width="220" height="36" rx="18"/>
-        <rect x="404" y="469" width="216" height="48" rx="12"/>
-      </g>
-      <g fill="none" stroke="#000000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M386 446H360V540H386"/>
-        <path d="M638 446H664V540H638"/>
-      </g>
-    </mask>
-  </defs>
-  <path d="M330 220H604L724 340V774a30 30 0 0 1-30 30H330a30 30 0 0 1-30-30V250a30 30 0 0 1 30-30Z" fill="currentColor" mask="url(#cut)"/>
+<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M27 28H19V72H27"/><path d="M73 28H81V72H73"/></g>
+<path d="M37.3 62V48.1H34.8V44.1H37.3V42Q37.3 39.5 38.7 38.1Q40.1 36.8 42.7 36.8H45.9V40.8H42.4V44.1H45.9V48.1H42.4V62ZM58.5 62V59H58.4Q58 60.5 56.6 61.4Q55.3 62.4 53.6 62.4Q51.3 62.4 49.8 61.3Q48.3 60.3 47.5 58.2Q46.7 56.1 46.7 53.1Q46.7 50 47.5 48Q48.3 45.9 49.8 44.8Q51.3 43.7 53.6 43.7Q55.3 43.7 56.6 44.7Q58 45.6 58.4 47.1H58.5V36.8H63.6V62ZM55.2 58.3Q56.2 58.3 56.9 58Q57.7 57.7 58.1 57.1Q58.5 56.5 58.5 55.7V50.4Q58.5 49.6 58.1 49Q57.7 48.4 56.9 48.1Q56.2 47.8 55.2 47.8Q53.8 47.8 52.9 48.8Q51.9 49.8 51.9 51.5V54.6Q51.9 56.3 52.9 57.3Q53.8 58.3 55.2 58.3Z" fill="currentColor"/>
 </svg>

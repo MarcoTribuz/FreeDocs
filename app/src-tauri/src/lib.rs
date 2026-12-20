@@ -21,6 +21,11 @@ use tauri::{Manager, State};
 /// came back for the term list: a new list and an export both name a file that
 /// does not exist yet, which `open` cannot choose.
 ///
+/// `core:window:allow-set-background-color` is the one core setter added: the
+/// macOS title bar is transparent, and `theme.svelte.ts` repaints the native
+/// window with `--bar-bg` so the bar has no seam in either theme. A colour is
+/// all it can change.
+///
 /// `core:default` is deliberately left whole, and the reason is worth stating so
 /// nobody narrows it for the look of the thing. What it would defend against is
 /// injected JavaScript after a webview compromise — and such JavaScript can

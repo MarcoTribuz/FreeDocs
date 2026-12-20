@@ -150,32 +150,37 @@
  * The bar and the page
  *
  * Two surfaces that do not follow the theme. The top bar is the brand's deep
- * green in both themes, which is what makes the window recognisable at a glance;
+ * petrol in both themes, which is what makes the window recognisable at a glance;
  * the page is white in both, because it stands for a document and Word shows a
  * document white. Everything else below is themed.
  * ------------------------------------------------------------------------- */
 :root {
-	--bar-bg: #0f2a22;
-	--bar-raised: #173a2f;
-	--bar-border: #1f4b3c;
-	--bar-border-strong: #5a957e; /* 4.4:1 on --bar-bg: control outlines */
-	--bar-text: #e8f0ec; /* 13.2:1 on --bar-bg */
-	--bar-text-2: #8fb3a6; /*  6.7:1 on --bar-bg, 5.5:1 on --bar-raised */
-	--bar-accent: #3fbb92;
-	--bar-on-accent: #06211a; /*  7.0:1 on --bar-accent */
+	--bar-bg: #0e2a33;
+	--bar-raised: #163a45;
+	--bar-border: #1f4b57;
+	--bar-border-strong: #5f97a4; /* 4.6:1 on --bar-bg: control outlines */
+	--bar-text: #e3f1f2; /* 13.0:1 on --bar-bg */
+	--bar-text-2: #93b8c0; /*  7.1:1 on --bar-bg, 5.7:1 on --bar-raised */
+	/* The brand's lime. It lives on dark grounds only: 11.5:1 on --bar-bg and
+	   1.2:1 on white, so nothing in a light pane may use it. */
+	--bar-accent: #c6f05a;
+	--bar-on-accent: #0e2a33; /* 11.5:1 on --bar-accent */
 
 	--page: #ffffff;
 	--page-ink: #14161a; /* 18.1:1 on --page */
 	--page-ink-2: #4b5260; /*  7.9:1 on --page */
-	--page-shadow: 0 12px 40px rgb(4 14 11 / 0.22);
+	--page-shadow: 0 12px 40px rgb(4 12 16 / 0.22);
 }
 
 /* ---------------------------------------------------------------------------
  * Light
  *
- * A pale green-grey ground with white panes under the deep-green bar. The
- * accent keeps its measured history: the brand green #2f9e79 takes a white label
- * at only 3.34:1, so the fill is the same hue darkened to #22785c (5.37:1).
+ * A pale petrol-grey ground with white panes under the deep-petrol bar. The
+ * accent is the brand's petrol, #1d6b7a, which takes a white label at 6.1:1.
+ * The brand's other colour, the lime, never appears here: on white it measures
+ * 1.2:1, so in a light pane the petrol does every job an accent does.
+ * (Until December 2026 the brand was green; #22785c and its family are in the
+ * history if a measurement needs comparing.)
  *
  * --border-strong outlines inputs and is held to the 3:1 a control boundary
  * needs; the hairline --border is decoration and is not.
@@ -184,27 +189,27 @@
 :root[data-theme='light'] {
 	color-scheme: light;
 
-	--bg: #e4ece7;
-	--bg-subtle: #d9e3dd;
+	--bg: #e3ecee;
+	--bg-subtle: #d7e3e6;
 	--surface: #ffffff;
-	--surface-2: #f4f8f6;
-	--surface-hover: #edf3ef;
-	--surface-active: #e2ebe6;
+	--surface-2: #f3f7f7;
+	--surface-hover: #ebf2f3;
+	--surface-active: #dfeaec;
 
-	--border: #cfdcd4; /* the default hairline */
-	--border-strong: #73907f; /*  3.5:1 on --surface: inputs */
+	--border: #cddcdf; /* the default hairline */
+	--border-strong: #6c8a91; /*  3.7:1 on --surface: inputs */
 
-	--text: #10251d; /* 16.1:1 on --surface, 13.4:1 on --bg */
-	--text-2: #34493f; /*  9.7:1 on --surface,  8.0:1 on --bg */
-	--text-3: #4f6559; /*  6.3:1 on --surface, 5.2:1 on --bg, 4.8:1 on --bg-subtle */
+	--text: #0c2229; /* 16.5:1 on --surface, 13.7:1 on --bg */
+	--text-2: #31494f; /*  9.6:1 on --surface,  8.0:1 on --bg */
+	--text-3: #4a6268; /*  6.5:1 on --surface, 5.4:1 on --bg, 5.0:1 on --bg-subtle */
 
-	--accent: #22785c; /* fill; white label 5.4:1 */
-	--accent-hover: #1c6650;
-	--accent-active: #186049;
-	--accent-text: #1f6f54; /*  6.1:1 on --surface, 5.0:1 on --bg */
-	--accent-line: #268261; /*  4.2:1 on --accent-soft (2px graphic) */
-	--accent-soft: #e6f5ef;
-	--accent-border: #b9e0d0;
+	--accent: #1d6b7a; /* fill; white label 6.1:1 */
+	--accent-hover: #185b68;
+	--accent-active: #144e59;
+	--accent-text: #1a6474; /*  6.7:1 on --surface, 5.6:1 on --bg */
+	--accent-line: #1f7486; /*  4.7:1 on --accent-soft (2px graphic) */
+	--accent-soft: #e2f2f4;
+	--accent-border: #b5dbe1;
 	--on-accent: #ffffff;
 
 	--danger: #c0392f;
@@ -218,18 +223,22 @@
 	--warn-soft: #fdf3e3;
 	--warn-border: #f0d9a8;
 
-	--success: #0f7b52;
-	--success-text: #0b6644; /*  7.0:1 on --surface */
-	--success-soft: #e6f6ee;
-	--success-border: #b6e2cd;
+	/* Success is the accent's family, not a green of its own. The green it used
+	   to be was the old brand's accent to the digit, and beside petrol it read as
+	   the previous identity rather than as "done". What succeeds here is a check
+	   passing, which is the brand's promise, so it takes the brand's colour. */
+	--success: #1d6b7a;
+	--success-text: #1a6474; /*  6.7:1 on --surface */
+	--success-soft: #e2f2f4;
+	--success-border: #b5dbe1;
 
 	--info-text: #1d4ed8;
 	--info-soft: #eaf2fd;
 	--info-border: #c3d8f6;
 
-	--shadow-1: 0 1px 2px rgb(16 37 29 / 0.06), 0 1px 1px rgb(16 37 29 / 0.04);
-	--shadow-2: 0 2px 4px rgb(16 37 29 / 0.05), 0 4px 12px rgb(16 37 29 / 0.08);
-	--shadow-3: 0 8px 24px rgb(16 37 29 / 0.12), 0 2px 6px rgb(16 37 29 / 0.06);
+	--shadow-1: 0 1px 2px rgb(12 34 41 / 0.06), 0 1px 1px rgb(12 34 41 / 0.04);
+	--shadow-2: 0 2px 4px rgb(12 34 41 / 0.05), 0 4px 12px rgb(12 34 41 / 0.08);
+	--shadow-3: 0 8px 24px rgb(12 34 41 / 0.12), 0 2px 6px rgb(12 34 41 / 0.06);
 
 	--ring-color: var(--accent-line);
 	--ring-offset: var(--surface);
@@ -238,40 +247,41 @@
 /* ---------------------------------------------------------------------------
  * Dark
  *
- * The bar's green carried down into the window: the ground is --bar-bg and the
- * panes are one step lighter, so elevation is colour rather than shadow. The
- * accent is lighter than in light mode because it has to read on a dark pane,
- * and its label is therefore dark (#06211a, 7.0:1); white measured 2.4:1.
+ * The bar's petrol carried down into the window: the ground is the light
+ * theme's --bar-bg and the panes are one step lighter, so elevation is colour
+ * rather than shadow. On a dark pane the accent is the brand's lime, the one
+ * place outside the bar it may appear, and its label is therefore dark
+ * (#0e2a33, 11.5:1).
  * The danger fill takes a dark label for the same reason: white on #e05263 is
  * 3.8:1, below what a button label needs.
  * ------------------------------------------------------------------------- */
 :root[data-theme='dark'] {
 	color-scheme: dark;
 
-	--bar-bg: #0b211a;
+	--bar-bg: #0a2028; /* --bar-text 14.5:1, --bar-accent 12.8:1 */
 
-	--bg: #0f2a22;
-	--bg-subtle: #0b211a;
-	--surface: #173a2f;
-	--surface-2: #14332a;
-	--surface-hover: #1c4336;
-	--surface-active: #22503f;
+	--bg: #0e2a33;
+	--bg-subtle: #0a2028;
+	--surface: #153a45;
+	--surface-2: #12333d;
+	--surface-hover: #1a4450;
+	--surface-active: #20505d;
 
-	--border: #1f4b3c;
-	--border-strong: #5a957e; /*  3.6:1 on --surface: inputs */
+	--border: #1f4b57;
+	--border-strong: #5f97a4; /*  3.7:1 on --surface: inputs */
 
-	--text: #e8f0ec; /* 10.8:1 on --surface */
-	--text-2: #c8d6d0; /*  8.3:1 on --surface */
-	--text-3: #8fb3a6; /*  5.5:1 on --surface, 6.7:1 on --bg, 7.4:1 on --bg-subtle */
+	--text: #e3f1f2; /* 10.5:1 on --surface */
+	--text-2: #c3d6da; /*  8.1:1 on --surface */
+	--text-3: #93b8c0; /*  5.7:1 on --surface, 7.1:1 on --bg, 7.9:1 on --bg-subtle */
 
-	--accent: #3fbb92;
-	--accent-hover: #5bcaa5;
-	--accent-active: #7ad7b8;
-	--accent-text: #6fd0ab; /*  6.7:1 on --surface */
-	--accent-line: #3fbb92; /*  6.4:1 on --bg */
-	--accent-soft: #123a2e;
-	--accent-border: #2e6653;
-	--on-accent: #06211a; /*  7.0:1 on --accent */
+	--accent: #c6f05a;
+	--accent-hover: #d3f57a;
+	--accent-active: #e0f89b;
+	--accent-text: #c6f05a; /*  9.3:1 on --surface */
+	--accent-line: #c6f05a; /* 11.5:1 on --bg, 9.5:1 on --accent-soft */
+	--accent-soft: #1e3a2a;
+	--accent-border: #4a6a34;
+	--on-accent: #0e2a33; /* 11.5:1 on --accent */
 
 	--danger: #e05263;
 	--danger-text: #f3a3ad; /*  6.3:1 on --surface */
@@ -284,10 +294,10 @@
 	--warn-soft: #2a2512;
 	--warn-border: #5a4a22;
 
-	--success: #2ea678;
-	--success-text: #6cd0a6; /*  6.7:1 on --surface */
-	--success-soft: #123a2e;
-	--success-border: #2e6653;
+	--success: #c6f05a; /* the accent's family, as in the light theme */
+	--success-text: #c6f05a; /*  9.3:1 on --surface */
+	--success-soft: #1e3a2a;
+	--success-border: #4a6a34;
 
 	--info-text: #8ab4f8; /*  5.9:1 on --surface */
 	--info-soft: #132a3a;
@@ -307,9 +317,15 @@
  * pale to tell apart, so it is held to the 3:1 a non-text graphic needs), and
  * `text` (the same hue used as text, for the badge and the table).
  *
- * `org` is olive rather than the obvious green because the accent is green: a
- * teal-green organisation mark would read as "selected" instead of as a
- * category. `time` is deliberately quiet slate — DATE and AGE are usually
+ * The rule behind the hues: no category may look like the accent, or its mark
+ * reads as "selected" instead of as a category. `org` became olive for that
+ * reason when the accent was green. Since the brand moved to petrol and lime
+ * (December 2026) the two closest pairs are `contact` against the light
+ * accent (blue #1f88c4 beside petrol #1f7486) and `org` against the dark one
+ * (olive #8fb36a beside lime #c6f05a). Both pass their own contrast numbers;
+ * whether they stay apart by eye is unverified, like the rest of this
+ * palette's distinguishability, and is the first thing to check on a real
+ * document. `time` is deliberately quiet slate — DATE and AGE are usually
  * REPORT_ONLY, and hundreds of them would otherwise turn a page into confetti.
  * ------------------------------------------------------------------------- */
 :root,
@@ -401,21 +417,21 @@
 	--text: var(--page-ink);
 	--text-2: var(--page-ink-2);
 	--text-3: var(--page-ink-2);
-	--accent-line: #268261;
-	--accent-soft: #e6f5ef;
-	--accent-text: #1f6f54;
-	--accent-border: #b9e0d0;
-	--accent: #22785c;
-	--accent-hover: #1c6650;
-	--accent-active: #186049;
-	--on-accent: #ffffff; /* 5.4:1 on #22785c; the dark theme's dark label is 2.6:1 here */
-	--bg-subtle: #d9e3dd;
+	--accent-line: #1f7486;
+	--accent-soft: #e2f2f4;
+	--accent-text: #1a6474;
+	--accent-border: #b5dbe1;
+	--accent: #1d6b7a;
+	--accent-hover: #185b68;
+	--accent-active: #144e59;
+	--on-accent: #ffffff; /* 6.1:1 on #1d6b7a; the dark theme's lime would be 1.2:1 on this page */
+	--bg-subtle: #d7e3e6;
 	--surface: #ffffff;
-	--surface-hover: #edf3ef;
-	--surface-active: #e2ebe6;
-	--border: #cfdcd4;
-	--border-strong: #73907f;
-	--ring-color: #22785c;
+	--surface-hover: #ebf2f3;
+	--surface-active: #dfeaec;
+	--border: #cddcdf;
+	--border-strong: #6c8a91;
+	--ring-color: #1d6b7a; /* 6.1:1 on --page */
 	--ring-offset: var(--page);
 	color: var(--page-ink);
 	background: var(--page);

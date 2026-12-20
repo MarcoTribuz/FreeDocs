@@ -126,7 +126,7 @@
 <header class="bar">
 	<div class="brand">
 		<Logo size={22} />
-		<span class="name">FreeDocs</span>
+		<span class="name">Free<span class="bracket" aria-hidden="true">[</span>Docs<span class="bracket" aria-hidden="true">]</span></span>
 	</div>
 
 	{#if !minimal}
@@ -393,10 +393,16 @@
 		flex: none;
 		font-weight: var(--weight-semibold);
 		font-size: var(--text-md);
-		/* The mark follows the bar, not the theme: the bar is green in both. */
-		--accent: var(--bar-accent);
-		--accent-border: #b9e0d0;
-		--on-accent: var(--bar-on-accent);
+		/* The mark follows the bar, not the theme: the bar is petrol in both, so
+		   the brackets are lime and the letters the bar's text in both. */
+		--logo-bracket: var(--bar-accent);
+		--logo-ink: var(--bar-text);
+	}
+	/* The wordmark is Free[Docs]: the brackets are the placeholder the tool
+	   writes, in the mark's lime. Hidden from screen readers, which would
+	   otherwise announce "left bracket" inside the product's name. */
+	.bracket {
+		color: var(--bar-accent);
 	}
 
 	.spacer {

@@ -1125,28 +1125,33 @@ reporting.
 
 ## 14. Visual design
 
-The brand already exists and must be used as is: **`assets/brand/` in the
-repository**, with `assets/brand/README.md` as its rules.
+The brand already exists and must be used as is: **the
+`MarcoTribuz/freedocs-brand` repository** (tokens, logo files, guidelines, and a
+Claude Code skill: `/plugin marketplace add MarcoTribuz/freedocs-brand`). Copy
+its files into the site; do not hotlink it. The bullets below summarise it; where
+they disagree, the brand repository wins.
 
-- Logo: `wordmark-light.svg` / `wordmark-dark.svg` in the header, `mark.svg` for
-  the favicon and small placements, `social-preview.png` as the default Open
-  Graph image. Clear space at least the width of the folded corner; mark ≥ 16 px,
-  wordmark ≥ 24 px tall.
+- Logo: `wordmark-light.svg` / `wordmark-dark.svg` in the header, `mark.svg`
+  (light) or `mark-dark.svg` for small placements, `app-icon-small.svg` for the
+  favicon, `social-preview.png` as the default Open Graph image. Clear space at
+  least the width of one bracket on every side; mark ≥ 16 px, wordmark ≥ 24 px
+  tall.
 - Colours are the app's tokens in `app/src/app.css`, each with its measured
   contrast ratio beside it. Copy the tokens, light and dark, rather than picking
-  new shades. Accent `#22785c` (light) / `#3fbb92` (dark).
+  new shades. Accent petrol `#1d6b7a` (light) / lime `#c6f05a` (dark), ground
+  `#0e2a33`. The lime goes on dark grounds only: 1.2:1 on white.
 - Dark mode follows the OS and can be overridden, as the app does: a
   `data-theme` attribute and two token blocks, not a `prefers-color-scheme`
   duplicate of the palette.
 - Secondary text is a colour, never an `opacity` — opacity cannot be measured for
   contrast.
 - Type: the system UI stack for text (as the app), a monospace stack for
-  placeholders and transcripts. If a webfont is wanted, self-host it. The
-  wordmark is Helvetica Neue Bold live text in the SVG; for the site, inline the
-  SVG as provided.
-- The redaction bar in the mark is a placeholder, not a black censor's stroke.
-  Do not illustrate the product with black bars over text — that is the overlay
-  redaction FreeDocs exists to replace. Never recolour the bar red or black.
+  placeholders and transcripts. If a webfont is wanted, self-host it (the app
+  self-hosts IBM Plex Sans). The wordmark `Free[Docs]` is IBM Plex Sans SemiBold
+  converted to outlines in the SVG; for the site, inline the SVG as provided.
+- The brackets in the mark and the wordmark are a placeholder, `[...]`, not a
+  black censor's stroke. Do not illustrate the product with black bars over text
+  — that is the overlay redaction FreeDocs exists to replace.
 - Placeholders such as `[PERSON_1]` are the visual motif: monospace, accent tint
   background, as in the app's highlight layer.
 - Calm, factual, generous whitespace. The README's tone is the model: short
