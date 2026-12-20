@@ -232,12 +232,19 @@ def powershell(script: str, **env: str) -> str:
     Same reason as `intune.read_msi_properties`: with `-Command`, arguments
     after the script are joined into the script text, so a path with a space
     would become code.
+
+    `PSModulePath` is dropped. A GitHub runner step runs in PowerShell 7, which
+    puts its own module directories first in that variable, and the Windows
+    PowerShell 5.1 started here inherits them, loads 7's modules, and has no
+    `Cert:` drive: `New-SelfSignedCertificate` failed with "Cannot find drive"
+    on the first release build. Without the variable 5.1 uses its own defaults.
     """
+    inherited = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     result = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True,
         text=True,
-        env={**os.environ, **env},
+        env={**inherited, **env},
         check=False,
     )
     if result.returncode != 0:

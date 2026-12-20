@@ -120,3 +120,17 @@ def test_a_path_too_long_to_open_is_refused(tmp_path):
 def test_verify_needs_the_test_signed_copy():
     with pytest.raises(SystemExit):
         M.main(["--verify"])
+
+
+def test_powershell_does_not_inherit_powershell_7s_module_path(monkeypatch):
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs["env"])
+        return M.subprocess.CompletedProcess(command, 0, "ok", "")
+
+    monkeypatch.setenv("PSModulePath", r"C:\Program Files\PowerShell\7\Modules")
+    monkeypatch.setattr(M.subprocess, "run", fake_run)
+    assert M.powershell("Write-Output ok", FD_VALUE="x") == "ok"
+    assert not any(k.upper() == "PSMODULEPATH" for k in seen)
+    assert seen["FD_VALUE"] == "x"
