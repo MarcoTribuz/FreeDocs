@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save, type OpenDialogOptions, type SaveDialogOptions } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
+export type { OpenDialogOptions, SaveDialogOptions };
+
 /**
  * Everything the window asks of the operating system, apart from the engine.
  *
