@@ -36,14 +36,6 @@ import {
 	restore,
 	reviewModels,
 	scrub,
-	termsCreate,
-	termsExport,
-	termsImport,
-	termsList,
-	termsLock,
-	termsRekey,
-	termsUnlock,
-	termsUpdate,
 	forgetTextMaps,
 	inspectText,
 	preview,
@@ -60,6 +52,8 @@ import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
 import { platform } from './platform';
+import * as storage from './storage';
+import { terms } from './vm/terms.svelte';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -184,12 +178,6 @@ export const session = $state({
 	 * adding to it, and one who does not tends not to.
 	 */
 	addScope: 'document' as 'document' | 'list',
-	/**
-	 * Values offered to a term list just opened from the review's invite, shown
-	 * for confirmation once it is unlocked. Never added silently: an ordinary
-	 * word in a firm-wide list is removed from every document after.
-	 */
-	termsOffer: null as null | { path: string; values: RemovedValue[] },
 	/** What is typed in the "also remove" box, per file, before it is added. */
 	pending: {} as Record<string, string>,
 	/**
@@ -243,43 +231,6 @@ export const session = $state({
 	restoreResult: null as RestoreResult | null,
 
 	/**
-	 * The firm's term list: which file, whether the engine holds it unlocked, and
-	 * what opens it.
-	 *
-	 * The entries themselves live in the engine, not here — this holds only the
-	 * slice the editor is showing. `termsPath` is remembered in `localStorage`
-	 * like the Tesseract path; the passphrase and the entries never are.
-	 *
-	 * `termsPassphrase` is the one secret this window keeps past a single call,
-	 * and it is deliberate: every save re-opens the file with it (see
-	 * `termsUpdate`), so dropping it after the unlock would mean retyping it for
-	 * every entry added. It lives exactly as long as the unlock — cleared by
-	 * `lockTerms`, which a mode change and closing the list both go through — and
-	 * `forgetSecrets` leaves it alone, because a scrub finishing is not the list
-	 * being closed.
-	 */
-	termsPath: null as string | null,
-	termsUnlocked: false,
-	termsCount: 0,
-	termsPassphrase: '',
-	/** Only for a new list: a mistyped passphrase on it is unrecoverable. */
-	termsConfirm: '',
-	/** Whether a new list is being set up, which needs the confirm field. */
-	termsCreating: false,
-	/** Send `use_terms` with every inspect and scrub. On by default once unlocked. */
-	termsUse: true,
-	termsQuery: '',
-	termsShown: [] as Term[],
-	termsNewValue: '',
-	termsNewEntity: 'OTHER',
-	termsBusy: false,
-	/** The engine's refusal, quoted. Kept beside the panel rather than in `problem`. */
-	termsProblem: null as string | null,
-	/** The last import's counts and the file to delete. Shown until dismissed. */
-	termsImported: null as { source: string; added: number; skipped: number } | null,
-	/** Export is two clicks on purpose: the first says what it costs. */
-	termsExportArmed: false,
-	/**
 	 * Text mode. The paste, what became of it, and the reply.
 	 *
 	 * None of it touches `localStorage`, and all of it goes on "New text", a mode
@@ -294,19 +245,6 @@ export const session = $state({
 	/** Only to open a key file this text was sealed into; cleared after each try. */
 	textRestorePassphrase: '',
 	textRestored: null as TextRestoreResult | null,
-
-	/** Where the last export went, with the engine's warning beside it. */
-	termsExported: null as { output: string; warning: string } | null,
-	/**
-	 * Changing the passphrase. The current one is typed again rather than taken
-	 * from `termsPassphrase`: an unlocked window left on a desk should not be
-	 * enough to lock its owner out of the list. Cleared with the rest by
-	 * `lockTerms` and after every attempt.
-	 */
-	termsRekeying: false,
-	termsOld: '',
-	termsNext: '',
-	termsNextConfirm: ''
 });
 
 /** What the model dropdown offers: the typed host's answer, else the startup one. */
@@ -533,9 +471,9 @@ const TESSERACT_KEY = 'freedocs.tesseract';
  * reasserted over it.
  */
 async function applyRememberedTesseract(): Promise<void> {
-	if (!browserStorage()) return;
+	if (!storage.available()) return;
 	if (session.caps?.ocr_available !== false) return;
-	const remembered = safeRead(TESSERACT_KEY);
+	const remembered = storage.read(TESSERACT_KEY);
 	if (!remembered) return;
 	try {
 		const choice = await useTesseract(remembered);
@@ -550,7 +488,7 @@ async function applyRememberedTesseract(): Promise<void> {
 	// Refused, so forget it and say nothing. `ocr_unavailable_reason` already
 	// reports that nothing was found, which is true, and a warning about a
 	// dropped preference is noise on a screen whose warnings are about documents.
-	safeRemove(TESSERACT_KEY);
+	storage.remove(TESSERACT_KEY);
 }
 
 /** The two capability fields `use_tesseract` answers with, and only those. */
@@ -562,39 +500,6 @@ function ocrFields(choice: {
 		ocr_available: choice.ocr_available,
 		ocr_unavailable_reason: choice.ocr_unavailable_reason
 	};
-}
-
-function browserStorage(): boolean {
-	try {
-		return typeof localStorage !== 'undefined';
-	} catch {
-		return false;
-	}
-}
-
-function safeRead(key: string): string | null {
-	try {
-		return localStorage.getItem(key);
-	} catch {
-		return null;
-	}
-}
-
-function safeWrite(key: string, value: string): void {
-	try {
-		localStorage.setItem(key, value);
-	} catch {
-		// A preference that cannot be stored is a preference that does not survive
-		// the session. Nothing else depends on it.
-	}
-}
-
-function safeRemove(key: string): void {
-	try {
-		localStorage.removeItem(key);
-	} catch {
-		// As above.
-	}
 }
 
 /**
@@ -641,7 +546,7 @@ export async function locateTesseract(): Promise<void> {
 		const choice = await useTesseract(picked);
 		session.tesseractRefusal = choice.refused;
 		if (!choice.accepted) return;
-		if (browserStorage()) safeWrite(TESSERACT_KEY, picked);
+		if (storage.available()) storage.write(TESSERACT_KEY, picked);
 		// A NEEDS_OCR failure from before this adoption is now stale. That
 		// staleness is window state, not an engine judgement, so clearing it here
 		// is a control and not a rule.
@@ -885,7 +790,7 @@ export function setMode(mode: Mode): void {
 	// Restoring uses no term list, so the list is locked on the way in rather
 	// than merely forgotten: an unlocked list with no passphrase in the window is
 	// a list that can be read and not saved. Text mode uses it, so it stays.
-	if (mode === 'restore') void lockTerms();
+	if (mode === 'restore') void terms.lock();
 }
 
 /**
@@ -945,7 +850,7 @@ function unstashFiles(): void {
 /**
  * Every single-call passphrase this window is holding, gone. Called on every exit
  * path. The term list's is not one of them: it lives as long as the unlock, and
- * `lockTerms` is what ends it.
+ * `terms.lock()` is what ends it.
  */
 function forgetSecrets(): void {
 	session.keyPassphrase = '';
@@ -1144,7 +1049,7 @@ function inspectionOptions(path: string): ScrubOptions {
 		countries: activeCountries(),
 		// Checksums only while the model is missing; see `detectorSpec`.
 		detectors: detectorSpec(),
-		useTerms: termsInUse(),
+		useTerms: terms.inUse,
 		placeholderLanguage: session.placeholderLanguage
 	};
 }
@@ -1300,11 +1205,9 @@ export function clearSpans(path: string): void {
 export function addValue(path: string): void {
 	const value = (session.pending[path] ?? '').trim();
 	if (!value) return;
-	if (session.addScope === 'list' && termsInUse()) {
+	if (session.addScope === 'list' && terms.inUse) {
 		session.pending = { ...session.pending, [path]: '' };
-		void changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
-			done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
-		);
+		void terms.addValues([{ value, entity: 'OTHER' }]);
 		return;
 	}
 	const current = session.extraValues[path] ?? [];
@@ -1321,21 +1224,21 @@ export function addValue(path: string): void {
  * it either way, so a value kept to one document gets its placeholder too.
  */
 export async function addFromSidebar(path: string): Promise<void> {
-	const value = session.termsNewValue.trim();
+	const value = terms.newValue.trim();
 	if (!value) return;
-	if (session.addScope === 'list' && session.termsUnlocked) {
-		await addTerm();
+	if (session.addScope === 'list' && terms.unlocked) {
+		await terms.add();
 		return;
 	}
 	const current = session.extraValues[path] ?? [];
 	if (!current.some((item) => item.value === value)) {
-		const entity = session.termsNewEntity;
+		const entity = terms.newEntity;
 		session.extraValues = {
 			...session.extraValues,
 			[path]: [...current, { value, path, entity }]
 		};
 	}
-	session.termsNewValue = '';
+	terms.setNewValue('');
 	void loadInspection(path);
 }
 
@@ -1358,7 +1261,7 @@ export function removeSelected(path: string, value: string): void {
  * otherwise - the same place the add field would send it.
  */
 export async function addSelected(path: string, value: string): Promise<void> {
-	if (session.addScope === 'list' && session.termsUnlocked && session.mode !== 'text') {
+	if (session.addScope === 'list' && terms.unlocked && session.mode !== 'text') {
 		await addSelectedToTerms(value);
 	} else {
 		removeSelected(path, value);
@@ -1367,10 +1270,8 @@ export async function addSelected(path: string, value: string): Promise<void> {
 
 /** A value selected in the preview, saved to the unlocked term list. */
 export async function addSelectedToTerms(value: string): Promise<void> {
-	if (!session.termsUnlocked) return;
-	await changeTerms({ add: [{ value, entity: 'OTHER' }] }, (done) =>
-		done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
-	);
+	if (!terms.unlocked) return;
+	await terms.addValues([{ value, entity: 'OTHER' }]);
 }
 
 /** The same typed value, added to every other open document that lacks it. */
@@ -1397,12 +1298,9 @@ export function valueSpread(value: string): number {
  * Needs the list unlocked: the passphrase is what saves it.
  */
 export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
-	if (!session.termsUnlocked || !values.length) return;
-	await changeTerms(
-		{ add: values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })) },
-		(done) => (done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere())
-	);
-	if (session.termsProblem || !termsInUse()) return;
+	if (!terms.unlocked || !values.length) return;
+	await terms.addValues(values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })));
+	if (terms.problem || !terms.inUse) return;
 	// Moved, not copied: the list removes them now, and a typed copy beside it
 	// read "already inside a longer value", which was false. Only while the list
 	// is in use - otherwise dropping them would stop them being removed at all.
@@ -1415,18 +1313,11 @@ export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
 	await reinspectAll();
 }
 
-/** Change one entry's type: removed and added again in one save. */
-export async function retypeTerm(value: string, entity: string): Promise<void> {
-	await changeTerms({ remove: [value], add: [{ value, entity }] }, () =>
-		i18n.m.termsRetyped({ value })
-	);
-}
-
 const SCOPE_KEY = 'freedocs.add-scope';
 
 export function setAddScope(scope: 'document' | 'list'): void {
 	session.addScope = scope;
-	if (browserStorage()) safeWrite(SCOPE_KEY, scope);
+	if (storage.available()) storage.write(SCOPE_KEY, scope);
 }
 
 export function dropValue(path: string, value: string): void {
@@ -1498,7 +1389,7 @@ function scrubOptions(paths: string[], allowLeaks = false): ScrubOptions {
 		// file with no passphrase rather than quietly writing nothing.
 		map: session.keyWanted ? session.keyDir : null,
 		mapPassphrase: session.keyWanted ? session.keyPassphrase : null,
-		useTerms: termsInUse(),
+		useTerms: terms.inUse,
 		allowLeaks
 	};
 }
@@ -1638,333 +1529,12 @@ export async function runScrub(): Promise<void> {
 // ---- the term list ----------------------------------------------------------
 
 /**
- * Where the term list is remembered. The path, never the passphrase and never
- * an entry: the path says where a firm keeps its register, which this machine's
- * own profile already knows, and anything more would be a plaintext copy of the
- * thing the file encrypts.
- */
-const TERMS_KEY = 'freedocs.terms';
-
-/**
- * Put the remembered path back, locked. Validated by the unlock, not here: the
- * engine is the one that can say whether a file is a term list, and a file that
- * has since moved is refused with its own message when the person tries.
+ * The scope switch is the session's; the remembered list path is the term list
+ * view model's (`vm/terms.svelte.ts`), which validates nothing here either.
  */
 function applyRememberedTerms(): void {
-	if (browserStorage() && safeRead(SCOPE_KEY) === 'list') session.addScope = 'list';
-	if (!browserStorage() || !termsAvailable()) return;
-	const remembered = safeRead(TERMS_KEY);
-	if (remembered) session.termsPath = remembered;
-}
-
-export function termsAvailable(): boolean {
-	return session.caps?.terms_available ?? false;
-}
-
-/** Whether inspect and scrub should ask for the list, which is the person's toggle. */
-export function termsInUse(): boolean {
-	return session.termsUnlocked && session.termsUse;
-}
-
-/**
- * What stops the unlock or create button, as a key the panel translates. The
- * floor is the engine's, read from capabilities; the engine refuses anyway.
- */
-export function termsBlocker(): 'file' | 'passphrase' | 'mismatch' | null {
-	if (!session.termsPath) return 'file';
-	if (session.termsPassphrase.length < passphraseMinimum()) return 'passphrase';
-	if (session.termsCreating && session.termsPassphrase !== session.termsConfirm) return 'mismatch';
-	return null;
-}
-
-const TERMS_FILTER = () => [{ name: i18n.m.termsFilter(), extensions: ['fdterms'] }];
-
-/** Choose an existing list. Whatever was unlocked is locked first: one list at a time. */
-/** Whether a file was chosen, so a caller can go on to the passphrase. */
-export async function pickTermsFile(): Promise<boolean> {
-	const chosen = await platform.choose({
-		multiple: false,
-		directory: false,
-		title: i18n.m.termsChooseFile(),
-		filters: TERMS_FILTER()
-	});
-	if (!chosen || Array.isArray(chosen)) return false;
-	await lockTerms();
-	session.termsPath = chosen;
-	session.termsCreating = false;
-	return true;
-}
-
-/** Name a new list. Nothing is written until the passphrase is given twice. */
-export async function pickNewTermsFile(): Promise<boolean> {
-	const chosen = await platform.chooseTarget({
-		title: i18n.m.termsChooseNew(),
-		defaultPath: 'firm.fdterms',
-		filters: TERMS_FILTER()
-	});
-	if (!chosen) return false;
-	await lockTerms();
-	session.termsPath = chosen;
-	session.termsCreating = true;
-	return true;
-}
-
-/** Leave "new list" without creating it, back to whatever was remembered. */
-export function cancelNewTerms(): void {
-	session.termsCreating = false;
-	session.termsPassphrase = '';
-	session.termsConfirm = '';
-	session.termsProblem = null;
-	session.termsPath = browserStorage() ? safeRead(TERMS_KEY) : null;
-}
-
-/**
- * Create or unlock, then re-inspect.
- *
- * Re-inspecting is what makes the list visible: the preview that was on screen
- * was computed without it, and a toggle that changes nothing until the next file
- * is loaded reads as a toggle that does nothing.
- */
-export async function unlockTerms(): Promise<void> {
-	const path = session.termsPath;
-	if (!path || termsBlocker()) return;
-	session.termsBusy = true;
-	session.termsProblem = null;
-	try {
-		const created = session.termsCreating;
-		const held = created
-			? await termsCreate(path, session.termsPassphrase)
-			: await termsUnlock(path, session.termsPassphrase);
-		session.termsUnlocked = true;
-		// A list made just now, or opened from the review's invite, is the
-		// person deciding that what they add belongs in a register: from here a
-		// value goes to the list, not to one document. Remembered like a choice
-		// made on the switch, and the switch still turns it back.
-		if (created || session.termsOffer) setAddScope('list');
-		session.termsCreating = false;
-		session.termsConfirm = '';
-		session.termsCount = held.count;
-		session.termsUse = true;
-		if (browserStorage()) safeWrite(TERMS_KEY, held.path);
-		announce(i18n.m.termsUnlocked({ count: held.count }));
-		await refreshTerms();
-		if (session.files.length) await reinspectAll();
-	} catch (error) {
-		// A wrong passphrase is the ordinary case, so the field is emptied: the
-		// person retypes it either way, and a rejected secret has no reason to stay.
-		session.termsPassphrase = '';
-		session.termsConfirm = '';
-		termsFailed(error);
-	} finally {
-		session.termsBusy = false;
-	}
-}
-
-/**
- * Lock the list in the engine and drop everything the window held for it.
- *
- * Safe to call when nothing is unlocked, which is how a mode change and choosing
- * another file use it. The passphrase goes here, in the one place, whatever the
- * engine answers: a lock that failed is still a list this window should stop
- * being able to save.
- */
-export async function lockTerms(): Promise<void> {
-	const was = session.termsUnlocked;
-	session.termsPassphrase = '';
-	session.termsConfirm = '';
-	session.termsUnlocked = false;
-	session.termsCount = 0;
-	session.termsShown = [];
-	session.termsQuery = '';
-	session.termsNewValue = '';
-	session.termsImported = null;
-	session.termsExported = null;
-	session.termsExportArmed = false;
-	session.termsProblem = null;
-	forgetRekey();
-	if (!was) return;
-	try {
-		await termsLock();
-	} catch {
-		// The engine's copy ends with the process at worst. Nothing on screen
-		// depends on this answer.
-	}
-	announce(i18n.m.termsLocked());
-	if (session.files.length) await reinspectAll();
-}
-
-/** Stop remembering the file too. The list itself is untouched on disk. */
-export async function closeTerms(): Promise<void> {
-	await lockTerms();
-	session.termsPath = null;
-	session.termsCreating = false;
-	if (browserStorage()) safeRemove(TERMS_KEY);
-}
-
-export async function refreshTerms(): Promise<void> {
-	if (!session.termsUnlocked) return;
-	try {
-		const listed = await termsList(session.termsQuery.trim() || undefined);
-		session.termsShown = listed.terms;
-		session.termsCount = listed.count;
-	} catch (error) {
-		termsFailed(error);
-	}
-}
-
-/** The person's toggle changed what inspect sends, so the preview is stale. */
-export function setTermsUse(value: boolean): void {
-	session.termsUse = value;
-	if (session.files.length) void reinspectAll();
-}
-
-export async function addTerm(): Promise<void> {
-	const value = session.termsNewValue.trim();
-	if (!value || !session.termsUnlocked) return;
-	await changeTerms({ add: [{ value, entity: session.termsNewEntity }] }, (done) =>
-		done.added ? i18n.m.termsAdded({ count: done.added }) : i18n.m.termsAlreadyThere()
-	);
-	if (!session.termsProblem) session.termsNewValue = '';
-}
-
-export async function removeTerm(value: string): Promise<void> {
-	await changeTerms({ remove: [value] }, (done) => i18n.m.termsRemoved({ count: done.removed }));
-}
-
-async function changeTerms(
-	change: { add?: Term[]; remove?: string[] },
-	said: (done: { added: number; removed: number }) => string
-): Promise<void> {
-	session.termsBusy = true;
-	session.termsProblem = null;
-	try {
-		const done = await termsUpdate(session.termsPassphrase, change);
-		session.termsCount = done.count;
-		announce(said(done));
-		await refreshTerms();
-		if (termsInUse() && session.files.length) await reinspectAll();
-	} catch (error) {
-		termsFailed(error);
-	} finally {
-		session.termsBusy = false;
-	}
-}
-
-/**
- * Read a plaintext or CSV file into the list, and tell the person to delete it.
- *
- * The window never deletes the source, and neither does the engine: a plaintext
- * copy beside the encrypted list undoes the encryption, and deleting somebody's
- * file is not this tool's decision. The notice stays until dismissed.
- */
-export async function importTerms(): Promise<void> {
-	const chosen = await platform.choose({
-		multiple: false,
-		directory: false,
-		title: i18n.m.termsChooseImport(),
-		filters: [{ name: i18n.m.termsImportFilter(), extensions: ['txt', 'csv'] }]
-	});
-	if (!chosen || Array.isArray(chosen)) return;
-	session.termsBusy = true;
-	session.termsProblem = null;
-	try {
-		const done = await termsImport(chosen, session.termsPassphrase);
-		session.termsCount = done.count;
-		session.termsImported = done.delete_source
-			? { source: chosen, added: done.added, skipped: done.skipped }
-			: null;
-		announce(i18n.m.termsImportedAnnounce({ count: done.added }), { assertive: true });
-		await refreshTerms();
-		if (termsInUse() && session.files.length) await reinspectAll();
-	} catch (error) {
-		termsFailed(error);
-	} finally {
-		session.termsBusy = false;
-	}
-}
-
-export function dismissImported(): void {
-	session.termsImported = null;
-}
-
-/** First click: say what an export costs. Nothing is written. */
-export function armExport(armed: boolean): void {
-	session.termsExportArmed = armed;
-}
-
-/** Second click: choose where, and write the list out unencrypted. */
-export async function exportTerms(): Promise<void> {
-	if (!session.termsExportArmed) return;
-	const chosen = await platform.chooseTarget({ title: i18n.m.termsChooseExport(), defaultPath: 'terms.txt' });
-	session.termsExportArmed = false;
-	if (!chosen) return;
-	session.termsBusy = true;
-	session.termsProblem = null;
-	try {
-		const done = await termsExport(chosen);
-		session.termsExported = { output: done.output, warning: done.warning };
-		announce(i18n.m.termsExportedAnnounce({ count: done.count }), { assertive: true });
-	} catch (error) {
-		termsFailed(error);
-	} finally {
-		session.termsBusy = false;
-	}
-}
-
-function termsFailed(error: unknown): void {
-	const message = describe(error);
-	session.termsProblem = message;
-	announce(message, { assertive: true });
-}
-
-/** What stops the change-passphrase button. The floor is the engine's. */
-export function rekeyBlocker(): 'current' | 'passphrase' | 'mismatch' | null {
-	if (!session.termsOld) return 'current';
-	if (session.termsNext.length < passphraseMinimum()) return 'passphrase';
-	if (session.termsNext !== session.termsNextConfirm) return 'mismatch';
-	return null;
-}
-
-export function startRekey(open: boolean): void {
-	forgetRekey();
-	session.termsRekeying = open;
-}
-
-function forgetRekey(): void {
-	session.termsRekeying = false;
-	session.termsOld = '';
-	session.termsNext = '';
-	session.termsNextConfirm = '';
-}
-
-/**
- * Re-seal the list under a new passphrase, and hold the new one.
- *
- * The held passphrase is replaced only on success: every later save re-opens the
- * file with it, and holding the new one after a refused change would make the
- * next save fail against a file still under the old one.
- */
-export async function rekeyTerms(): Promise<void> {
-	if (!session.termsUnlocked || rekeyBlocker()) return;
-	session.termsBusy = true;
-	session.termsProblem = null;
-	try {
-		const held = await termsRekey(session.termsOld, session.termsNext);
-		session.termsPassphrase = session.termsNext;
-		session.termsCount = held.count;
-		announce(i18n.m.termsRekeyed());
-		forgetRekey();
-	} catch (error) {
-		// Every field emptied, including the new passphrase: retyping it is the
-		// cost of a secret that was refused, and a wrong current one is the usual
-		// cause.
-		session.termsOld = '';
-		session.termsNext = '';
-		session.termsNextConfirm = '';
-		termsFailed(error);
-	} finally {
-		session.termsBusy = false;
-	}
+	if (storage.available() && storage.read(SCOPE_KEY) === 'list') session.addScope = 'list';
+	terms.remember();
 }
 
 // ---- pasted text ------------------------------------------------------------
@@ -2031,7 +1601,7 @@ async function runScrubText(): Promise<void> {
 			placeholderLanguage: session.placeholderLanguage,
 			review: session.reviewModel || null,
 			reviewHost: session.reviewHost,
-			useTerms: termsInUse(),
+			useTerms: terms.inUse,
 			keepMap: session.textKeep === 'memory',
 			map: session.textKeep === 'file' ? session.keyDir : null,
 			mapPassphrase: session.textKeep === 'file' ? session.keyPassphrase : null
@@ -2123,3 +1693,14 @@ export function newText(): void {
 	clearReview();
 	session.step = 'file';
 }
+
+// The term list's view model reads the session through this, and only this:
+// the dependency points one way, so the session can import the view model.
+terms.attach({
+	available: () => session.caps?.terms_available ?? false,
+	passphraseMinimum,
+	hasDocuments: () => session.files.length > 0,
+	reinspectAll,
+	sendValuesToList: () => setAddScope('list'),
+	describe
+});

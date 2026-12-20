@@ -1,30 +1,6 @@
 <script lang="ts">
-	import {
-		addFromSidebar,
-		addTerm,
-		armExport,
-		cancelNewTerms,
-		closeTerms,
-		dismissImported,
-		exportTerms,
-		importTerms,
-		lockTerms,
-		passphraseMinimum,
-		pickNewTermsFile,
-		retypeTerm,
-		pickTermsFile,
-		refreshTerms,
-		rekeyBlocker,
-		rekeyTerms,
-		removeTerm,
-		session,
-		setAddScope,
-		setTermsUse,
-		startRekey,
-		termsAvailable,
-		termsBlocker,
-		unlockTerms
-	} from '$lib/app.svelte';
+	import { addFromSidebar, passphraseMinimum, session, setAddScope } from '$lib/app.svelte';
+	import { terms } from '$lib/vm/terms.svelte';
 	import { basename } from '$lib/format';
 	import type { TermFound } from '$lib/engine';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -74,17 +50,17 @@
 	]);
 	function add(): void {
 		if (compact && path) void addFromSidebar(path);
-		else void addTerm();
+		else void terms.add();
 	}
 	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
 
 
-	const available = $derived(termsAvailable());
-	const blocker = $derived(termsBlocker());
+	const available = $derived(terms.available);
+	const blocker = $derived(terms.blocker);
 	const passphraseError = $derived(
-		session.termsPassphrase && blocker === 'passphrase'
+		terms.passphrase && blocker === 'passphrase'
 			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
-			: session.termsConfirm && blocker === 'mismatch'
+			: terms.confirm && blocker === 'mismatch'
 				? m.termsMismatch()
 				: undefined
 	);
@@ -104,11 +80,11 @@
 		}))
 	);
 
-	const rekey = $derived(rekeyBlocker());
+	const rekey = $derived(terms.rekeyBlocker);
 	const rekeyError = $derived(
-		session.termsNext && rekey === 'passphrase'
+		terms.next && rekey === 'passphrase'
 			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
-			: session.termsNextConfirm && rekey === 'mismatch'
+			: terms.nextConfirm && rekey === 'mismatch'
 				? m.termsMismatch()
 				: undefined
 	);
@@ -117,7 +93,7 @@
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	function search(): void {
 		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => void refreshTerms(), 150);
+		searchTimer = setTimeout(() => void terms.refresh(), 150);
 	}
 </script>
 
@@ -137,72 +113,72 @@
 		{#if session.caps?.terms_unavailable_reason}
 			<p class="hint" lang="en">{session.caps.terms_unavailable_reason}</p>
 		{/if}
-	{:else if !session.termsUnlocked}
+	{:else if !terms.unlocked}
 		<div class="row">
-			{#if session.termsPath}
-				<span class="mono path" title={session.termsPath}>{basename(session.termsPath)}</span>
+			{#if terms.path}
+				<span class="mono path" title={terms.path}>{basename(terms.path)}</span>
 			{/if}
-			<Button variant="secondary" icon="folder-open" onclick={pickTermsFile}>{m.termsOpen()}</Button>
-			<Button variant="secondary" icon="plus" onclick={pickNewTermsFile}>{m.termsNew()}</Button>
+			<Button variant="secondary" icon="folder-open" onclick={() => terms.pickFile()}>{m.termsOpen()}</Button>
+			<Button variant="secondary" icon="plus" onclick={() => terms.pickNewFile()}>{m.termsNew()}</Button>
 		</div>
 
-		{#if session.termsPath}
-			{#if session.termsCreating}
+		{#if terms.path}
+			{#if terms.creating}
 				<!-- Said before the file exists. Nothing recovers a forgotten
 				     passphrase, and the second field is here for the same reason. -->
 				<Callout tone="warn"><p>{m.termsNewWarning()}</p></Callout>
 			{/if}
 			<!-- Held for the life of the unlock and never stored: see
-			     `session.termsPassphrase`. -->
+			     `vm/terms.svelte.ts`. -->
 			<TextField
 				type="password"
-				autocomplete={session.termsCreating ? 'new-password' : 'current-password'}
+				autocomplete={terms.creating ? 'new-password' : 'current-password'}
 				label={m.termsPassphrase()}
-				error={session.termsCreating ? undefined : passphraseError}
-				bind:value={session.termsPassphrase}
-				onEnter={session.termsCreating ? undefined : unlockTerms}
+				error={terms.creating ? undefined : passphraseError}
+				bind:value={() => terms.passphrase, (value) => terms.typePassphrase(value)}
+				onEnter={terms.creating ? undefined : () => terms.unlock()}
 			/>
-			{#if session.termsCreating}
+			{#if terms.creating}
 				<TextField
 					type="password"
 					autocomplete="new-password"
 					label={m.termsConfirm()}
 					error={passphraseError}
-					bind:value={session.termsConfirm}
-					onEnter={unlockTerms}
+					bind:value={() => terms.confirm, (value) => terms.typeConfirm(value)}
+					onEnter={() => terms.unlock()}
 				/>
 			{/if}
 			<div class="row">
 				<Button
 					variant="primary"
-					loading={session.termsBusy}
+					loading={terms.busy}
 					disabled={blocker !== null}
-					onclick={unlockTerms}
+					onclick={() => terms.unlock()}
 				>
-					{session.termsCreating ? m.termsCreate() : m.termsUnlock()}
+					{terms.creating ? m.termsCreate() : m.termsUnlock()}
 				</Button>
-				{#if session.termsCreating}
-					<Button variant="ghost" onclick={cancelNewTerms}>{m.termsCancel()}</Button>
+				{#if terms.creating}
+					<Button variant="ghost" onclick={() => terms.cancelNew()}>{m.termsCancel()}</Button>
 				{:else}
-					<Button variant="ghost" onclick={closeTerms}>{m.termsForget()}</Button>
+					<Button variant="ghost" onclick={() => terms.close()}>{m.termsForget()}</Button>
 				{/if}
 			</div>
 		{/if}
 	{:else}
 		<div class="row">
-			<span class="mono path" title={session.termsPath ?? ''}>
-				{session.termsPath ? basename(session.termsPath) : ''}
+			<span class="mono path" title={terms.path ?? ''}>
+				{terms.path ? basename(terms.path) : ''}
 			</span>
-			<span class="count">{m.termsCount({ count: session.termsCount })}</span>
-			<Button variant="secondary" onclick={lockTerms}>{m.termsLock()}</Button>
-			<Button variant="ghost" onclick={closeTerms}>{m.termsForget()}</Button>
+			<span class="count">{m.termsCount({ count: terms.count })}</span>
+			<Button variant="secondary" onclick={() => terms.lock()}>{m.termsLock()}</Button>
+			<Button variant="ghost" onclick={() => terms.close()}>{m.termsForget()}</Button>
 		</div>
 
 		<label class="toggle">
 			<input
 				type="checkbox"
-				checked={session.termsUse}
-				onchange={(event) => setTermsUse(event.currentTarget.checked)}
+				checked={terms.use}
+				onchange={(event) => terms.setUse(event.currentTarget.checked)}
 			/>
 			<span>{m.termsUse()}</span>
 		</label>
@@ -222,16 +198,16 @@
 		<div class="add" id={compact ? 'term-add' : undefined}>
 			<TextField
 				label={compact ? m.addValueLabel() : m.termsNewValue()}
-				bind:value={session.termsNewValue}
+				bind:value={() => terms.newValue, (value) => terms.setNewValue(value)}
 				maxlength={session.caps?.term_max_characters}
 				onEnter={add}
 			/>
-			<Select label={m.termsEntity()} bind:value={session.termsNewEntity} options={entityOptions} />
+			<Select label={m.termsEntity()} bind:value={() => terms.newEntity, (value) => terms.setNewEntity(value)} options={entityOptions} />
 			<Button
 				variant="secondary"
 				icon="plus"
-				loading={session.termsBusy}
-				disabled={session.termsNewValue.trim().length < (session.caps?.term_min_characters ?? 1)}
+				loading={terms.busy}
+				disabled={terms.newValue.trim().length < (session.caps?.term_min_characters ?? 1)}
 				onclick={add}
 			>
 				{m.termsAdd()}
@@ -241,13 +217,13 @@
 		<TextField
 			type="search"
 			label={m.termsSearch()}
-			bind:value={session.termsQuery}
+			bind:value={() => terms.query, (value) => terms.setQuery(value)}
 			oninput={search}
 		/>
 
-		{#if session.termsShown.length}
+		{#if terms.shown.length}
 			<ul class="terms" class:stacked={compact}>
-				{#each session.termsShown as term (term.value)}
+				{#each terms.shown as term (term.value)}
 					{@const here = foundBy.get(term.value)}
 					<li>
 						{#if here && onjump}
@@ -261,42 +237,42 @@
 						<TermTypeSelect
 							value={term.entity}
 							of={term.value}
-							disabled={session.termsBusy}
-							onchange={(entity) => retypeTerm(term.value, entity)}
+							disabled={terms.busy}
+							onchange={(entity) => terms.retype(term.value, entity)}
 						/>
 						<Button
 							variant="ghost"
 							size="sm"
 							icon="x"
 							label={m.termsRemoveOne({ value: term.value })}
-							disabled={session.termsBusy}
-							onclick={() => removeTerm(term.value)}
+							disabled={terms.busy}
+							onclick={() => terms.remove(term.value)}
 						/>
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="hint">{session.termsQuery.trim() ? m.termsNoMatch() : m.termsEmpty()}</p>
+			<p class="hint">{terms.query.trim() ? m.termsNoMatch() : m.termsEmpty()}</p>
 		{/if}
 
 		{#if !compact}
 		<div class="row">
-			<Button variant="secondary" disabled={session.termsBusy} onclick={importTerms}>
+			<Button variant="secondary" disabled={terms.busy} onclick={() => terms.importFile()}>
 				{m.termsImport()}
 			</Button>
-			{#if !session.termsRekeying}
-				<Button variant="ghost" disabled={session.termsBusy} onclick={() => startRekey(true)}>
+			{#if !terms.rekeying}
+				<Button variant="ghost" disabled={terms.busy} onclick={() => terms.startRekey(true)}>
 					{m.termsRekey()}
 				</Button>
 			{/if}
-			{#if !session.termsExportArmed}
-				<Button variant="ghost" disabled={session.termsBusy} onclick={() => armExport(true)}>
+			{#if !terms.exportArmed}
+				<Button variant="ghost" disabled={terms.busy} onclick={() => terms.armExport(true)}>
 					{m.termsExport()}
 				</Button>
 			{/if}
 		</div>
 
-		{#if session.termsRekeying}
+		{#if terms.rekeying}
 			<!-- The current passphrase is asked again, not taken from the held one:
 			     an unlocked window is not the owner. The warning is the new-list
 			     one, because the consequence of forgetting is the same. -->
@@ -306,68 +282,68 @@
 					type="password"
 					autocomplete="current-password"
 					label={m.termsCurrentPassphrase()}
-					bind:value={session.termsOld}
+					bind:value={() => terms.old, (value) => terms.typeOld(value)}
 				/>
 				<TextField
 					type="password"
 					autocomplete="new-password"
 					label={m.termsNextPassphrase()}
-					bind:value={session.termsNext}
+					bind:value={() => terms.next, (value) => terms.typeNext(value)}
 				/>
 				<TextField
 					type="password"
 					autocomplete="new-password"
 					label={m.termsConfirm()}
 					error={rekeyError}
-					bind:value={session.termsNextConfirm}
-					onEnter={rekeyTerms}
+					bind:value={() => terms.nextConfirm, (value) => terms.typeNextConfirm(value)}
+					onEnter={() => terms.rekey()}
 				/>
 				<div class="row">
 					<Button
 						variant="primary"
-						loading={session.termsBusy}
+						loading={terms.busy}
 						disabled={rekey !== null}
-						onclick={rekeyTerms}
+						onclick={() => terms.rekey()}
 					>
 						{m.termsRekeyConfirm()}
 					</Button>
-					<Button variant="ghost" onclick={() => startRekey(false)}>{m.termsCancel()}</Button>
+					<Button variant="ghost" onclick={() => terms.startRekey(false)}>{m.termsCancel()}</Button>
 				</div>
 			</div>
 		{/if}
 
-		{#if session.termsExportArmed}
+		{#if terms.exportArmed}
 			<!-- Two clicks, and the cost is named between them. This is the one way
 			     the list leaves its encryption. -->
 			<Callout tone="danger">
 				<p>{m.termsExportWarning()}</p>
 				<div class="row">
-					<Button variant="danger" onclick={exportTerms}>{m.termsExportConfirm()}</Button>
-					<Button variant="ghost" onclick={() => armExport(false)}>{m.termsCancel()}</Button>
+					<Button variant="danger" onclick={() => terms.exportFile()}>{m.termsExportConfirm()}</Button>
+					<Button variant="ghost" onclick={() => terms.armExport(false)}>{m.termsCancel()}</Button>
 				</div>
 			</Callout>
 		{/if}
 
-		{#if session.termsImported}
-			<Callout tone="warn" title={m.termsImportedTitle(session.termsImported)} live>
-				<p>{m.termsDeleteSource({ file: basename(session.termsImported.source) })}</p>
-				<p class="mono path">{session.termsImported.source}</p>
-				<Button variant="secondary" size="sm" onclick={dismissImported}>{m.termsDismiss()}</Button>
+		{#if terms.imported}
+			<Callout tone="warn" title={m.termsImportedTitle(terms.imported)} live>
+				<p>{m.termsDeleteSource({ file: basename(terms.imported.source) })}</p>
+				<p class="mono path">{terms.imported.source}</p>
+				<Button variant="secondary" size="sm" onclick={() => terms.dismissImported()}>{m.termsDismiss()}</Button>
 			</Callout>
 		{/if}
 
-		{#if session.termsExported}
+		{#if terms.exported}
 			<Callout tone="warn" title={m.termsExportedTitle()} verbatim live>
-				<p>{session.termsExported.warning}</p>
-				<p class="mono path">{session.termsExported.output}</p>
+				<p>{terms.exported.warning}</p>
+				<p class="mono path">{terms.exported.output}</p>
 			</Callout>
 		{/if}
 		{/if}
 	{/if}
 
-	{#if session.termsProblem}
+	{#if terms.problem}
 		<Callout tone="danger" verbatim live>
-			<p>{session.termsProblem}</p>
+			<p>{terms.problem}</p>
 		</Callout>
 	{/if}
 </Card>

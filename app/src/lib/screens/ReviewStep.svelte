@@ -5,16 +5,14 @@
 		clearSpans,
 		dropValue,
 		loadPlaceholders,
-		pickNewTermsFile,
-		pickTermsFile,
 		saveValuesToTerms,
 		session,
-		termsInUse,
 		summary,
 		valueSpread
 	} from '$lib/app.svelte';
 	import type { RemovalUse } from '$lib/engine';
 	import TermListPanel from './TermListPanel.svelte';
+	import { terms } from '$lib/vm/terms.svelte';
 	import { filterBy, folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -91,20 +89,20 @@
 		return index === -1 ? null : index;
 	}
 	/** The list's entries that matched here; only while the list is in use. */
-	const listOn = $derived(termsInUse());
+	const listOn = $derived(terms.inUse);
 	/**
 	 * An unlocked list in the sidebar brings its own add field, with the
 	 * "this document / always" switch, so the sidebar's plain one goes. A locked
 	 * list cannot take a value, so until it is unlocked the plain field stays.
 	 */
 	const sidebarList = $derived(
-		session.mode !== 'text' && !!session.termsPath && session.termsUnlocked
+		session.mode !== 'text' && !!terms.path && terms.unlocked
 	);
 	const listed = $derived(listOn ? (inspection?.terms_found ?? []) : []);
 	/** Values the person unticked in the offer; the rest are added. */
 	let unticked = $state<Set<string>>(new Set());
 	const offered = $derived(
-		(session.termsOffer?.values ?? []).filter((item) => !unticked.has(item.value))
+		(terms.offer?.values ?? []).filter((item) => !unticked.has(item.value))
 	);
 
 	const surfaces = $derived([
@@ -404,15 +402,15 @@
 					</Button>
 				</div>
 				{/if}
-				{#if session.termsOffer && session.termsUnlocked && session.termsOffer.path === path}
+				{#if terms.offer && terms.unlocked && terms.offer.path === path}
 					<!-- The list was opened from the invite, for these values. Offered,
 					     never added silently: an ordinary word in a firm-wide list is
 					     removed from every document after. -->
 					<div class="invite">
-						<p><strong>{m.termsOfferTitle({ count: session.termsOffer.values.length })}</strong></p>
+						<p><strong>{m.termsOfferTitle({ count: terms.offer.values.length })}</strong></p>
 						<p>{m.termsOfferBody()}</p>
 						<ul class="offer">
-							{#each session.termsOffer.values as item (item.value)}
+							{#each terms.offer.values as item (item.value)}
 								<li>
 									<label>
 										<input
@@ -433,11 +431,11 @@
 						<div class="invite-actions">
 							<Button
 								size="sm"
-								loading={session.termsBusy}
+								loading={terms.busy}
 								disabled={offered.length === 0}
 								onclick={async () => {
 									await saveValuesToTerms(offered);
-									session.termsOffer = null;
+									terms.dismissOffer();
 									unticked = new Set();
 								}}
 							>
@@ -447,7 +445,7 @@
 								size="sm"
 								variant="ghost"
 								onclick={() => {
-									session.termsOffer = null;
+									terms.dismissOffer();
 									unticked = new Set();
 								}}
 							>
@@ -512,15 +510,15 @@
 						</ul>
 					</section>
 
-					{#if session.mode !== 'text' && !(session.termsOffer && session.termsUnlocked) && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
+					{#if session.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
 						<!-- A list typed again for every document is a register. The
 						     encrypted term list is where a register belongs. -->
 						<div class="invite">
 							<p><strong>{m.termsInviteTitle()}</strong> {m.termsInviteBody()}</p>
-							{#if session.termsUnlocked}
+							{#if terms.unlocked}
 								<Button
 									size="sm"
-									loading={session.termsBusy}
+									loading={terms.busy}
 									onclick={() => saveValuesToTerms(typed)}
 								>
 									{m.termsInviteSave({ count: typed.length })}
@@ -534,8 +532,8 @@
 										variant="secondary"
 										icon="folder-open"
 										onclick={async () => {
-											if (path) session.termsOffer = { path, values: [...typed] };
-											await pickTermsFile();
+											if (path) terms.offerValues(path, [...typed]);
+											await terms.pickFile();
 										}}
 									>
 										{m.termsOpen()}
@@ -545,8 +543,8 @@
 										variant="secondary"
 										icon="plus"
 										onclick={async () => {
-											if (path) session.termsOffer = { path, values: [...typed] };
-											await pickNewTermsFile();
+											if (path) terms.offerValues(path, [...typed]);
+											await terms.pickNewFile();
 										}}
 									>
 										{m.termsNew()}
@@ -562,7 +560,7 @@
 						<Button variant="link" onclick={() => clearSpans(path)}>{m.undoAll()}</Button>
 					</p>
 				{/if}
-				{#if session.mode !== 'text' && session.termsPath}
+				{#if session.mode !== 'text' && terms.path}
 					<!-- Once a list exists it lives here, where its effect is seen:
 					     unlock, use, retype or drop an entry without opening the run
 					     options. The entries found in this document are marked. -->
