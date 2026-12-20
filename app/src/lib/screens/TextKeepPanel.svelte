@@ -1,10 +1,6 @@
 <script lang="ts">
-	import {
-		keyFileAvailable,
-		passphraseMinimum,
-		pickKeyDirectory,
-		session
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { run } from '$lib/vm/run.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -24,7 +20,7 @@
 	const blocker = $derived(text.keepBlocker);
 	const passphraseError = $derived(
 		blocker === 'passphrase'
-			? m.keyFileNeedsPassphrase({ min: passphraseMinimum() })
+			? m.keyFileNeedsPassphrase({ min: machine.passphraseMinimum })
 			: blocker === 'mismatch'
 				? m.keyFileMismatch()
 				: undefined
@@ -37,7 +33,7 @@
 			id: 'file' as const,
 			label: m.textKeepFile(),
 			hint: m.textKeepFileHint(),
-			on: keyFileAvailable()
+			on: run.keyFileAvailable
 		}
 	]);
 </script>
@@ -74,8 +70,8 @@
 		<Callout tone="warn"><p>{m.keyFileDanger()}</p></Callout>
 		<div class="where">
 			<span class="label">{m.keyFileWhere()}</span>
-			{#if session.keyDir}<span class="mono path">{session.keyDir}</span>{/if}
-			<Button variant="secondary" icon="folder-open" onclick={pickKeyDirectory}>
+			{#if run.keyDir}<span class="mono path">{run.keyDir}</span>{/if}
+			<Button variant="secondary" icon="folder-open" onclick={() => run.pickKeyDirectory()}>
 				{m.keyFileChooseWhere()}
 			</Button>
 		</div>
@@ -84,14 +80,14 @@
 			type="password"
 			autocomplete="new-password"
 			label={m.keyFilePassphrase()}
-			bind:value={session.keyPassphrase}
+			bind:value={() => run.keyPassphrase, (value) => run.typeKeyPassphrase(value)}
 		/>
 		<TextField
 			type="password"
 			autocomplete="new-password"
 			label={m.keyFileConfirm()}
 			error={passphraseError}
-			bind:value={session.keyConfirm}
+			bind:value={() => run.keyConfirm, (value) => run.typeKeyConfirm(value)}
 		/>
 	{/if}
 </Card>

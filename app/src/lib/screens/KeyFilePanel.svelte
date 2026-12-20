@@ -1,12 +1,6 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import {
-		keyFileAvailable,
-		keyFileBlocker,
-		passphraseMinimum,
-		pickKeyDirectory,
-		session
-	} from '$lib/app.svelte';
+	import { run } from '$lib/vm/run.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
@@ -30,11 +24,11 @@
 
 	const m = $derived(i18n.m);
 
-	const available = $derived(keyFileAvailable());
-	const blocker = $derived(keyFileBlocker());
+	const available = $derived(run.keyFileAvailable);
+	const blocker = $derived(run.keyFileBlocker);
 	const passphraseError = $derived(
 		blocker === 'passphrase'
-			? m.keyFileNeedsPassphrase({ min: passphraseMinimum() })
+			? m.keyFileNeedsPassphrase({ min: machine.passphraseMinimum })
 			: blocker === 'mismatch'
 				? m.keyFileMismatch()
 				: undefined
@@ -50,11 +44,11 @@
 
 	{#if available}
 		<label class="toggle">
-			<input type="checkbox" bind:checked={session.keyWanted} />
+			<input type="checkbox" bind:checked={() => run.keyWanted, (wanted) => run.setKeyWanted(wanted)} />
 			<span>{m.keyFileEnable()}</span>
 		</label>
 
-		{#if session.keyWanted}
+		{#if run.keyWanted}
 			<!--
 				Said where the decision is made, not on the result screen afterwards.
 				A warning that arrives after the file exists is a warning about
@@ -66,10 +60,10 @@
 
 			<div class="where">
 				<span class="label">{m.keyFileWhere()}</span>
-				{#if session.keyDir}
-					<span class="mono path">{session.keyDir}</span>
+				{#if run.keyDir}
+					<span class="mono path">{run.keyDir}</span>
 				{/if}
-				<Button variant="secondary" icon="folder-open" onclick={pickKeyDirectory}>
+				<Button variant="secondary" icon="folder-open" onclick={() => run.pickKeyDirectory()}>
 					{m.keyFileChooseWhere()}
 				</Button>
 			</div>
@@ -87,14 +81,14 @@
 				type="password"
 				autocomplete="new-password"
 				label={m.keyFilePassphrase()}
-				bind:value={session.keyPassphrase}
+				bind:value={() => run.keyPassphrase, (value) => run.typeKeyPassphrase(value)}
 			/>
 			<TextField
 				type="password"
 				autocomplete="new-password"
 				label={m.keyFileConfirm()}
 				error={passphraseError}
-				bind:value={session.keyConfirm}
+				bind:value={() => run.keyConfirm, (value) => run.typeKeyConfirm(value)}
 			/>
 		{/if}
 	{:else}

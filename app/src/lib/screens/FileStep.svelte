@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { goTo, pickFiles, session, setMode, totalFindings } from '$lib/app.svelte';
+	import { pickFiles, setMode } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -19,7 +21,7 @@
 	so the first screen already says what the tool works on. The heading is the
 	invitation rather than the product name, which the bar already carries.
 -->
-<div class="sheet on-page" class:busy={session.busy !== null}>
+<div class="sheet on-page" class:busy={wizard.busy !== null}>
 	<svg class="art" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
 		<rect x="12" y="6" width="32" height="42" rx="3" stroke="#1d6b7a" stroke-width="2" />
 		<rect x="18" y="16" width="20" height="4" rx="2" fill="#14161a" />
@@ -36,7 +38,7 @@
 		on a different source, not a third direction of the task.
 	-->
 	<div class="ways">
-		<Button variant="primary" icon="folder-open" disabled={session.busy !== null} onclick={pickFiles}>
+		<Button variant="primary" icon="folder-open" disabled={wizard.busy !== null} onclick={pickFiles}>
 			{m.chooseFiles()}
 		</Button>
 		<Button variant="secondary" icon="file-text" onclick={() => setMode('text')}>
@@ -45,12 +47,12 @@
 	</div>
 </div>
 
-{#if session.files.length}
+{#if documents.files.length}
 	<div class="next">
-		<Button variant="primary" icon="arrow-right" onclick={() => goTo('review')}>
+		<Button variant="primary" icon="arrow-right" onclick={() => wizard.goTo('review')}>
 			{m.continueToReview()}
 		</Button>
-		<span class="found">{m.findingCount({ count: totalFindings() })}</span>
+		<span class="found">{m.findingCount({ count: documents.total })}</span>
 	</div>
 {/if}
 

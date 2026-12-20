@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { goTo, session, openFolder } from '$lib/app.svelte';
+	import { openFolder } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { restore } from '$lib/vm/restore.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -27,7 +28,7 @@
 <div class="head">
 	<h2 bind:this={heading} tabindex="-1">{m.restoreResultTitle()}</h2>
 	<div class="actions">
-		<Button variant="secondary" onclick={() => goTo('file')}>{m.back()}</Button>
+		<Button variant="secondary" onclick={() => wizard.goTo('file')}>{m.back()}</Button>
 		<Button variant="ghost" onclick={() => restore.clear()}>{m.restoreAgain()}</Button>
 	</div>
 </div>

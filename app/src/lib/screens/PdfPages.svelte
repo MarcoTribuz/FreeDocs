@@ -16,7 +16,7 @@
 	import type { Inspection } from '$lib/engine';
 	import { stepWithin } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
-	import { loadPage } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
 	import { decisions } from '$lib/vm/decisions.svelte';
 	import { isMine } from '$lib/findings';
 	import { review, visibleFindings } from '$lib/review.svelte';
@@ -93,7 +93,7 @@
 		loading.add(page);
 		const ids = byPage.get(page) ?? [];
 		try {
-			const answer = await loadPage(
+			const answer = await documents.loadPage(
 				path,
 				page,
 				ids.map((index) => [current.findings[index].start, current.findings[index].end]),

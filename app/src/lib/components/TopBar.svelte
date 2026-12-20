@@ -1,14 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import {
-		clearFiles,
-		goTo,
-		removeFile,
-		select,
-		session,
-		setMode,
-		type Step
-	} from '$lib/app.svelte';
+	import { clearFiles, removeFile, setMode, type Step } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { theme, type ThemePreference } from '$lib/theme.svelte';
 	import { i18n, LOCALES, type Locale } from '$lib/i18n/index.svelte';
 	import { basename, languageName } from '$lib/format';
@@ -90,10 +84,10 @@
 	/*
 	 * Two directions in the switch. Pasting text is a way into the scrub, offered
 	 * on the file step, not a third direction: it is the same task on a different
-	 * source. `session.mode` still has three values because the session needs to
+	 * source. `wizard.mode` still has three values because the session needs to
 	 * know which source it is borrowing from.
 	 */
-	const direction = $derived(session.mode === 'restore' ? 'restore' : 'scrub');
+	const direction = $derived(wizard.mode === 'restore' ? 'restore' : 'scrub');
 	const directions = $derived([
 		{ value: 'scrub' as const, label: m.modeScrub() },
 		{ value: 'restore' as const, label: m.modeRestore() }
@@ -105,20 +99,20 @@
 		{ value: 'dark', label: m.appearanceDark() }
 	]);
 
-	const showFiles = $derived(!minimal && session.mode === 'scrub' && session.files.length > 0);
+	const showFiles = $derived(!minimal && wizard.mode === 'scrub' && documents.files.length > 0);
 	const activeIndex = $derived(
-		Math.max(0, session.files.indexOf(session.activePath ?? session.files[0] ?? ''))
+		Math.max(0, documents.files.indexOf(documents.activePath ?? documents.files[0] ?? ''))
 	);
 	const position = $derived(current ? order.indexOf(current) + 1 : 0);
 
 	function open(path: string) {
-		select(path);
-		goTo('review');
+		documents.select(path);
+		wizard.goTo('review');
 	}
 
 	function countOf(path: string): string {
-		if (session.busy === path) return '…';
-		const inspection = session.inspections[path];
+		if (wizard.busy === path) return '…';
+		const inspection = documents.inspections[path];
 		return inspection ? String(inspection.findings.length) : '';
 	}
 </script>
@@ -162,7 +156,7 @@
 								aria-current={current === step ? 'step' : undefined}
 								aria-disabled={enterable ? undefined : 'true'}
 								title={enterable ? undefined : locked[step]}
-								onclick={() => enterable && goTo(step)}
+								onclick={() => enterable && wizard.goTo(step)}
 							>
 								<span class="num" aria-hidden="true">{index + 1}</span>
 								{labels[step]}
@@ -186,12 +180,12 @@
 	{#if showFiles}
 		<!-- Wide: one tab per document, its finding count beside the name. -->
 		<ul class="tabs" aria-label={m.filesTitle()}>
-			{#each session.files as path (path)}
-				<li class:on={session.activePath === path}>
+			{#each documents.files as path (path)}
+				<li class:on={documents.activePath === path}>
 					<button
 						type="button"
 						class="tab"
-						aria-current={session.activePath === path ? 'true' : undefined}
+						aria-current={documents.activePath === path ? 'true' : undefined}
 						onclick={() => open(path)}
 					>
 						<span class="file">{basename(path)}</span>
@@ -213,11 +207,11 @@
 		<div class="files-menu">
 			<Popover triggerClass="bar-btn files-trigger" align="end">
 				{#snippet trigger()}
-					<span class="file wide-name">{basename(session.files[activeIndex] ?? '')}</span>
+					<span class="file wide-name">{basename(documents.files[activeIndex] ?? '')}</span>
 					<span class="muted wide-name">·</span>
 					<span class="muted">{m.filePosition({
 							index: activeIndex + 1,
-							total: session.files.length
+							total: documents.files.length
 						})}</span
 					>
 					<Icon name="chevron-down" size={14} />
@@ -225,13 +219,13 @@
 				{#snippet children(close)}
 					<p class="panel-title">{m.filesTitle()}</p>
 					<ul class="filelist">
-						{#each session.files as path (path)}
+						{#each documents.files as path (path)}
 							<li>
 								<button
 									type="button"
 									class="row"
-									class:on={session.activePath === path}
-									aria-current={session.activePath === path ? 'true' : undefined}
+									class:on={documents.activePath === path}
+									aria-current={documents.activePath === path ? 'true' : undefined}
 									onclick={() => {
 										open(path);
 										close();
@@ -251,7 +245,7 @@
 							</li>
 						{/each}
 					</ul>
-					{#if session.files.length > 1}
+					{#if documents.files.length > 1}
 						<button type="button" class="clear" onclick={clearFiles}>{m.clearFiles()}</button>
 					{/if}
 				{/snippet}

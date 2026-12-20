@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { session } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import AdvancedPanel from './AdvancedPanel.svelte';
 	import KeyFilePanel from './KeyFilePanel.svelte';
 	import TermListPanel from './TermListPanel.svelte';
@@ -23,7 +23,7 @@
 	<!-- The reverse path, decided before the run: the engine writes the key
 	     file inside the scrub request, which is what keeps the mapping from ever
 	     crossing the pipe into this window. -->
-	{#if session.mode === 'text'}
+	{#if wizard.mode === 'text'}
 		<TextKeepPanel />
 	{:else}
 		<KeyFilePanel />

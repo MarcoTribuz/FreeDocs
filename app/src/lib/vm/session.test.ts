@@ -39,7 +39,10 @@ const { restore } = await import('./restore.svelte');
 const { text } = await import('./text.svelte');
 const { machine } = await import('./machine.svelte');
 const { decisions } = await import('./decisions.svelte');
-const { session } = app;
+const { wizard } = await import('./wizard.svelte');
+const { documents } = await import('./documents.svelte');
+const { run } = await import('./run.svelte');
+const { options } = await import('./options.svelte');
 
 const LIST = '/firm/firm.fdterms';
 const SECRET = 'correct horse battery';
@@ -50,7 +53,7 @@ beforeEach(async () => {
 		.answer('terms_list', { path: LIST, count: 2, terms: [] });
 	fakes.platform = new FakePlatform();
 	machine.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
-	session.files = [];
+	documents.files = [];
 	await terms.close();
 	fakes.engine.requests.length = 0;
 });
@@ -205,16 +208,16 @@ describe('text mode', () => {
 		text.setPasted('Mario Rossi');
 		decisions.keptSpans = { [PASTED]: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }] };
 		decisions.extraValues = { [PASTED]: [{ value: 'Rossi', path: PASTED }] };
-		session.minConfidence = 0.5;
-		session.reviewModel = '';
+		options.minConfidence = 0.5;
+		options.reviewModel = '';
 	});
 
 	it('keeps the mapping in memory without asking for a key file', async () => {
 		// A key file asked for in scrub mode must not leak into a text scrub
 		// that chose to keep the mapping in memory instead.
-		session.keyWanted = true;
-		session.keyDir = '/keys';
-		session.keyPassphrase = SECRET;
+		run.keyWanted = true;
+		run.keyDir = '/keys';
+		run.typeKeyPassphrase(SECRET);
 		text.setKeep('memory');
 		fakes.engine.answer('scrub_text', answer);
 		await app.runScrub();
@@ -229,20 +232,20 @@ describe('text mode', () => {
 		});
 		expect(sent).not.toHaveProperty('map');
 		expect(sent).not.toHaveProperty('map_passphrase');
-		expect(session.step).toBe('result');
+		expect(wizard.step).toBe('result');
 	});
 
 	it('seals into a key file with the passphrase, then forgets it', async () => {
 		text.setKeep('file');
-		session.keyDir = '/keys';
-		session.keyPassphrase = SECRET;
-		session.keyConfirm = SECRET;
+		run.keyDir = '/keys';
+		run.typeKeyPassphrase(SECRET);
+		run.typeKeyConfirm(SECRET);
 		fakes.engine.answer('scrub_text', { ...answer, handle: null, key_file: '/keys/t.fdmap' });
 		await app.runScrub();
 
 		expect(fakes.engine.sent('scrub_text')[0]).toMatchObject({ map: '/keys', map_passphrase: SECRET });
 		expect(fakes.engine.sent('scrub_text')[0]).not.toHaveProperty('keep_map');
-		expect(session.keyPassphrase).toBe('');
+		expect(run.keyPassphrase).toBe('');
 	});
 
 	it('restores the reply from a held handle, or from the key file with its passphrase', async () => {
@@ -283,8 +286,8 @@ describe('what this machine can do', () => {
 
 	it('clears a refused scan once a Tesseract is accepted, then re-checks', async () => {
 		machine.caps = caps;
-		session.problem = 'needs OCR';
-		session.problemCode = NEEDS_OCR;
+		wizard.problem = 'needs OCR';
+		wizard.problemCode = NEEDS_OCR;
 		fakes.platform.pick('/opt/homebrew/bin/tesseract');
 		fakes.engine.answer('use_tesseract', {
 			accepted: true,
@@ -294,7 +297,7 @@ describe('what this machine can do', () => {
 		});
 		await machine.locateTesseract();
 
-		expect(session.problem).toBeNull();
+		expect(wizard.problem).toBeNull();
 		expect(fakes.engine.requests.map((r) => r.method)).toEqual(['use_tesseract', 'capabilities', 'doctor']);
 		expect(machine.caps?.ocr_available).toBe(true);
 		expect(machine.rechecking).toBe(false);
@@ -319,7 +322,7 @@ describe('decisions about one occurrence', () => {
 
 	beforeEach(() => {
 		app.setMode('scrub');
-		session.files = [DOC];
+		documents.files = [DOC];
 		decisions.keptSpans = {};
 		decisions.removedSpans = {};
 		decisions.extraValues = {};
@@ -327,8 +330,8 @@ describe('decisions about one occurrence', () => {
 	});
 
 	it('keeps an occurrence by the engine offsets, past an emoji', async () => {
-		await app.loadInspection(DOC);
-		const shown = session.inspections[DOC].findings[0];
+		await documents.loadInspection(DOC);
+		const shown = documents.inspections[DOC].findings[0];
 		decisions.toggleDecision(DOC, shown);
 		await vi.waitFor(() => expect(fakes.engine.sent('inspect')).toHaveLength(2));
 
@@ -339,13 +342,13 @@ describe('decisions about one occurrence', () => {
 	});
 
 	it('puts the decisions back with the documents on Undo, and drops them with one file', async () => {
-		await app.loadInspection(DOC);
-		decisions.toggleSpan(DOC, session.inspections[DOC].findings[0]);
+		await documents.loadInspection(DOC);
+		decisions.toggleSpan(DOC, documents.inspections[DOC].findings[0]);
 		decisions.removeSurvivor(DOC, 'Rossi', 'PERSON');
 		app.clearFiles();
 		expect(decisions.keptSpans).toEqual({});
 
-		session.undo?.restore();
+		documents.undo?.restore();
 		expect(decisions.keptSpans[DOC]).toHaveLength(1);
 		expect(decisions.extraValues[DOC]).toEqual([{ value: 'Rossi', entity: 'PERSON', path: DOC }]);
 
@@ -355,7 +358,7 @@ describe('decisions about one occurrence', () => {
 	});
 
 	it('asks for the text the review renders, and nothing more than that file', async () => {
-		await app.loadInspection(DOC);
+		await documents.loadInspection(DOC);
 
 		expect(fakes.engine.sent('inspect')[0]).toMatchObject({ path: DOC, include_text: true });
 		expect(fakes.engine.sent('inspect')[0]).not.toHaveProperty('keep_spans');

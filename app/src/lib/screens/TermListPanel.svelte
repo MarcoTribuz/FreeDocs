@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { passphraseMinimum } from '$lib/app.svelte';
 	import { decisions } from '$lib/vm/decisions.svelte';
 	import { terms } from '$lib/vm/terms.svelte';
 	import { basename } from '$lib/format';
@@ -61,7 +60,7 @@
 	const blocker = $derived(terms.blocker);
 	const passphraseError = $derived(
 		terms.passphrase && blocker === 'passphrase'
-			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
+			? m.termsNeedsPassphrase({ min: machine.passphraseMinimum })
 			: terms.confirm && blocker === 'mismatch'
 				? m.termsMismatch()
 				: undefined
@@ -85,7 +84,7 @@
 	const rekey = $derived(terms.rekeyBlocker);
 	const rekeyError = $derived(
 		terms.next && rekey === 'passphrase'
-			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
+			? m.termsNeedsPassphrase({ min: machine.passphraseMinimum })
 			: terms.nextConfirm && rekey === 'mismatch'
 				? m.termsMismatch()
 				: undefined

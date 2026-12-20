@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { loadPlaceholders, session, summary } from '$lib/app.svelte';
+	import { summary } from '$lib/vm/documents.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { options } from '$lib/vm/options.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { decisions } from '$lib/vm/decisions.svelte';
 	import type { RemovalUse } from '$lib/engine';
 	import TermListPanel from './TermListPanel.svelte';
@@ -45,11 +48,11 @@
 
 	const m = $derived(i18n.m);
 
-	const path = $derived(session.activePath ?? session.files[0] ?? null);
-	const inspection = $derived(path ? (session.inspections[path] ?? null) : null);
+	const path = $derived(documents.activePath ?? documents.files[0] ?? null);
+	const inspection = $derived(path ? (documents.inspections[path] ?? null) : null);
 	/* The columns stand in place while a file is read, so the page does not
 	   collapse into the first one and jump when the answer arrives. */
-	const reading = $derived(!!path && session.busy === path && !inspection);
+	const reading = $derived(!!path && wizard.busy === path && !inspection);
 
 	let heading: HTMLHeadingElement | undefined = $state();
 	let addField: HTMLInputElement | undefined = $state();
@@ -87,7 +90,7 @@
 	 * list cannot take a value, so until it is unlocked the plain field stays.
 	 */
 	const sidebarList = $derived(
-		session.mode !== 'text' && !!terms.path && terms.unlocked
+		wizard.mode !== 'text' && !!terms.path && terms.unlocked
 	);
 	const listed = $derived(listOn ? (inspection?.terms_found ?? []) : []);
 	/** Values the person unticked in the offer; the rest are added. */
@@ -117,11 +120,11 @@
 	/* The placeholders for the view as the model reads it, asked of the engine
 	   only while that view is showing and again after every decision. */
 	$effect(() => {
-		if (review.asModel && path && inspection) void loadPlaceholders(path);
+		if (review.asModel && path && inspection) void documents.loadPlaceholders(path);
 	});
 	const placeholders = $derived.by(() => {
 		if (!review.asModel || !path || !inspection) return null;
-		const planned = session.placeholders[path];
+		const planned = documents.placeholders[path];
 		return planned?.inspection === inspection ? planned.byFinding : null;
 	});
 
@@ -219,7 +222,7 @@
 				<!-- tabindex so the page can move focus here on a step change: an SPA
 				     has no page load, and without it a step change is silent. -->
 				<h2 bind:this={heading} tabindex="-1">
-					{session.mode === 'text'
+					{wizard.mode === 'text'
 						? m.textReviewTitle()
 						: path
 							? m.reviewOf({ file: basename(path) })
@@ -231,8 +234,8 @@
 							format: inspection.format,
 							characters: inspection.characters
 						})}
-						{#if session.reviewModel}
-							<Badge tone="accent">{m.reviewBadge({ model: session.reviewModel })}</Badge>
+						{#if options.reviewModel}
+							<Badge tone="accent">{m.reviewBadge({ model: options.reviewModel })}</Badge>
 						{/if}
 					</p>
 				{/if}
@@ -281,7 +284,7 @@
 			{#if !path}
 				<EmptyState icon="file-text" title={m.stepReviewLocked()} level={3} />
 			{:else if reading}
-				<ReadingSheet stage={session.stage} format={/\.([a-z0-9]{1,5})$/i.exec(path)?.[1] ?? null} />
+				<ReadingSheet stage={wizard.stage} format={/\.([a-z0-9]{1,5})$/i.exec(path)?.[1] ?? null} />
 			{:else if inspection}
 				{#if inspection.warnings.length}
 					<!-- Quoted in English, each in its own lang="en" paragraph so the
@@ -488,7 +491,7 @@
 											onclick={() => decisions.dropValue(path, item.value)}
 										/>
 									</div>
-									{#if session.mode !== 'text' && session.files.length > 1 && decisions.valueSpread(item.value) < session.files.length}
+									{#if wizard.mode !== 'text' && documents.files.length > 1 && decisions.valueSpread(item.value) < documents.files.length}
 										<Button
 											variant="link"
 											onclick={() => decisions.addValueElsewhere(path, item.value)}
@@ -501,7 +504,7 @@
 						</ul>
 					</section>
 
-					{#if session.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => decisions.valueSpread(item.value) >= 2))}
+					{#if wizard.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => decisions.valueSpread(item.value) >= 2))}
 						<!-- A list typed again for every document is a register. The
 						     encrypted term list is where a register belongs. -->
 						<div class="invite">
@@ -551,7 +554,7 @@
 						<Button variant="link" onclick={() => decisions.clearSpans(path)}>{m.undoAll()}</Button>
 					</p>
 				{/if}
-				{#if session.mode !== 'text' && terms.path}
+				{#if wizard.mode !== 'text' && terms.path}
 					<!-- Once a list exists it lives here, where its effect is seen:
 					     unlock, use, retype or drop an entry without opening the run
 					     options. The entries found in this document are marked. -->

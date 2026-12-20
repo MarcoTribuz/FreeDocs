@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { session } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { restore } from '$lib/vm/restore.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -66,8 +66,8 @@
 	/>
 
 	<div class="go">
-		<Button icon="shield-check" disabled={blocker !== null || session.busy !== null} onclick={() => restore.run()}>
-			{session.busy === 'restore' ? m.restoring() : m.restoreRun()}
+		<Button icon="shield-check" disabled={blocker !== null || wizard.busy !== null} onclick={() => restore.run()}>
+			{wizard.busy === 'restore' ? m.restoring() : m.restoreRun()}
 		</Button>
 	</div>
 </Card>

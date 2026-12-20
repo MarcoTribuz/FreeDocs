@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { goTo, newText, session } from '$lib/app.svelte';
+	import { newText } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
@@ -50,7 +51,7 @@
 <div class="head">
 	<h2 bind:this={heading} tabindex="-1">{m.textResultTitle()}</h2>
 	<div class="actions">
-		<Button variant="secondary" onclick={() => goTo('review')}>{m.back()}</Button>
+		<Button variant="secondary" onclick={() => wizard.goTo('review')}>{m.back()}</Button>
 		<Button variant="ghost" onclick={newText}>{m.textNew()}</Button>
 	</div>
 </div>
@@ -163,13 +164,13 @@
 			<div class="row">
 				<Button
 					variant="primary"
-					loading={session.busy === 'restore'}
+					loading={wizard.busy === 'restore'}
 					disabled={!text.reply.trim() ||
-						session.busy !== null ||
+						wizard.busy !== null ||
 						(source === 'file' && !text.restorePassphrase)}
 					onclick={() => text.restore()}
 				>
-					{session.busy === 'restore' ? m.restoring() : m.textRestore()}
+					{wizard.busy === 'restore' ? m.restoring() : m.textRestore()}
 				</Button>
 			</div>
 		</Card>

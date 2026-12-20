@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { session } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -44,8 +44,8 @@
 	<Button
 		variant="primary"
 		icon="search"
-		loading={session.busy !== null}
-		disabled={!text.pasted.trim() || tooLong || session.busy !== null}
+		loading={wizard.busy !== null}
+		disabled={!text.pasted.trim() || tooLong || wizard.busy !== null}
 		onclick={() => text.inspect()}
 	>
 		{m.textInspect()}

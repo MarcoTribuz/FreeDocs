@@ -2,16 +2,10 @@
 	import { machine } from '$lib/vm/machine.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import {
-		ORDER,
-		goTo,
-		runScrub,
-		session,
-		start,
-		totalFindings,
-		type Step,
-		openFolder
-	} from '$lib/app.svelte';
+	import { ORDER, runScrub, start, type Step, openFolder } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { run } from '$lib/vm/run.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { text } from '$lib/vm/text.svelte';
 	import RunOptions from '$lib/screens/RunOptions.svelte';
 	import { restore } from '$lib/vm/restore.svelte';
@@ -66,34 +60,34 @@
 	 */
 	const reachable = $derived<Record<Step, boolean>>(
 		// In `steps.ts`, pure, so the rule is tested rather than restated here.
-		reachableIn(session.mode, {
-			files: session.files.length,
-			results: session.results.length,
+		reachableIn(wizard.mode, {
+			files: documents.files.length,
+			results: run.results.length,
 			restored: restore.result !== null,
 			textScrubbed: text.result !== null
 		})
 	);
 
-	const step = $derived<Step>(reachable[session.step] ? session.step : 'file');
+	const step = $derived<Step>(reachable[wizard.step] ? wizard.step : 'file');
 
 	/* A file being read for the first time on the review step shows its stages
 	   on the page it will appear on (ReadingSheet); a bar above it would say
 	   the same thing twice. Every other run keeps the bar. */
 	const firstRead = $derived.by(() => {
-		const path = session.activePath ?? session.files[0];
+		const path = documents.activePath ?? documents.files[0];
 		return (
-			step === 'review' && !!path && session.busy === path && !session.inspections[path]
+			step === 'review' && !!path && wizard.busy === path && !documents.inspections[path]
 		);
 	});
 
 	/** The first file the run wrote: revealing it opens the folder it is in. */
-	const firstWritten = $derived(session.results.find((result) => result.ok)?.output ?? null);
+	const firstWritten = $derived(run.results.find((result) => result.ok)?.output ?? null);
 
 	const labels = $derived<Record<Step, string>>({
 		file:
-			session.mode === 'restore'
+			wizard.mode === 'restore'
 				? m.stepRestoreFile()
-				: session.mode === 'text'
+				: wizard.mode === 'text'
 					? m.stepText()
 					: m.stepFile(),
 		review: m.stepReview(),
@@ -105,7 +99,7 @@
 	 * position in *this* task — "step 2 of 2" when restoring, not "2 of 3" with one
 	 * step that does not exist.
 	 */
-	const order = $derived<Step[]>(ORDER[session.mode]);
+	const order = $derived<Step[]>(ORDER[wizard.mode]);
 
 	/*
 	 * A step change is the SPA equivalent of a page load, and neither of the two
@@ -119,7 +113,7 @@
 		// Keyed on the mode too: switching direction lands on `file` in both, so a
 		// key of the step alone would announce nothing at the moment the whole task
 		// changed.
-		const now = `${session.mode}/${step}`;
+		const now = `${wizard.mode}/${step}`;
 		if (announced === now) return;
 		announced = now;
 		announce(
@@ -152,7 +146,7 @@
 		// than falling through to a step this mode does not have.
 		if (!wanted || !reachable[wanted]) return;
 		event.preventDefault();
-		goTo(wanted);
+		wizard.goTo(wanted);
 	}
 </script>
 
@@ -186,10 +180,10 @@
 			current={step}
 			{order}
 			{labels}
-			options={session.mode !== 'restore' && step !== 'result' ? runOptions : undefined}
+			options={wizard.mode !== 'restore' && step !== 'result' ? runOptions : undefined}
 		>
 			{#snippet action()}
-				{#if step === 'result' && session.mode === 'scrub' && firstWritten}
+				{#if step === 'result' && wizard.mode === 'scrub' && firstWritten}
 					<!-- The result's one next step, on the bar where the scrub was. -->
 					<Button
 						variant="primary"
@@ -209,27 +203,27 @@
 					<Button
 						variant="primary"
 						onclick={runScrub}
-						loading={session.busy === 'scrub'}
-						disabled={session.busy !== null ||
-							totalFindings() === 0 ||
-							(session.mode === 'text' && text.keepBlocker !== null)}
-						title={totalFindings() === 0 ? m.nothingMatched() : undefined}
+						loading={wizard.busy === 'scrub'}
+						disabled={wizard.busy !== null ||
+							documents.total === 0 ||
+							(wizard.mode === 'text' && text.keepBlocker !== null)}
+						title={documents.total === 0 ? m.nothingMatched() : undefined}
 					>
-						{session.busy === 'scrub'
+						{wizard.busy === 'scrub'
 							? m.scrubbing()
-							: session.mode === 'text'
+							: wizard.mode === 'text'
 								? m.textScrub()
-								: m.scrub({ files: session.files.length })}
+								: m.scrub({ files: documents.files.length })}
 					</Button>
 				{/if}
 			{/snippet}
 		</TopBar>
 
 		<main id="main" class="scroll" class:fill={step === 'review'} bind:this={main}>
-			{#if session.problem}
+			{#if wizard.problem}
 				<Callout tone="danger" live verbatim>
-					<p>{session.problem}</p>
-					{#if session.problemCode === NEEDS_OCR}
+					<p>{wizard.problem}</p>
+					{#if wizard.problemCode === NEEDS_OCR}
 						<!--
 							The repair, offered where the failure happened. A refused scan is
 							the moment the user cares about OCR, and until now this message
@@ -256,7 +250,7 @@
 				</Callout>
 			{/if}
 
-			{#if (session.progress || session.stage) && !firstRead}
+			{#if (wizard.progress || wizard.stage) && !firstRead}
 				<!--
 					Two bars, because the engine counts two different things and
 					conflating them would mean inventing a number. The outer one counts
@@ -273,22 +267,22 @@
 					on an unseen document is not a fact anyone here has.
 				-->
 				<div class="progress">
-					{#if session.progress && session.progress.total > 1}
+					{#if wizard.progress && wizard.progress.total > 1}
 						<ProgressBar
 							label={m.progressLabel()}
-							value={session.progress.index}
-							max={session.progress.total}
+							value={wizard.progress.index}
+							max={wizard.progress.total}
 							valueText={m.progressFile({
-								file: basename(session.progress.file),
-								index: session.progress.index + 1,
-								total: session.progress.total
+								file: basename(wizard.progress.file),
+								index: wizard.progress.index + 1,
+								total: wizard.progress.total
 							})}
 						/>
-					{:else if session.progress}
-						<p class="file">{basename(session.progress.file)}</p>
+					{:else if wizard.progress}
+						<p class="file">{basename(wizard.progress.file)}</p>
 					{/if}
-					{#if session.stage}
-						{@const stage = session.stage}
+					{#if wizard.stage}
+						{@const stage = wizard.stage}
 						{@const named = m.stage[stage.stage]?.() ?? stage.stage}
 						<ProgressBar
 							label={named}
@@ -312,17 +306,17 @@
 				Keyed on the step so the old screen leaves and the new one arrives,
 				rather than the contents cross-fading in place.
 			-->
-			{#key `${session.mode}/${step}`}
+			{#key `${wizard.mode}/${step}`}
 				<div class="screen" in:fly={{ y: 8, duration: duration(DUR.slow) }}>
-					{#if session.mode === 'restore'}
+					{#if wizard.mode === 'restore'}
 						{#if step === 'result'}
 							<RestoreResult />
 						{:else}
 							<RestoreStep />
 						{/if}
-					{:else if session.mode === 'text' && step === 'file'}
+					{:else if wizard.mode === 'text' && step === 'file'}
 						<TextStep />
-					{:else if session.mode === 'text' && step === 'result'}
+					{:else if wizard.mode === 'text' && step === 'result'}
 						<TextResult />
 					{:else if step === 'file'}
 						<FileStep />
@@ -335,12 +329,12 @@
 			{/key}
 		</main>
 
-		{#if session.undo}
+		{#if documents.undo}
 			<!-- role=status, so the offer is announced without taking focus away
 			     from wherever the person was. -->
 			<div class="toast" role="status">
-				<span>{m.filesCleared({ count: session.undo.count })}</span>
-				<Button variant="secondary" size="sm" onclick={() => session.undo?.restore()}>
+				<span>{m.filesCleared({ count: documents.undo.count })}</span>
+				<Button variant="secondary" size="sm" onclick={() => documents.undo?.restore()}>
 					{m.undo()}
 				</Button>
 			</div>
