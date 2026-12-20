@@ -552,8 +552,9 @@ has none to abuse. That second half is the justification; the sandbox is the bon
 The cost is the transport: a 400 MB PDF in base64 is a 533 MB line on a
 newline-delimited channel, so it needs a side channel. Its own piece of work, not a
 patch. Only the app gains — the CLI runs in the user's own shell, where the process
-already *is* the user. macOS is blocked further back anyway: the hardened runtime is
-applied by code signing, which this project has decided against.
+already *is* the user. On macOS the hardened runtime is now on, applied when the app and
+the engine are signed for Developer ID (`app/packaging/sign_macos.py`); it
+constrains what the process may load and execute, not which files it may open.
 
 `doctor` prints both halves in one line, and `capabilities` publishes
 `network_blocked` and `hardening`, so the absence cannot be read as presence.

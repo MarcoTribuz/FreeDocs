@@ -194,9 +194,10 @@ def version_steps() -> list[Step]:
         Step("version: test", ["uv", "run", "pytest", "-q", "../scripts/test_version.py"], ENGINE),
         # The Intune and MSIX scripts read the version through `version.py` and
         # refuse a package that disagrees with it, so they are tested beside the
-        # authority.
+        # authority. The macOS signing plan rides along: a file it misses is a
+        # notarization refused after a full bundle.
         Step(
-            "intune, msix: test",
+            "intune, msix, signing: test",
             [
                 "uv",
                 "run",
@@ -204,6 +205,7 @@ def version_steps() -> list[Step]:
                 "-q",
                 "../app/packaging/test_intune.py",
                 "../app/packaging/test_msix.py",
+                "../app/packaging/test_sign_macos.py",
             ],
             ENGINE,
         ),

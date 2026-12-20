@@ -155,7 +155,9 @@ cd app && npm install
 npm run tauri build     # ou : npm run tauri dev
 ```
 
-Il n'y a pas encore de version signée à télécharger. Les installeurs sont
+Depuis la 2.1.0, l'app macOS est signée et notarisée par Apple et s'ouvre sans
+avertissement ; les installeurs Windows ne sont pas signés, car sous Windows la
+copie signée est celle du Microsoft Store. Les installeurs sont
 construits en CI pour macOS, Linux et Windows à chaque push sur `main` ; macOS est
 le seul qu'un humain ait réellement lancé, donc pour les deux autres, lisez « se
 compile » et non « fonctionne ». → [packaging](docs/packaging.md)
@@ -318,7 +320,7 @@ Tout le reste est du travail nouveau, pas un jalon en attente.
 </details>
 
 Manques connus, énoncés plutôt que cachés : pas de build macOS Intel (il faut
-une machine Intel), pas encore de version signée, pas de binaire Tesseract dans le
+une machine Intel), pas d'installeur Windows signé (c'est le paquet du Store qui l'est), pas de binaire Tesseract dans le
 bundle portable (c'est impossible : PyMuPDF l'appelle comme processus externe), et
 torch représente 501 Mo d'un bundle de 1,0 Go qu'un export ONNX ferait en grande
 partie disparaître — après avoir relancé le benchmark pour prouver que les

@@ -146,7 +146,9 @@ cd app && npm install
 npm run tauri build     # or: npm run tauri dev
 ```
 
-There is no signed release to download yet. The installers are built in CI for
+From 2.1.0 the macOS app is signed and notarized by Apple, so it opens without
+a warning; the Windows installers are not signed, because on Windows the signed
+copy is the Microsoft Store one. The installers are built in CI for
 macOS, Linux and Windows on every push to `main`; macOS is the only one that has
 been launched by a human, so read "builds" and not "works" for the other two.
 → [packaging](docs/packaging.md)
@@ -297,7 +299,7 @@ milestone.
 </details>
 
 Known gaps, stated rather than hidden: no Intel macOS build (needs an Intel
-machine), no signed release yet, no Tesseract binary in the portable bundle (it
+machine), no signed Windows installer (the Store package is the signed one), no Tesseract binary in the portable bundle (it
 cannot be — PyMuPDF shells out to it), and torch is 501 MB of a 1.0 GB bundle that
 an ONNX export would mostly remove — after re-running the benchmark to prove the
 numbers hold. The installer set still ships no AppImage; the portable build makes
