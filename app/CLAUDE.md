@@ -75,7 +75,11 @@ the same geometry so it follows the theme through `--accent` (brackets) and
 `--text` (letters), or `--logo-bracket` / `--logo-ink` where the top bar sets
 its own pair. No second palette exists, so a token change recolours the app
 and the mark together. `assets/brand/README.md` has the rules, including the
-one this palette adds: the lime appears on dark grounds only.
+one this palette adds: the lime appears on dark grounds only. **The brand's
+source of truth is the separate repository `MarcoTribuz/freedocs-brand`**, whose
+`tokens/tokens.json` measures every contrast pair in a build; `assets/brand/`
+and these token blocks are this repository's copy of it, so change it there
+first and carry the change here.
 
 **Secondary text is a colour, not an `opacity`.** The old window built its whole
 hierarchy from twelve opacity values. Opacity cannot be measured for contrast and

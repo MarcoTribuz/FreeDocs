@@ -10,8 +10,16 @@ the earlier green sheet-of-paper mark (in the history before that date). The
 sheet was the most common icon there is, and at 16 px its brackets, the one
 distinctive part, disappeared.
 
-Every file here is the **source**. Anything raster elsewhere in the repository
-is generated from one of these, so change the SVG and regenerate rather than
+**The brand's source of truth is now
+[MarcoTribuz/freedocs-brand](https://github.com/MarcoTribuz/freedocs-brand)**:
+tokens, these SVGs, the guidelines and a Claude Code skill. The files here are
+the copy this repository builds from, kept because the build must work offline
+and must not depend on another repository being reachable. Change the brand
+there first, then carry the change here in the same session; a check in the gate
+that compares the two is still to be written.
+
+Within this repository, these SVGs are the source: anything raster elsewhere is
+generated from one of them, so change the SVG and regenerate rather than
 editing a PNG.
 
 ## Files

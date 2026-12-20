@@ -1125,8 +1125,11 @@ reporting.
 
 ## 14. Visual design
 
-The brand already exists and must be used as is: **`assets/brand/` in the
-repository**, with `assets/brand/README.md` as its rules.
+The brand already exists and must be used as is: **the
+`MarcoTribuz/freedocs-brand` repository** (tokens, logo files, guidelines, and a
+Claude Code skill: `/plugin marketplace add MarcoTribuz/freedocs-brand`). Copy
+its files into the site; do not hotlink it. The bullets below summarise it; where
+they disagree, the brand repository wins.
 
 - Logo: `wordmark-light.svg` / `wordmark-dark.svg` in the header, `mark.svg`
   (light) or `mark-dark.svg` for small placements, `app-icon-small.svg` for the
