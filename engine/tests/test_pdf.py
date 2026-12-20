@@ -464,7 +464,7 @@ def test_ocr_hands_mupdf_an_ascii_name_under_an_accented_install(tmp_path: Path,
     """
     from freedocs.formats import pdf as pdf_module
 
-    accented = tmp_path / "Jürg Müller - Réalise" / "tessdata"
+    accented = tmp_path / "Jürg Müller - Élabore" / "tessdata"
     shutil.copytree(pdf_module.tessdata_path(), accented)
     monkeypatch.setattr(pdf_module, "tessdata_path", lambda: str(accented))
     seen: list[tuple[str, Path]] = []

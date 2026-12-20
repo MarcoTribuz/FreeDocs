@@ -131,7 +131,7 @@ def test_a_path_with_accents_survives_a_cp1252_locale(tmp_path: Path, monkeypatc
     Found on a release install: every file under `C:\\Users\\JürgMüller\\` was
     refused as "does not exist", with the right path quoted in the refusal.
     """
-    folder = tmp_path / "Müller - Réalise"
+    folder = tmp_path / "Müller - Élabore"
     folder.mkdir()
     target = folder / "activité.txt"
     target.write_text("Mario Rossi abita a Lugano.\n", encoding="utf-8")
