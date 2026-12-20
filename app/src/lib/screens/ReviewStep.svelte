@@ -15,7 +15,7 @@
 	} from '$lib/app.svelte';
 	import type { RemovalUse } from '$lib/engine';
 	import TermListPanel from './TermListPanel.svelte';
-	import { folding, review, viewFor } from '$lib/review.svelte';
+	import { filterBy, folding, review, viewFor } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -179,7 +179,7 @@
 					class="filter"
 					aria-pressed={review.filter === entity}
 					style:--e-line={`var(--e-${categoryOf(entity)}-line)`}
-					onclick={() => (review.filter = review.filter === entity ? '' : entity)}
+					onclick={() => filterBy(entity, inspection)}
 				>
 					<span class="swatch" aria-hidden="true"></span>
 					<span class="label">{m.entity[entity]?.() ?? entity}</span>

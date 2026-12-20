@@ -311,6 +311,33 @@ export function nextFinding(
 }
 
 /**
+ * The next finding among the visible ones, as an index into all of them.
+ *
+ * With a type filter on, the document still draws every mark, and the arrows
+ * have to stay inside the chosen type or the filter means nothing from the
+ * keyboard. `visible` is ascending, as `visibleFindings` returns it. A
+ * selection outside it (a dimmed mark clicked directly) moves to the nearest
+ * visible one in the direction asked, so the arrows never jump back to the top.
+ */
+export function stepWithin(
+	current: number | null,
+	visible: number[],
+	delta: number
+): number | null {
+	if (visible.length === 0) return null;
+	const last = visible[visible.length - 1];
+	if (current === null) return delta > 0 ? visible[0] : last;
+	const at = visible.indexOf(current);
+	if (at === -1) {
+		if (delta > 0) return visible.find((index) => index > current) ?? last;
+		// Not findLast: it is as new as :has(), which the oldest webview lacks.
+		for (let i = visible.length - 1; i >= 0; i--) if (visible[i] < current) return visible[i];
+		return visible[0];
+	}
+	return visible[Math.min(visible.length - 1, Math.max(0, at + delta))];
+}
+
+/**
  * Untouched text as it is worth showing: no run of more than one empty line.
  *
  * Office extraction puts a line break after every paragraph and around every
