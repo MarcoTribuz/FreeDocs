@@ -20,10 +20,10 @@
 -->
 <div class="sheet on-page" class:busy={session.busy !== null}>
 	<svg class="art" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
-		<rect x="12" y="6" width="32" height="42" rx="3" stroke="#22785c" stroke-width="2" />
+		<rect x="12" y="6" width="32" height="42" rx="3" stroke="#1d6b7a" stroke-width="2" />
 		<rect x="18" y="16" width="20" height="4" rx="2" fill="#14161a" />
 		<rect x="18" y="25" width="13" height="4" rx="2" fill="#4b5260" />
-		<rect x="18" y="34" width="17" height="4" rx="2" fill="#22785c" />
+		<rect x="18" y="34" width="17" height="4" rx="2" fill="#1d6b7a" />
 	</svg>
 	<h2 bind:this={heading} tabindex="-1">{m.dropTitle()}</h2>
 	<p class="lead">{m.tagline()}</p>

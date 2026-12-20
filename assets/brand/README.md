@@ -1,83 +1,103 @@
 # The FreeDocs mark
 
-A page whose middle line has been taken out and replaced by a placeholder: the
-bracketed bar is `[PERSON_1]`, the folded corner says *document*, and the lines
-around the bar are what the tool leaves alone. That is the product in one
-picture — the data goes, the document stays.
+`[fd]`: the product's initials inside the brackets of a placeholder, the
+`[PERSON_1]` the tool writes where a value used to be. The name is written the
+same way, `Free[Docs]`. That is the product in two glyphs: a value is taken out
+and something you can read stands in its place.
 
-Every file here is hand-written SVG and is the **source**. Anything raster
-elsewhere in the repository is generated from one of these, so change the SVG and
-regenerate rather than editing a PNG.
+Chosen in December 2026 over four directions and six wordmarks, which replaced
+the earlier green sheet-of-paper mark (in the history before that date). The
+sheet was the most common icon there is, and at 16 px its brackets, the one
+distinctive part, disappeared.
+
+Every file here is the **source**. Anything raster elsewhere in the repository
+is generated from one of these, so change the SVG and regenerate rather than
+editing a PNG.
 
 ## Files
 
 | File | Use |
 |---|---|
-| `app-icon.svg` | The application icon: the mark on its tile. Source of every file in `app/src-tauri/icons/` and of `app/static/favicon.png`. |
-| `mark.svg` | The mark alone, on any background. Docs, slides, the website. |
+| `app-icon.svg` | The application icon: the mark on its tile. Source of every file in `app/src-tauri/icons/` except the two smallest, and of `app/static/favicon.png`. |
+| `app-icon-small.svg` | The same icon cut for 32 px and below: thicker brackets, larger letters. Source of `32x32.png` and `Square30x30Logo.png`. |
+| `mark.svg` | The mark without its tile, for light backgrounds: petrol brackets, ink letters. |
+| `mark-dark.svg` | The same for dark backgrounds: lime brackets, pale letters. |
 | `mark-mono.svg` | One colour, inherited from `color`. Print, embossing, a monochrome tray icon. |
-| `wordmark-light.svg` | Mark and name, for light backgrounds. The README hero. |
+| `wordmark-light.svg` | Icon and name, for light backgrounds. The README hero. |
 | `wordmark-dark.svg` | The same, for dark backgrounds. |
 | `social-preview.svg` / `.png` | GitHub's social preview, 1280×640. Upload the PNG under *Settings → Social preview*. |
 
 Inside the window the mark is `app/src/lib/components/Logo.svelte`, inline so it
-follows the theme. Its geometry is `mark.svg`'s; change both together.
+follows the theme, with both cuts. Its geometry is `mark.svg`'s and
+`app-icon-small.svg`'s; change them together.
 
 ## Colour
 
 The brand colours **are** the window's tokens in `app/src/app.css`. There is no
-second palette, so the repository and the app cannot disagree about what the
-green is.
+second palette, so the repository and the app cannot disagree about the colour.
 
-| Token | Light | Dark | Where |
+| Colour | Hex | Token | Where |
 |---|---|---|---|
-| `--bar-bg` | `#0f2a22` | `#0b211a` | the window's top bar; the social preview's ground |
-| tile gradient | `#1c4336` → `#0b211a` | same | the app icon's tile |
-| `--accent` | `#22785c` | `#3fbb92` | the sheet, the bar |
-| gradient | `#2f9e79` → `#186049` | same | the sheet in `mark.svg` |
-| `--accent-border` | `#b9e0d0` | `#1f4b3c` | the folded corner |
-| `--accent-text` | `#1f6f54` | `#6fd0ab` | "Docs" in the wordmark |
-| `--text` | `#12211c` | `#e9efec` | "Free" in the wordmark |
+| Petrol night | `#0e2a33` | `--bar-bg` | the top bar, the icon's tile, the dark theme's ground |
+| Petrol | `#1d6b7a` | `--accent` (light) | brackets and accent on light grounds; white label 6.1:1 |
+| Lime | `#c6f05a` | `--bar-accent`, `--accent` (dark) | brackets and accent on dark grounds; 11.5:1 on petrol night |
+| Tint | `#e3f1f2` | `--bar-text`, `--text` (dark) | letters on dark grounds |
+| Ink | `#0c2229` | `--text` (light) | letters on light grounds |
+| Raised | `#163a45` | `--bar-raised` | the tile when it sits on petrol night |
 
 The contrast of each token is measured and written beside it in `app.css`. Pick
 from there rather than eyeballing a new shade.
 
-**The deep green is the brand's ground** since the window redesign (December
-2026, `docs/plans/ui-redesign.md`): the top bar is that colour in both themes,
-so the icon's tile and the social preview took it too, and the dock icon and the
-window read as one thing. The mark itself kept its accent green, because it sits
-on that ground everywhere it now appears.
-
 ## Rules
 
-- **Clear space**: at least the width of the folded corner on every side.
-- **Smallest size**: 16 px tall for the mark, 24 px tall for the wordmark. Below
-  that the brackets merge into the bar, which is fine for a favicon and nowhere
-  else.
-- **Do not** recolour the bar red or black. It is a placeholder, not a censor's
-  stroke; a black bar is the overlay-rectangle redaction this tool exists to
-  replace (`formats/pdf_text.py` says why).
-- **Do not** put the tile behind `mark.svg` by hand; use `app-icon.svg`, whose
-  margins are the ones macOS expects.
-- **Wordmark type** is Helvetica Neue Bold with an Arial fallback, written as
-  live text. GitHub renders it with whatever it has. For print, convert the
-  text to outlines in the exported copy, not in the source.
+- **The lime goes on dark grounds only.** It measures 1.2:1 on white, and none
+  of the signal colours tried with it did better than 2.4:1. On a light ground
+  the petrol does the lime's job: brackets, accent, focus.
+- **The icon always sits on its tile.** On a dark page use the raised tile
+  (`#163a45`) so the edge stays visible.
+- **Clear space**: at least the width of one bracket on every side.
+- **Smallest size**: 16 px tall for the mark, using the small cut; 24 px tall
+  for the wordmark.
+- **The brackets are a placeholder, never a censor's stroke.** Do not pair the
+  mark with black bars over text: that is the overlay-rectangle redaction this
+  tool exists to replace (`formats/pdf_text.py` says why).
+- **Letters are outlines, not text.** `npx tauri icon` renders with resvg,
+  which loads no fonts, and GitHub shows a README's SVG with whatever fonts the
+  reader has, so live text either vanished or came out in the wrong face. The
+  name is IBM Plex Sans SemiBold, the icon's `fd` IBM Plex Sans Bold, both
+  converted by `scripts/brand_text.py` (below).
 - **No `<style>` blocks** in any of these SVGs: GitHub sanitises embedded CSS out
   of an SVG shown in a README, so presentation attributes only.
 
 ## Regenerating
 
+**Letters.** The font is not in the repository: fetch IBM Plex Sans (OFL) once,
+for example from Google Fonts, and outline the text with it. The tracking is
+CSS's `letter-spacing`, so a value read off a mock-up lands the same:
+
+```bash
+uv run --no-project --with fonttools --with uharfbuzz python scripts/brand_text.py \
+  IBMPlexSans-Bold.ttf fd --size 34 --tracking -1 --x 50 --y 62 --anchor middle
+```
+
+The icon's `fd` is set at 34 on a 100-unit square (40, tracking −2, baseline 64
+in the small cut); the name at −0.025 em tracking.
+
+**Icons.**
+
 ```bash
 cd app
 npx tauri icon ../assets/brand/app-icon.svg -o /tmp/icons
-# copy over only the files already in src-tauri/icons/ — the command also writes
-# android/, ios/ and 64x64.png, which this project does not ship
+npx tauri icon ../assets/brand/app-icon-small.svg -o /tmp/icons-small
+# copy over only the files already in src-tauri/icons/ from /tmp/icons, then
+# 32x32.png and Square30x30Logo.png from /tmp/icons-small. The command also
+# writes android/, ios/ and 64x64.png, which this project does not ship.
 ```
 
-`favicon.png` (64 px) is the `64x64.png` that command writes, so it is the same
-resvg render as every other icon. `social-preview.png` (1280 px) has live text, so
-it needs a renderer that loads system fonts; the current one was made with
-headless Chrome from the SVG inlined in a page:
+`favicon.png` (64 px) is the `64x64.png` from the large cut, so it is the same
+resvg render as every other icon. `social-preview.png` has no live text any
+more, so any renderer gives the same picture; the current one was made with
+headless Chrome from the SVG in a page:
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
