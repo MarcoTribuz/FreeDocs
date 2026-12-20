@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
 	import type { Block } from '$lib/highlight';
-	import { nextFinding, tidy } from '$lib/highlight';
+	import { stepWithin, tidy } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
 	import { isMine, session, toggleDecision } from '$lib/app.svelte';
 	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
-	import { folding, review, segmentsOf, viewFor } from '$lib/review.svelte';
+	import { folding, review, segmentsOf, viewFor, visibleFindings } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -78,6 +78,17 @@
 	});
 
 	/**
+	 * What the sidebar's type filter (and the list's search) leave in view.
+	 *
+	 * Every mark is still drawn, because the text around a value is how a person
+	 * judges it; the others are dimmed rather than hidden, and the arrows, Home
+	 * and End move among these only.
+	 */
+	const reviewable = $derived(visibleFindings(inspection));
+	const filtering = $derived(reviewable.length !== inspection.findings.length);
+	const shown = $derived(new Set(reviewable));
+
+	/**
 	 * The one mark that is in the tab order.
 	 *
 	 * Roving tabindex: hundreds of buttons in the tab order makes Tab useless, so
@@ -86,9 +97,7 @@
 	 * `tabindex="-1"` and the document cannot be entered from the keyboard at all,
 	 * which is what the first version of this did.
 	 */
-	const tabbable = $derived(
-		review.selected ?? view.blocks.find((block) => block.findings.length)?.findings[0] ?? null
-	);
+	const tabbable = $derived(review.selected ?? reviewable[0] ?? null);
 
 	/** Which blocks must be laid out for real, so scrolling lands where it aimed. */
 	let pinned = $state<Set<number>>(new Set());
@@ -126,7 +135,7 @@
 	}
 
 	function move(delta: number) {
-		choose(nextFinding(review.selected, inspection.findings.length, delta));
+		choose(stepWithin(review.selected, reviewable, delta));
 	}
 
 	function keptSpan(index: number): boolean {
@@ -161,10 +170,10 @@
 				move(-1);
 				break;
 			case 'first':
-				choose(inspection.findings.length ? 0 : null);
+				choose(reviewable[0] ?? null);
 				break;
 			case 'last':
-				choose(inspection.findings.length ? inspection.findings.length - 1 : null);
+				choose(reviewable[reviewable.length - 1] ?? null);
 				break;
 			case 'toggle':
 				toggleSelected();
@@ -268,6 +277,7 @@
 								data-kept={kept ? 'true' : undefined}
 								data-mine={isMine(finding) ? 'true' : undefined}
 								data-ph={placeholders?.[piece.finding] ? 'true' : undefined}
+								data-dim={filtering && !shown.has(piece.finding) ? 'true' : undefined}
 								style:--e-line={`var(--e-${categoryOf(finding.entity)}-line)`}
 								style:--e-tint={`var(--e-${categoryOf(finding.entity)}-tint)`}
 								tabindex={piece.finding === tabbable ? 0 : -1}
@@ -426,6 +436,13 @@
 	.mark[data-mine] mark::before,
 	.mark[data-mine] mark::after {
 		content: '\2009';
+	}
+	/* Another type than the one chosen in the sidebar: still a value, still
+	   clickable, but no longer competing with the ones being reviewed. A thin
+	   neutral line rather than nothing, so it does not read as undetected. */
+	.mark[data-dim] {
+		background: none;
+		box-shadow: inset 0 -1px 0 var(--border-strong);
 	}
 	.mark[aria-current='true'] {
 		box-shadow:

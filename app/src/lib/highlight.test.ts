@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding, Part } from './engine';
-import { blocks, codePointOffsets, nextFinding, rebucket, segment, tidy } from './highlight';
+import {
+	blocks,
+	codePointOffsets,
+	nextFinding,
+	rebucket,
+	segment,
+	stepWithin,
+	tidy
+} from './highlight';
 
 /**
  * The offset arithmetic, which is the one thing in this frontend that fails
@@ -249,5 +257,44 @@ describe('tidy', () => {
 	});
 	it('leaves one empty line and single breaks alone', () => {
 		expect(tidy('a\n\nb\nc')).toBe('a\n\nb\nc');
+	});
+});
+
+describe('stepWithin', () => {
+	// Findings 0..9; the sidebar filter leaves 2, 5 and 8.
+	const visible = [2, 5, 8];
+
+	it('has nowhere to go when the filter leaves nothing', () => {
+		expect(stepWithin(null, [], 1)).toBeNull();
+		expect(stepWithin(3, [], -1)).toBeNull();
+	});
+
+	it('starts at either end with nothing selected', () => {
+		expect(stepWithin(null, visible, 1)).toBe(2);
+		expect(stepWithin(null, visible, -1)).toBe(8);
+	});
+
+	it('skips the findings the filter dims', () => {
+		expect(stepWithin(2, visible, 1)).toBe(5);
+		expect(stepWithin(8, visible, -1)).toBe(5);
+	});
+
+	it('stops at the ends rather than wrapping', () => {
+		expect(stepWithin(8, visible, 1)).toBe(8);
+		expect(stepWithin(2, visible, -1)).toBe(2);
+	});
+
+	it('moves on from a dimmed mark in the direction asked, not from the top', () => {
+		expect(stepWithin(6, visible, 1)).toBe(8);
+		expect(stepWithin(6, visible, -1)).toBe(5);
+		expect(stepWithin(9, visible, 1)).toBe(8);
+		expect(stepWithin(0, visible, -1)).toBe(2);
+	});
+
+	it('is nextFinding when nothing is filtered', () => {
+		const all = [0, 1, 2, 3];
+		for (const current of [null, 0, 2, 3])
+			for (const delta of [1, -1])
+				expect(stepWithin(current, all, delta)).toBe(nextFinding(current, all.length, delta));
 	});
 });

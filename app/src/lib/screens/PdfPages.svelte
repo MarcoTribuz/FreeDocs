@@ -14,10 +14,10 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import type { Inspection } from '$lib/engine';
-	import { nextFinding } from '$lib/highlight';
+	import { stepWithin } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
 	import { isMine, loadPage, session, toggleDecision } from '$lib/app.svelte';
-	import { review } from '$lib/review.svelte';
+	import { review, visibleFindings } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -126,7 +126,7 @@
 	function watch(node: HTMLElement, page: number) {
 		const observer = new IntersectionObserver(
 			(entries) => {
-				const next = new Set(visible);
+				const next = new Set(reviewable);
 				for (const entry of entries) {
 					if (entry.isIntersecting) next.add(page);
 					else next.delete(page);
@@ -143,7 +143,12 @@
 		for (const page of Object.values(drawn)) URL.revokeObjectURL(page.url);
 	});
 
-	const tabbable = $derived(review.selected ?? byPage.get(1)?.[0] ?? null);
+	/** The sidebar's type filter, as in DocumentText: others dimmed, arrows skip them. */
+	const reviewable = $derived(visibleFindings(inspection));
+	const filtering = $derived(reviewable.length !== inspection.findings.length);
+	const shown = $derived(new Set(reviewable));
+
+	const tabbable = $derived(review.selected ?? reviewable[0] ?? null);
 
 	function pageOf(index: number): number | null {
 		const match = /^page:(\d+)$/.exec(inspection.findings[index]?.part ?? '');
@@ -187,19 +192,18 @@
 		const action = reviewKey(event);
 		if (action === null || action === 'fold') return;
 		if (action !== 'clear') event.preventDefault();
-		const count = inspection.findings.length;
 		switch (action) {
 			case 'next':
-				choose(nextFinding(review.selected, count, 1));
+				choose(stepWithin(review.selected, reviewable, 1));
 				break;
 			case 'previous':
-				choose(nextFinding(review.selected, count, -1));
+				choose(stepWithin(review.selected, reviewable, -1));
 				break;
 			case 'first':
-				choose(count ? 0 : null);
+				choose(reviewable[0] ?? null);
 				break;
 			case 'last':
-				choose(count ? count - 1 : null);
+				choose(reviewable[reviewable.length - 1] ?? null);
 				break;
 			case 'toggle':
 				// Built from `inspection.findings`: the engine's offsets.
@@ -304,6 +308,7 @@
 							data-kept={kept ? 'true' : undefined}
 							data-mine={isMine(finding) ? 'true' : undefined}
 							data-ph={placeholders?.[index] ? 'true' : undefined}
+							data-dim={filtering && !shown.has(index) ? 'true' : undefined}
 							style:left={pct(rect[0] / sheet.width)}
 							style:top={pct(rect[1] / sheet.height)}
 							style:width={pct((rect[2] - rect[0]) / sheet.width)}
@@ -429,6 +434,11 @@
 	}
 	.box[data-mine] {
 		box-shadow: inset 0 -2px 0 var(--accent);
+	}
+	/* Another type than the one chosen: see DocumentText. */
+	.box[data-dim] {
+		background: none;
+		box-shadow: inset 0 -1px 0 var(--border-strong);
 	}
 	.box[aria-current='true'] {
 		mix-blend-mode: normal;
