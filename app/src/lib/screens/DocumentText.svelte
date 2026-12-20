@@ -6,7 +6,7 @@
 	import { decisions } from '$lib/vm/decisions.svelte';
 	import { isMine } from '$lib/findings';
 	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
-	import { folding, review, segmentsOf, viewFor, visibleFindings } from '$lib/review.svelte';
+	import { folding, review, segmentsOf, viewFor, visibleFindings } from '$lib/vm/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';

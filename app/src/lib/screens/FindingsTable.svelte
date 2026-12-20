@@ -2,7 +2,7 @@
 	import type { Inspection } from '$lib/engine';
 	import { decisions } from '$lib/vm/decisions.svelte';
 	import { isFromTerms, isLeftInPlace, isMine } from '$lib/findings';
-	import { review, visibleFindings } from '$lib/review.svelte';
+	import { review, visibleFindings } from '$lib/vm/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';

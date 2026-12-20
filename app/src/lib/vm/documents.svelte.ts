@@ -14,7 +14,7 @@ import { describe, codeOf } from '../errors';
 import { basename } from '../format';
 import { i18n } from '../i18n/index.svelte';
 import { placeholdersByFinding } from '../placeholders';
-import { resetReview } from '../review.svelte';
+import { resetReview } from './review.svelte';
 import { decisions } from './decisions.svelte';
 import { options } from './options.svelte';
 import { terms } from './terms.svelte';

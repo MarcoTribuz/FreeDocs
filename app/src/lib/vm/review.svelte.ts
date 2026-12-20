@@ -1,5 +1,5 @@
-import type { Finding, Inspection } from './engine';
-import { blocks, codePointOffsets, rebucket, segment, type Block, type Segment } from './highlight';
+import type { Finding, Inspection } from '../engine';
+import { blocks, codePointOffsets, rebucket, segment, type Block, type Segment } from '../highlight';
 
 /**
  * What the review pane is looking at, and what the person looking at it chose.

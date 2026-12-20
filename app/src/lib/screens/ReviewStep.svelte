@@ -1,16 +1,10 @@
 <script lang="ts">
-	import { summary } from '$lib/vm/documents.svelte';
 	import { documents } from '$lib/vm/documents.svelte';
 	import { options } from '$lib/vm/options.svelte';
 	import { wizard } from '$lib/vm/wizard.svelte';
-	import { decisions } from '$lib/vm/decisions.svelte';
-	import type { RemovalUse } from '$lib/engine';
-	import TermListPanel from './TermListPanel.svelte';
-	import { terms } from '$lib/vm/terms.svelte';
-	import { filterBy, folding, review, viewFor } from '$lib/review.svelte';
+	import { folding, review, viewFor } from '$lib/vm/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
-	import { categoryOf } from '$lib/entities';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
@@ -20,6 +14,8 @@
 	import Skeleton from '$lib/components/Skeleton.svelte';
 	import ReadingSheet from '$lib/components/ReadingSheet.svelte';
 	import TextField from '$lib/components/TextField.svelte';
+	import AddValues from './AddValues.svelte';
+	import TypeFilters from './TypeFilters.svelte';
 	import DocumentText from './DocumentText.svelte';
 	import PdfPages from './PdfPages.svelte';
 	import FindingDetail from './FindingDetail.svelte';
@@ -55,50 +51,13 @@
 	const reading = $derived(!!path && wizard.busy === path && !inspection);
 
 	let heading: HTMLHeadingElement | undefined = $state();
-	let addField: HTMLInputElement | undefined = $state();
+	let addValues: AddValues | undefined = $state();
 
-	/* Most frequent first: the long tail of a type with one value is what a
-	   person looks at last. */
-	const groups = $derived(
-		inspection ? [...summary(inspection)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) : []
-	);
-	/** How many types the chip row shows before "N more". */
-	const CHIPS = 6;
-	let allChips = $state(false);
 
 	const views = $derived([
 		{ value: 'document' as const, label: m.viewDocument() },
 		{ value: 'list' as const, label: m.viewList() }
 	]);
-	/** What the person typed for this file, and what each did, by value. */
-	const typed = $derived(path ? (decisions.extraValues[path] ?? []) : []);
-	const usage = $derived(new Map((inspection?.removals ?? []).map((use) => [use.value, use])));
-	/** The finding at a typed value's first occurrence: the engine's offsets. */
-	function firstOf(use: RemovalUse | undefined): number | null {
-		return use ? indexAt(use.first) : null;
-	}
-	function indexAt(start: number | null): number | null {
-		if (start === null || !inspection) return null;
-		const index = inspection.findings.findIndex((finding) => finding.start === start);
-		return index === -1 ? null : index;
-	}
-	/** The list's entries that matched here; only while the list is in use. */
-	const listOn = $derived(terms.inUse);
-	/**
-	 * An unlocked list in the sidebar brings its own add field, with the
-	 * "this document / always" switch, so the sidebar's plain one goes. A locked
-	 * list cannot take a value, so until it is unlocked the plain field stays.
-	 */
-	const sidebarList = $derived(
-		wizard.mode !== 'text' && !!terms.path && terms.unlocked
-	);
-	const listed = $derived(listOn ? (inspection?.terms_found ?? []) : []);
-	/** Values the person unticked in the offer; the rest are added. */
-	let unticked = $state<Set<string>>(new Set());
-	const offered = $derived(
-		(terms.offer?.values ?? []).filter((item) => !unticked.has(item.value))
-	);
-
 	const surfaces = $derived([
 		{ value: 'pages' as const, label: m.viewPages() },
 		{ value: 'text' as const, label: m.viewText() }
@@ -140,54 +99,9 @@
 
 	function focusAddValue() {
 		review.detailOpen = true;
-		requestAnimationFrame(() =>
-			(addField ?? document.querySelector<HTMLInputElement>('#term-add input'))?.focus()
-		);
+		requestAnimationFrame(() => addValues?.focus());
 	}
 </script>
-
-{#snippet filters(kind: 'list' | 'chips')}
-	<ul class={kind} aria-label={m.filterByType()}>
-		<li>
-			<button
-				type="button"
-				class="filter all"
-				aria-pressed={review.filter === ''}
-				onclick={() => (review.filter = '')}
-			>
-				<span class="label">{m.allTypes()}</span>
-				<span class="n">{inspection?.findings.length ?? 0}</span>
-			</button>
-		</li>
-		{#each groups as [entity, total], index (entity)}
-			<li
-				class:extra={kind === 'chips' &&
-					!allChips &&
-					index >= CHIPS &&
-					review.filter !== entity}
-			>
-				<button
-					type="button"
-					class="filter"
-					aria-pressed={review.filter === entity}
-					style:--e-line={`var(--e-${categoryOf(entity)}-line)`}
-					onclick={() => filterBy(entity, inspection)}
-				>
-					<span class="swatch" aria-hidden="true"></span>
-					<span class="label">{m.entity[entity]?.() ?? entity}</span>
-					<span class="n">{total}</span>
-				</button>
-			</li>
-		{/each}
-		{#if kind === 'chips' && groups.length > CHIPS}
-			<li>
-				<button type="button" class="filter more" onclick={() => (allChips = !allChips)}>
-					{allChips ? m.fewerTypes() : m.moreTypes({ count: groups.length - CHIPS })}
-				</button>
-			</li>
-		{/if}
-	</ul>
-{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -200,7 +114,7 @@
 	{#if inspection && inspection.findings.length}
 		<aside class="groups">
 			<h3>{m.valuesFound()}</h3>
-			{@render filters('list')}
+			<TypeFilters {inspection} kind="list" />
 		</aside>
 	{:else if inspection}
 		<!-- Kept with nothing in it: without the column the grid moves the page
@@ -277,7 +191,7 @@
 		</div>
 
 		{#if inspection && inspection.findings.length}
-			<div class="chiprow">{@render filters('chips')}</div>
+			<div class="chiprow"><TypeFilters {inspection} kind="chips" /></div>
 		{/if}
 
 		<div class="scroller">
@@ -372,210 +286,7 @@
 
 			<FindingDetail {path} {inspection} />
 
-			<!-- The other half of the loop. Detection is measured, not complete, so
-			     the person reading the preview is the only one who can add what it
-			     missed — and the engine, not this window, decides what happens to it. -->
-			<div class="add">
-				{#if !sidebarList}
-				<div class="addrow">
-					<div class="grow">
-					<TextField
-						bind:element={addField}
-						label={m.addValueLabel()}
-						placeholder={m.addValuePlaceholder()}
-						bind:value={() => decisions.pending[path] ?? '', (value) => decisions.setPending(path, value)}
-						onEnter={() => decisions.addValue(path)}
-					/>
-					</div>
-					<Button
-						icon="plus"
-						onclick={() => decisions.addValue(path)}
-						disabled={!(decisions.pending[path] ?? '').trim()}
-					>
-						{m.add()}
-					</Button>
-				</div>
-				{/if}
-				{#if terms.offer && terms.unlocked && terms.offer.path === path}
-					<!-- The list was opened from the invite, for these values. Offered,
-					     never added silently: an ordinary word in a firm-wide list is
-					     removed from every document after. -->
-					<div class="invite">
-						<p><strong>{m.termsOfferTitle({ count: terms.offer.values.length })}</strong></p>
-						<p>{m.termsOfferBody()}</p>
-						<ul class="offer">
-							{#each terms.offer.values as item (item.value)}
-								<li>
-									<label>
-										<input
-											type="checkbox"
-											checked={!unticked.has(item.value)}
-											onchange={() => {
-												const next = new Set(unticked);
-												if (next.has(item.value)) next.delete(item.value);
-												else next.add(item.value);
-												unticked = next;
-											}}
-										/>
-										<span class="mono">{item.value}</span>
-									</label>
-								</li>
-							{/each}
-						</ul>
-						<div class="invite-actions">
-							<Button
-								size="sm"
-								loading={terms.busy}
-								disabled={offered.length === 0}
-								onclick={async () => {
-									await decisions.saveValuesToTerms(offered);
-									terms.dismissOffer();
-									unticked = new Set();
-								}}
-							>
-								{m.termsOfferConfirm({ count: offered.length })}
-							</Button>
-							<Button
-								size="sm"
-								variant="ghost"
-								onclick={() => {
-									terms.dismissOffer();
-									unticked = new Set();
-								}}
-							>
-								{m.notNow()}
-							</Button>
-						</div>
-					</div>
-				{/if}
-
-				{#if typed.length}
-					<!-- Where what was typed went. "Add" used to clear the field and
-					     re-read the file with nothing on screen to say what it did; a
-					     value that matched nothing looked exactly like one that worked. -->
-					<section class="typed" aria-label={m.addedByYou()}>
-						<h4>{m.addedByYou()}</h4>
-						<ul>
-							{#each typed as item (item.value)}
-								{@const use = usage.get(item.value)}
-								{@const target = firstOf(use)}
-								<li>
-									<div class="typed-row">
-										<button
-											type="button"
-											class="typed-value"
-											disabled={target === null}
-											onclick={() => (review.jump = target)}
-										>
-											<span class="mono">{item.value}</span>
-											<span
-												class="typed-state"
-												class:missing={use && !use.present}
-											>
-												{#if !use}
-													…
-												{:else if use.removed}
-													{m.addedRemoved({ count: use.removed })}
-												{:else if use.present}
-													{m.addedCovered()}
-												{:else}
-													{m.addedNotFound()}
-												{/if}
-											</span>
-										</button>
-										<Button
-											variant="ghost"
-											size="sm"
-											icon="x"
-											label={m.dropAdded({ value: item.value })}
-											onclick={() => decisions.dropValue(path, item.value)}
-										/>
-									</div>
-									{#if wizard.mode !== 'text' && documents.files.length > 1 && decisions.valueSpread(item.value) < documents.files.length}
-										<Button
-											variant="link"
-											onclick={() => decisions.addValueElsewhere(path, item.value)}
-										>
-											{m.addedElsewhere()}
-										</Button>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					</section>
-
-					{#if wizard.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => decisions.valueSpread(item.value) >= 2))}
-						<!-- A list typed again for every document is a register. The
-						     encrypted term list is where a register belongs. -->
-						<div class="invite">
-							<p><strong>{m.termsInviteTitle()}</strong> {m.termsInviteBody()}</p>
-							{#if terms.unlocked}
-								<Button
-									size="sm"
-									loading={terms.busy}
-									onclick={() => decisions.saveValuesToTerms(typed)}
-								>
-									{m.termsInviteSave({ count: typed.length })}
-								</Button>
-							{:else}
-								<!-- Straight to the file, then the run options open on the
-								     term list for the passphrase. -->
-								<div class="invite-actions">
-									<Button
-										size="sm"
-										variant="secondary"
-										icon="folder-open"
-										onclick={async () => {
-											if (path) terms.offerValues(path, [...typed]);
-											await terms.pickFile();
-										}}
-									>
-										{m.termsOpen()}
-									</Button>
-									<Button
-										size="sm"
-										variant="secondary"
-										icon="plus"
-										onclick={async () => {
-											if (path) terms.offerValues(path, [...typed]);
-											await terms.pickNewFile();
-										}}
-									>
-										{m.termsNew()}
-									</Button>
-								</div>
-							{/if}
-						</div>
-					{/if}
-				{/if}
-				{#if (decisions.keptSpans[path] ?? []).length > 0}
-					<p class="hint">
-						{m.keptOnPurpose({ count: (decisions.keptSpans[path] ?? []).length })}
-						<Button variant="link" onclick={() => decisions.clearSpans(path)}>{m.undoAll()}</Button>
-					</p>
-				{/if}
-				{#if wizard.mode !== 'text' && terms.path}
-					<!-- Once a list exists it lives here, where its effect is seen:
-					     unlock, use, retype or drop an entry without opening the run
-					     options. The entries found in this document are marked. -->
-					<div class="terms-side">
-						<TermListPanel
-							compact
-							{path}
-							found={listed}
-							onjump={(term) => {
-								const target = indexAt(term.first);
-								if (target !== null) review.jump = target;
-							}}
-						/>
-					</div>
-				{/if}
-				{#if inspection.terms}
-					<!-- Counts only: a client register is mostly absent from any one
-					     document, so which entries did not match is named nowhere. -->
-					<p class="hint">{m.termsMatched(inspection.terms)}</p>
-				{/if}
-			</div>
+			<AddValues bind:this={addValues} {path} {inspection} />
 
 			<!-- The keys, said where they are used. They were in a hidden element
 			     only a screen reader could find. -->
@@ -609,86 +320,10 @@
 		font-weight: var(--weight-semibold);
 		color: var(--text-2);
 	}
-	.list {
-		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.filter {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		width: 100%;
-		padding: 6px var(--space-2);
-		border: 0;
-		border-radius: var(--radius-2);
-		background: none;
-		color: var(--text-2);
-		font: inherit;
-		font-size: var(--text-sm);
-		text-align: left;
-		cursor: pointer;
-	}
-	.filter:hover {
-		background: var(--surface-hover);
-		color: var(--text);
-	}
-	.filter[aria-pressed='true'] {
-		background: var(--surface);
-		color: var(--text);
-		font-weight: var(--weight-medium);
-		box-shadow: var(--shadow-1);
-	}
-	.filter .label {
-		flex: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.all .label::first-letter {
-		text-transform: uppercase;
-	}
-	.swatch {
-		width: 10px;
-		height: 10px;
-		flex: none;
-		border-radius: 3px;
-		background: var(--e-line);
-	}
-	.n {
-		font-variant-numeric: tabular-nums;
-		font-size: var(--text-xs);
-		color: var(--text-3);
-	}
 
 	.chiprow {
 		display: none;
 		padding: 0 var(--space-5) var(--space-2);
-	}
-	.chips {
-		list-style: none;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
-	.chips .filter {
-		width: auto;
-		padding: 4px 10px;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-full);
-		font-size: var(--text-xs);
-	}
-	.chips .extra {
-		display: none;
-	}
-	.chips .more {
-		border-style: dashed;
-		color: var(--accent-text);
-	}
-	.chips .filter[aria-pressed='true'] {
-		border-color: var(--accent-line);
 	}
 
 	/* ---- the page ------------------------------------------------------- */
@@ -792,21 +427,6 @@
 	.placeholder {
 		gap: var(--space-6);
 	}
-	.add {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-	.addrow {
-		display: flex;
-		align-items: flex-end;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.grow {
-		flex: 1 1 12rem;
-		min-width: 0;
-	}
 	.keys {
 		margin-top: auto;
 		font-size: var(--text-xs);
@@ -886,86 +506,4 @@
 		font-size: var(--text-xs);
 	}
 
-	.typed h4 {
-		margin: var(--space-3) 0 var(--space-1);
-		font-size: var(--text-sm);
-	}
-	.typed ul {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.typed-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-	}
-	.typed-value {
-		display: flex;
-		flex: 1;
-		min-width: 0;
-		flex-direction: column;
-		align-items: flex-start;
-		padding: var(--space-1) var(--space-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-2);
-		background: var(--surface);
-		color: var(--text);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-	}
-	.typed-value:disabled {
-		cursor: default;
-	}
-	.typed-value:not(:disabled):hover {
-		border-color: var(--accent-line);
-	}
-	.typed-value .mono {
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.typed-state {
-		font-size: var(--text-xs);
-		color: var(--text-2);
-	}
-	.typed-state.missing {
-		color: var(--warn-text);
-	}
-	.invite {
-		margin-top: var(--space-3);
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-2);
-		background: var(--accent-soft);
-		font-size: var(--text-sm);
-	}
-	.add :global(.seg) {
-		margin-bottom: var(--space-2);
-	}
-	.offer {
-		margin: 0 0 var(--space-2);
-		padding: 0;
-		list-style: none;
-	}
-	.offer label {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.terms-side {
-		margin-top: var(--space-3);
-	}
-	.invite-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.invite p {
-		margin: 0 0 var(--space-2);
-	}
 </style>
