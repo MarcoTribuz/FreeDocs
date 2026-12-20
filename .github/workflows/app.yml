@@ -184,13 +184,14 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           # Apple's Developer ID G2 intermediate, which a runner image is not
           # promised to carry: without it the identity is "not valid" and
           # codesign finds nothing to sign with. Pinned, because it is fetched.
           DEVELOPER_ID_G2_SHA256: f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
         run: |
           set -euo pipefail
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY APPLE_API_KEY_P8; do
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY APPLE_API_KEY_P8 APPLE_SIGNING_IDENTITY; do
             if [ -z "${!name}" ]; then
               echo "::error::secret $name is not set; see docs/packaging.md"
               exit 1
@@ -215,6 +216,20 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           security find-identity -v -p codesigning "$keychain"
+          # The identity is handed on as its SHA-1, looked up by the name in the
+          # secret with surrounding whitespace dropped. The first signed run
+          # failed on `no identity found` with the identity listed as valid one
+          # line above: most likely a stray space in the secret, and codesign matches
+          # the name exactly. The hash cannot be mistyped, and it names one
+          # certificate where a name could match two.
+          name="$(printf '%s' "$APPLE_SIGNING_IDENTITY" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          hash="$(security find-identity -v -p codesigning "$keychain" \
+            | awk -v n="\"$name\"" 'index($0, n) { print $2; exit }')"
+          if [ -z "$hash" ]; then
+            echo "::error::no valid identity named in APPLE_SIGNING_IDENTITY is in the certificate"
+            exit 1
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$hash" >> "$GITHUB_ENV"
           key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
           printf '%s' "$APPLE_API_KEY_P8" > "$key"
           echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
@@ -223,8 +238,6 @@ jobs:
       # the script's docstring says why Tauri cannot do this itself.
       - name: Sign the engine sidecar
         if: runner.os == 'macOS'
-        env:
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: python3 app/packaging/sign_macos.py
 
       - name: Install the frontend
@@ -242,7 +255,9 @@ jobs:
         working-directory: app
         run: npm test
 
-      # The Apple variables are set on macOS only, and APPLE_CERTIFICATE never:
+      # The Apple variables are set on macOS only, and APPLE_CERTIFICATE never;
+      # APPLE_SIGNING_IDENTITY arrives through GITHUB_ENV from the import step,
+      # as a hash, and is therefore absent on the other two runners:
       # an unset secret arrives as a *set and empty* variable, which `tauri
       # build` reads as "sign this", and that is how both macOS jobs once died in
       # `SecKeychainItemImport` after five minutes of bundling. The certificate
@@ -252,7 +267,6 @@ jobs:
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
           APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
           APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
         with:
