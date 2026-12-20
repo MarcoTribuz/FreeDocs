@@ -59,25 +59,47 @@ def engine(tmp_path):
     return root
 
 
-def test_plan_signs_inside_out_and_the_executable_last(tmp_path):
+def test_flatten_turns_the_framework_into_one_plain_library(tmp_path):
     root = engine(tmp_path)
-    waves = S.plan(root)
-    names = [[p.relative_to(root).as_posix() for p in wave] for wave in waves]
+    S.flatten(root)
+    library = root / "_internal" / "Python"
+    assert library.is_file() and not library.is_symlink()
+    assert library.read_bytes() == THIN_64
+    assert not (root / "_internal" / "Python.framework").exists()
+    assert not [p for p in root.rglob("*") if p.is_symlink()]
+
+
+def test_flatten_refuses_a_framework_nothing_uses(tmp_path):
+    root = engine(tmp_path)
+    write(root / "_internal" / "Other.framework" / "Versions" / "A" / "Other", THIN_64)
+    with pytest.raises(SystemExit, match="nothing outside it uses"):
+        S.flatten(root)
+
+
+def test_flatten_refuses_a_link_to_a_directory(tmp_path):
+    root = engine(tmp_path)
+    (root / "_internal" / "data").mkdir()
+    (root / "_internal" / "alias").symlink_to("data")
+    with pytest.raises(SystemExit, match="links to a directory"):
+        S.flatten(root)
+
+
+def test_plan_signs_the_executable_last(tmp_path):
+    root = engine(tmp_path)
+    S.flatten(root)
+    names = [[p.relative_to(root).as_posix() for p in wave] for wave in S.plan(root)]
     assert names[-1] == [S.EXECUTABLE]
-    assert names[-2] == ["_internal/Python.framework"]
     assert sorted(names[0]) == [
-        "_internal/Python.framework/Versions/3.12/Python",
+        "_internal/Python",
         "_internal/lib.dylib",
         "_internal/pkg/mod.cpython-312-darwin.so",
         "_internal/torch/bin/protoc",
     ]
 
 
-def test_plan_skips_symlinks_so_nothing_is_signed_twice(tmp_path):
-    root = engine(tmp_path)
-    every = [p for wave in S.plan(root) for p in wave]
-    assert len(every) == len(set(every))
-    assert not any(p.is_symlink() for p in every)
+def test_plan_refuses_a_tree_that_was_not_flattened(tmp_path):
+    with pytest.raises(SystemExit, match="flatten the engine"):
+        S.plan(engine(tmp_path))
 
 
 def test_plan_refuses_a_missing_engine(tmp_path):

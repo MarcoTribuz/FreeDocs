@@ -128,9 +128,13 @@ The macOS job fails when any is missing rather than shipping an unsigned `.dmg`.
 
 The order is what matters. The certificate is imported into a keychain made for
 the job; `app/packaging/sign_macos.py` then signs every Mach-O in the engine
-sidecar — about 140 files, deepest first, hardened runtime and a secure
-timestamp, `Python.framework` as a bundle, the engine executable last — before
-`tauri build` copies it into `Contents/Resources`. Tauri signs the app around it,
+sidecar — about 140 files, hardened runtime and a secure timestamp, the engine
+executable last — before `tauri build` copies it into `Contents/Resources`. It
+first replaces `_internal/Python`, a symlink into `Python.framework`, with the
+library itself and removes the framework: Tauri dereferences symlinks when it
+copies a resource, and no single signature is valid both inside a framework and
+as the loose copies that leaves (the first notarization refused exactly those
+two files). The engine is smoke-tested again after signing. Tauri signs the app around it,
 notarizes it with the API key and staples the ticket, and a last step checks the
 result the way a user's Mac will (`codesign --verify --deep --strict`, `spctl`,
 `stapler validate`). The engine needs no entitlements: signed with the hardened

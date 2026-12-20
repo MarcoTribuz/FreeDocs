@@ -10,7 +10,7 @@ what it was before this file existed.
 **Why this exists and Tauri does not do it.** Tauri signs the executable it
 builds and the bundle around it. The engine is a PyInstaller directory shipped
 as a *resource* - `Contents/Resources/freedocs-engine/`, 1.2 GB, about 140 Mach-O
-files (`.so`, `.dylib`, `Python.framework`, torch's helper executables) - and
+files (`.so`, `.dylib`, the Python library, torch's helper executables) - and
 notarization refuses the whole app if any one of them lacks a Developer ID
 signature, the hardened runtime or a secure timestamp. PyInstaller signs them
 ad hoc, which is enough to run on the machine that built them and nothing else.
@@ -22,8 +22,22 @@ would mean re-signing the bundle by hand, which is Tauri's job.
 
 **Why not `codesign --deep`.** Apple's own advice: `--deep` applies one set of
 options to everything it reaches and decides the order itself. Each file here is
-signed on its own, deepest first, a framework after the binaries inside it and
-the engine's executable last, which is the order a nested signature needs.
+signed on its own, and the engine's executable last.
+
+**`Python.framework` is taken apart first, and every symlink with it.** Tauri
+copies a resource directory with its symlinks dereferenced, so the app holds the
+Python library four times as plain files: `_internal/Python`, the framework's
+`Python`, `Versions/Current/Python` and `Versions/3.12/Python`. A binary inside a
+framework is signed *as the framework* - its signature binds the framework's
+Info.plist - and every loose copy of it then fails notarization with "The
+signature of the binary is invalid"; signed as a plain file instead, the copy
+inside the framework fails with "code has no resources but signature indicates
+they must be present". No one signature satisfies both, which is what the first
+notarized run found. Nothing needs the framework: the library's install name is
+`@rpath/Python`, no binary links the framework path, and the bootloader opens
+`_internal/Python`. So that symlink becomes the file, the framework goes, and the
+smoke test runs on the result. Doing here what Tauri would otherwise do also
+means what is signed is exactly what ships.
 
 **No entitlements unless the hardened runtime breaks something.** Each one is a
 protection switched off. `engine.entitlements` is applied to the engine's own
@@ -35,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -87,29 +102,48 @@ def is_macho(path: Path) -> bool:
     return False
 
 
+def flatten(root: Path) -> None:
+    """Replace symlinks with the files they name, and drop framework bundles.
+
+    See the module docstring for why. Only a framework that a symlink outside it
+    pointed into is dropped, because that is the shape whose library is now a
+    plain file elsewhere; any other framework, and a symlink to a directory, is
+    refused rather than guessed at.
+    """
+    frameworks = [p for p in root.rglob("*.framework") if p.is_dir() and not p.is_symlink()]
+    replaced: set[Path] = set()
+    for link in sorted(p for p in root.rglob("*") if p.is_symlink()):
+        if any(fw in link.parents for fw in frameworks):
+            continue
+        target = link.resolve()
+        if not target.is_file():
+            raise SystemExit(f"{link} links to a directory; decide what to ship there")
+        replaced.update(fw for fw in frameworks if fw.resolve() in target.parents)
+        link.unlink()
+        shutil.copy2(target, link)
+    for framework in frameworks:
+        if framework not in replaced:
+            raise SystemExit(f"{framework}: nothing outside it uses its library; decide")
+        shutil.rmtree(framework)
+
+
 def plan(root: Path) -> list[list[Path]]:
-    """The files and bundles to sign, as waves that must run in order.
+    """The files to sign, as waves that must run in order.
 
     Within a wave nothing contains anything else, so a wave can be signed in
-    parallel. Symlinks are skipped: `_internal/Python` points into the
-    framework, and signing through it would sign the target twice.
+    parallel. Run after :func:`flatten`; a symlink or a framework still present
+    means the tree is not what Tauri will ship, and is refused.
     """
     binaries: list[Path] = []
-    frameworks: list[Path] = []
     executable = root / EXECUTABLE
     for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            continue
-        if path.is_dir() and path.suffix == ".framework":
-            frameworks.append(path)
-        elif path.is_file() and path != executable and is_macho(path):
+        if path.is_symlink() or (path.is_dir() and path.suffix == ".framework"):
+            raise SystemExit(f"{path}: flatten the engine before signing it")
+        if path.is_file() and path != executable and is_macho(path):
             binaries.append(path)
     if not (executable.is_file() and is_macho(executable)):
         raise SystemExit(f"no engine executable at {executable}: build the sidecar first")
-    # Deepest frameworks first, in case one is ever nested in another.
-    frameworks.sort(key=lambda p: len(p.parts), reverse=True)
-    waves = [binaries, *([f] for f in frameworks), [executable]]
-    return [wave for wave in waves if wave]
+    return [wave for wave in (binaries, [executable]) if wave]
 
 
 def codesign(path: Path, identity: str, entitlements: Path | None = None) -> None:
@@ -145,6 +179,7 @@ def verify(path: Path) -> None:
 
 def sign(root: Path, identity: str) -> int:
     entitlements = ENTITLEMENTS if ENTITLEMENTS.is_file() else None
+    flatten(root)
     waves = plan(root)
     executable = root / EXECUTABLE
     total = 0
@@ -157,8 +192,7 @@ def sign(root: Path, identity: str) -> int:
                 )
             )
         total += len(wave)
-    # Checked after everything is signed, not file by file: signing a framework
-    # re-signs the binary inside it, and only the final state is what ships.
+    # Checked after everything is signed: only the final state is what ships.
     with ThreadPoolExecutor(WORKERS) as pool:
         list(pool.map(verify, [p for wave in waves for p in wave]))
     return total

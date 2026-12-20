@@ -240,6 +240,17 @@ jobs:
         if: runner.os == 'macOS'
         run: python3 app/packaging/sign_macos.py
 
+      # Signing takes Python.framework apart and turns on the hardened runtime,
+      # and either could stop the engine starting. The build's own smoke test,
+      # run again on exactly what will ship, is what says it did not.
+      - name: Smoke-test the signed engine
+        if: runner.os == 'macOS'
+        working-directory: engine
+        run: >-
+          uv run python -c "import sys; sys.path.insert(0, 'packaging');
+          from pathlib import Path; import build;
+          build.smoke_test(Path('dist/freedocs-engine'))"
+
       - name: Install the frontend
         working-directory: app
         run: npm ci
