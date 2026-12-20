@@ -387,7 +387,8 @@
 		cursor: text;
 	}
 	.textlayer ::selection {
-		background: rgb(47 158 121 / 0.35);
+		/* The page is white in both themes, so --accent here is the petrol. */
+		background: color-mix(in srgb, var(--accent) 35%, transparent);
 		color: transparent;
 	}
 	.loading {

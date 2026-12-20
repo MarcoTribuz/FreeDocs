@@ -223,10 +223,14 @@
 	--warn-soft: #fdf3e3;
 	--warn-border: #f0d9a8;
 
-	--success: #0f7b52;
-	--success-text: #0b6644; /*  7.0:1 on --surface */
-	--success-soft: #e6f6ee;
-	--success-border: #b6e2cd;
+	/* Success is the accent's family, not a green of its own. The green it used
+	   to be was the old brand's accent to the digit, and beside petrol it read as
+	   the previous identity rather than as "done". What succeeds here is a check
+	   passing, which is the brand's promise, so it takes the brand's colour. */
+	--success: #1d6b7a;
+	--success-text: #1a6474; /*  6.7:1 on --surface */
+	--success-soft: #e2f2f4;
+	--success-border: #b5dbe1;
 
 	--info-text: #1d4ed8;
 	--info-soft: #eaf2fd;
@@ -290,10 +294,10 @@
 	--warn-soft: #2a2512;
 	--warn-border: #5a4a22;
 
-	--success: #2ea678;
-	--success-text: #6cd0a6; /*  6.7:1 on --surface */
-	--success-soft: #123a2e;
-	--success-border: #2e6653;
+	--success: #c6f05a; /* the accent's family, as in the light theme */
+	--success-text: #c6f05a; /*  9.3:1 on --surface */
+	--success-soft: #1e3a2a;
+	--success-border: #4a6a34;
 
 	--info-text: #8ab4f8; /*  5.9:1 on --surface */
 	--info-soft: #132a3a;

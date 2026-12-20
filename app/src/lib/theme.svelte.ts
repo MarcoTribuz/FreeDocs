@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 /**
  * Which theme the window uses, and where that choice is kept.
@@ -50,6 +51,33 @@ function apply(): void {
 	if (!browser) return;
 	document.documentElement.dataset.theme =
 		preference === 'system' ? (query?.matches ? 'dark' : 'light') : preference;
+	// A frame later, not now: +layout.svelte imports this module before
+	// app.css, so at the first call --bar-bg does not exist yet.
+	requestAnimationFrame(paintTitleBar);
+}
+
+/**
+ * The macOS title bar is transparent (`titleBarStyle` in tauri.conf.json), so
+ * what shows through it is the native window's background colour, which the
+ * config can only fix once. The top bar under it is not one colour: dark mode
+ * takes it a step darker so it still separates from a page that is itself
+ * petrol. A fixed colour left a visible seam in one theme or the other, so the
+ * window takes whatever `--bar-bg` resolved to, read from the stylesheet rather
+ * than repeated here, which keeps app.css the only place the colour lives.
+ *
+ * Outside Tauri (vitest, a plain browser on the dev server) there is no native
+ * window, and a title bar that keeps its config colour is harmless, so a
+ * failure is ignored rather than reported. An empty --bar-bg is the same case.
+ */
+function paintTitleBar(): void {
+	if (!('__TAURI_INTERNALS__' in window)) return;
+	const colour = getComputedStyle(document.documentElement)
+		.getPropertyValue('--bar-bg')
+		.trim();
+	if (!colour) return;
+	getCurrentWindow()
+		.setBackgroundColor(colour)
+		.catch(() => {});
 }
 
 if (query) {
