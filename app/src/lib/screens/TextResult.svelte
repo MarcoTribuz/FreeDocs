@@ -2,10 +2,9 @@
 	import {
 		goTo,
 		newText,
-		runRestoreText,
-		session,
-		textRestoreSource
+		session
 	} from '$lib/app.svelte';
+	import { text } from '$lib/vm/text.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
 	import { categoryOf } from '$lib/entities';
@@ -30,9 +29,9 @@
 
 	const m = $derived(i18n.m);
 	let heading: HTMLHeadingElement | undefined = $state();
-	const result = $derived(session.textResult);
-	const restored = $derived(session.textRestored);
-	const source = $derived(textRestoreSource());
+	const result = $derived(text.result);
+	const restored = $derived(text.restored);
+	const source = $derived(text.restoreSource);
 
 	/** Which copy button last answered, and how, shown beside it for a moment. */
 	let copied = $state<{ which: 'scrubbed' | 'restored'; ok: boolean } | null>(null);
@@ -148,7 +147,7 @@
 			<label class="paste">
 				<span class="label">{m.textReplyLabel()}</span>
 				<textarea
-					bind:value={session.replyText}
+					bind:value={() => text.reply, (value) => text.setReply(value)}
 					rows="10"
 					spellcheck="false"
 					placeholder={m.textReplyPlaceholder()}
@@ -161,17 +160,17 @@
 					type="password"
 					autocomplete="current-password"
 					label={m.restorePassphrase()}
-					bind:value={session.textRestorePassphrase}
+					bind:value={() => text.restorePassphrase, (value) => text.typeRestorePassphrase(value)}
 				/>
 			{/if}
 			<div class="row">
 				<Button
 					variant="primary"
 					loading={session.busy === 'restore'}
-					disabled={!session.replyText.trim() ||
+					disabled={!text.reply.trim() ||
 						session.busy !== null ||
-						(source === 'file' && !session.textRestorePassphrase)}
-					onclick={runRestoreText}
+						(source === 'file' && !text.restorePassphrase)}
+					onclick={() => text.restore()}
 				>
 					{session.busy === 'restore' ? m.restoring() : m.textRestore()}
 				</Button>

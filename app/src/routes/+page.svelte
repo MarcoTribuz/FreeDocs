@@ -8,11 +8,11 @@
 		runScrub,
 		session,
 		start,
-		textKeepBlocker,
 		totalFindings,
 		type Step,
 		openFolder
 	} from '$lib/app.svelte';
+	import { text } from '$lib/vm/text.svelte';
 	import RunOptions from '$lib/screens/RunOptions.svelte';
 	import { restore } from '$lib/vm/restore.svelte';
 	import { reachable as reachableIn } from '$lib/steps';
@@ -70,7 +70,7 @@
 			files: session.files.length,
 			results: session.results.length,
 			restored: restore.result !== null,
-			textScrubbed: session.textResult !== null
+			textScrubbed: text.result !== null
 		})
 	);
 
@@ -212,7 +212,7 @@
 						loading={session.busy === 'scrub'}
 						disabled={session.busy !== null ||
 							totalFindings() === 0 ||
-							(session.mode === 'text' && textKeepBlocker() !== null)}
+							(session.mode === 'text' && text.keepBlocker !== null)}
 						title={totalFindings() === 0 ? m.nothingMatched() : undefined}
 					>
 						{session.busy === 'scrub'

@@ -3,10 +3,9 @@
 		keyFileAvailable,
 		passphraseMinimum,
 		pickKeyDirectory,
-		session,
-		setTextKeep,
-		textKeepBlocker
+		session
 	} from '$lib/app.svelte';
+	import { text } from '$lib/vm/text.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Callout from '$lib/components/Callout.svelte';
@@ -22,7 +21,7 @@
 	 */
 
 	const m = $derived(i18n.m);
-	const blocker = $derived(textKeepBlocker());
+	const blocker = $derived(text.keepBlocker);
 	const passphraseError = $derived(
 		blocker === 'passphrase'
 			? m.keyFileNeedsPassphrase({ min: passphraseMinimum() })
@@ -55,9 +54,9 @@
 					type="radio"
 					name="text-keep"
 					value={choice.id}
-					checked={session.textKeep === choice.id}
+					checked={text.keep === choice.id}
 					disabled={!choice.on}
-					onchange={() => setTextKeep(choice.id)}
+					onchange={() => text.setKeep(choice.id)}
 				/>
 				<span>
 					<span class="name">{choice.label}</span>
@@ -67,11 +66,11 @@
 		{/each}
 	</div>
 
-	{#if session.textKeep === 'memory'}
+	{#if text.keep === 'memory'}
 		<!-- Said where the choice is made: this is the one mapping the engine keeps
 		     past the request that made it. -->
 		<Callout tone="info"><p>{m.textKeepMemoryWarning()}</p></Callout>
-	{:else if session.textKeep === 'file'}
+	{:else if text.keep === 'file'}
 		<Callout tone="warn"><p>{m.keyFileDanger()}</p></Callout>
 		<div class="where">
 			<span class="label">{m.keyFileWhere()}</span>

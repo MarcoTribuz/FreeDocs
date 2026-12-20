@@ -36,6 +36,7 @@ vi.mock('../platform', () => ({
 const app = await import('../app.svelte');
 const { terms } = await import('./terms.svelte');
 const { restore } = await import('./restore.svelte');
+const { text } = await import('./text.svelte');
 const { session } = app;
 
 const LIST = '/firm/firm.fdterms';
@@ -190,6 +191,67 @@ describe("the review's invite", () => {
 		expect(terms.offer?.values.map((item) => item.value)).toEqual(['Acme SA']);
 		terms.dismissOffer();
 		expect(terms.offer).toBeNull();
+	});
+});
+
+describe('text mode', () => {
+	const PASTED = 'pasted.txt';
+	const answer = { ok: true, text: '[PERSON_1]', removed: 1, handle: 'h1' };
+
+	beforeEach(() => {
+		app.setMode('text');
+		text.setPasted('Mario Rossi');
+		session.keptSpans = { [PASTED]: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }] };
+		session.extraValues = { [PASTED]: [{ value: 'Rossi', path: PASTED }] };
+		session.minConfidence = 0.5;
+		session.reviewModel = '';
+	});
+
+	it('keeps the mapping in memory without asking for a key file', async () => {
+		// A key file asked for in scrub mode must not leak into a text scrub
+		// that chose to keep the mapping in memory instead.
+		session.keyWanted = true;
+		session.keyDir = '/keys';
+		session.keyPassphrase = SECRET;
+		text.setKeep('memory');
+		fakes.engine.answer('scrub_text', answer);
+		await app.runScrub();
+
+		const [sent] = fakes.engine.sent('scrub_text');
+		expect(sent).toMatchObject({
+			text: 'Mario Rossi',
+			keep_spans: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }],
+			remove: [{ value: 'Rossi', path: PASTED }],
+			min_confidence: 0.5,
+			keep_map: true
+		});
+		expect(sent).not.toHaveProperty('map');
+		expect(sent).not.toHaveProperty('map_passphrase');
+		expect(session.step).toBe('result');
+	});
+
+	it('seals into a key file with the passphrase, then forgets it', async () => {
+		text.setKeep('file');
+		session.keyDir = '/keys';
+		session.keyPassphrase = SECRET;
+		session.keyConfirm = SECRET;
+		fakes.engine.answer('scrub_text', { ...answer, handle: null, key_file: '/keys/t.fdmap' });
+		await app.runScrub();
+
+		expect(fakes.engine.sent('scrub_text')[0]).toMatchObject({ map: '/keys', map_passphrase: SECRET });
+		expect(fakes.engine.sent('scrub_text')[0]).not.toHaveProperty('keep_map');
+		expect(session.keyPassphrase).toBe('');
+	});
+
+	it('restores the reply from a held handle, or from the key file with its passphrase', async () => {
+		fakes.engine.answer('scrub_text', answer);
+		fakes.engine.answer('restore_text', { ok: true, text: 'Mario Rossi', restored: [], problems: [] });
+		text.setKeep('memory');
+		await app.runScrub();
+		text.setReply('Dear [PERSON_1]');
+		await text.restore();
+
+		expect(fakes.engine.sent('restore_text')).toEqual([{ text: 'Dear [PERSON_1]', handle: 'h1' }]);
 	});
 });
 

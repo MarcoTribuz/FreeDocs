@@ -17,8 +17,6 @@ import {
 	type ScrubResult,
 	type TesseractRefusal,
 	type Term,
-	type TextRestoreResult,
-	type TextScrubResult,
 	MISSING_DEPENDENCY,
 	NEEDS_OCR,
 	UNSUPPORTED_FORMAT,
@@ -34,12 +32,9 @@ import {
 	onNotify,
 	reviewModels,
 	scrub,
-	forgetTextMaps,
 	inspectText,
 	preview,
-	previewText,
-	restoreText,
-	scrubText
+	previewText
 } from './engine';
 import { announce } from './announce.svelte';
 import { basename } from './format';
@@ -53,6 +48,7 @@ import { platform } from './platform';
 import * as storage from './storage';
 import { terms } from './vm/terms.svelte';
 import { restore } from './vm/restore.svelte';
+import { text } from './vm/text.svelte';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -223,21 +219,6 @@ export const session = $state({
 	/** Where the engine put each key file, by document. Shown on the result step. */
 	keyFiles: {} as Record<string, string>,
 
-	/**
-	 * Text mode. The paste, what became of it, and the reply.
-	 *
-	 * None of it touches `localStorage`, and all of it goes on "New text", a mode
-	 * change and the end of the session. `textKeep` is chosen per text and not
-	 * remembered: a remembered "keep" is a default nobody chose, and the engine's
-	 * own default is irreversible.
-	 */
-	pastedText: '',
-	textKeep: 'none' as 'none' | 'memory' | 'file',
-	textResult: null as TextScrubResult | null,
-	replyText: '',
-	/** Only to open a key file this text was sealed into; cleared after each try. */
-	textRestorePassphrase: '',
-	textRestored: null as TextRestoreResult | null,
 });
 
 /** What the model dropdown offers: the typed host's answer, else the startup one. */
@@ -767,7 +748,7 @@ export function setMode(mode: Mode): void {
 	if (session.mode === mode) return;
 	finishUndo();
 	if (session.mode === 'text') {
-		endText();
+		text.end();
 		unstashFiles();
 	}
 	if (mode === 'text') stashFiles();
@@ -928,7 +909,7 @@ export async function loadInspection(path: string): Promise<void> {
 		// A paste is the one "file" of text mode, and it has no path on disk.
 		const inspection =
 			session.mode === 'text' && path === PASTED
-				? await inspectText(session.pastedText, options)
+				? await inspectText(text.pasted, options)
 				: await inspect(path, options);
 		session.inspections[path] = inspection;
 		// Nothing here moves focus, so without this the result of a decision is
@@ -999,7 +980,7 @@ export async function loadPlaceholders(path: string): Promise<void> {
 		const options = inspectionOptions(path);
 		const answer =
 			session.mode === 'text' && path === PASTED
-				? await previewText(session.pastedText, options)
+				? await previewText(text.pasted, options)
 				: await preview(path, options);
 		// Another decision may have re-inspected while this was in flight.
 		if (session.inspections[path] !== inspection) return;
@@ -1393,7 +1374,7 @@ async function rerunOne(path: string, allowLeaks: boolean): Promise<void> {
 }
 
 export async function runScrub(): Promise<void> {
-	if (session.mode === 'text') return runScrubText();
+	if (session.mode === 'text') return text.scrub();
 	const target = await platform.choose({
 		directory: true,
 		multiple: false,
@@ -1451,157 +1432,9 @@ function applyRememberedTerms(): void {
 
 // ---- pasted text ------------------------------------------------------------
 
-/** How long the paste is as the engine counts it: code points, not UTF-16 units. */
-export function pastedLength(): number {
-	let count = 0;
-	for (const _ of session.pastedText) count++;
-	return count;
-}
-
-/** Past the engine's ceiling, read from capabilities. The engine refuses anyway. */
-export function pasteTooLong(): boolean {
-	const max = session.caps?.text_max_characters;
-	return max !== undefined && pastedLength() > max;
-}
-
-/** Read the paste, and land on the review screen with it as the one "file". */
-export async function inspectPaste(): Promise<void> {
-	if (!session.pastedText.trim() || pasteTooLong()) return;
-	// A new reading is a new text: what was decided about the old one's offsets
-	// does not describe this one, and a result for it is a result for other words.
-	releaseHandle();
-	session.keptSpans = {};
-	session.removedSpans = {};
-	session.extraValues = {};
-	session.textResult = null;
-	session.textRestored = null;
-	session.files = [PASTED];
-	select(PASTED);
-	session.step = 'review';
-	await loadInspection(PASTED);
-}
-
-/** What stops the text scrub: only a key file needs more than the paste. */
-export function textKeepBlocker(): 'directory' | 'passphrase' | 'mismatch' | null {
-	if (session.textKeep !== 'file') return null;
-	return keyFileBlocker();
-}
-
-/** Choose where the mapping goes. The key-file fields are the scrub's own. */
-export function setTextKeep(choice: 'none' | 'memory' | 'file'): void {
-	session.textKeep = choice;
-	session.keyWanted = choice === 'file';
-}
-
-async function runScrubText(): Promise<void> {
-	if (textKeepBlocker()) return;
-	session.busy = 'scrub';
-	session.problem = null;
-	// Whatever this text held before is replaced, so it is released first.
-	releaseHandle();
-	session.textResult = null;
-	session.textRestored = null;
-	try {
-		const result = await scrubText(session.pastedText, {
-			keep: [...session.kept],
-			keepSpans: session.keptSpans[PASTED] ?? [],
-			removeSpans: session.removedSpans[PASTED] ?? [],
-			remove: session.extraValues[PASTED] ?? [],
-			minConfidence: session.minConfidence,
-			countries: activeCountries(),
-			detectors: detectorSpec(),
-			placeholderLanguage: session.placeholderLanguage,
-			review: session.reviewModel || null,
-			reviewHost: session.reviewHost,
-			useTerms: terms.inUse,
-			keepMap: session.textKeep === 'memory',
-			map: session.textKeep === 'file' ? session.keyDir : null,
-			mapPassphrase: session.textKeep === 'file' ? session.keyPassphrase : null
-		});
-		session.textResult = result;
-		session.step = 'result';
-		announce(
-			result.ok
-				? i18n.m.announceTextScrubbed({ count: result.removed ?? 0 })
-				: i18n.m.textNothingProduced(),
-			{ assertive: !result.ok }
-		);
-	} catch (error) {
-		fail(describe(error), codeOf(error));
-	} finally {
-		session.busy = null;
-		session.stage = null;
-		forgetSecrets();
-	}
-}
-
-/** Whether the reply can be restored, and from what. */
-export function textRestoreSource(): 'handle' | 'file' | null {
-	if (session.textResult?.handle) return 'handle';
-	if (session.textResult?.key_file) return 'file';
-	return null;
-}
-
-/**
- * Put the values back into the pasted reply.
- *
- * `ok: false` is not a failure of this call: the restored text is shown either
- * way with every placeholder that did not come back, as the file restore does.
- */
-export async function runRestoreText(): Promise<void> {
-	const source = textRestoreSource();
-	const result = session.textResult;
-	if (!source || !result || !session.replyText.trim()) return;
-	if (source === 'file' && !session.textRestorePassphrase) return;
-	session.busy = 'restore';
-	session.problem = null;
-	session.textRestored = null;
-	try {
-		const restored = await restoreText(
-			session.replyText,
-			source === 'handle'
-				? { handle: result.handle as string }
-				: { map: result.key_file as string, passphrase: session.textRestorePassphrase }
-		);
-		session.textRestored = restored;
-		announce(
-			restored.ok
-				? i18n.m.announceRestored({
-						count: restored.restored.reduce((sum, entry) => sum + entry.occurrences, 0)
-					})
-				: i18n.m.announceRestoredWithProblems({ count: restored.problems.length }),
-			{ assertive: !restored.ok }
-		);
-	} catch (error) {
-		fail(describe(error), codeOf(error));
-	} finally {
-		session.busy = null;
-		session.stage = null;
-		session.textRestorePassphrase = '';
-	}
-}
-
-/** Tell the engine to drop this text's mapping. Fire and forget. */
-function releaseHandle(): void {
-	const handle = session.textResult?.handle;
-	if (handle) forgetTextMaps([handle]);
-}
-
-/** Everything text mode held, gone: in the engine and in the window. */
-function endText(): void {
-	releaseHandle();
-	session.pastedText = '';
-	session.replyText = '';
-	session.textResult = null;
-	session.textRestored = null;
-	session.textRestorePassphrase = '';
-	session.textKeep = 'none';
-	session.keyWanted = false;
-}
-
 /** "New text": start over on an empty paste, in the same mode. */
 export function newText(): void {
-	endText();
+	text.end();
 	clearReview();
 	session.step = 'file';
 }
@@ -1632,6 +1465,52 @@ restore.attach({
 	},
 	backToStart: () => {
 		session.step = 'file';
+	},
+	forgetSecrets
+});
+
+text.attach({
+	maxCharacters: () => session.caps?.text_max_characters,
+	startReview: async () => {
+		session.keptSpans = {};
+		session.removedSpans = {};
+		session.extraValues = {};
+		session.files = [PASTED];
+		select(PASTED);
+		session.step = 'review';
+		await loadInspection(PASTED);
+	},
+	// Built here rather than with scrubOptions(): that one adds the scrub's key
+	// file from `keyWanted`, and a text decides its key file from its own choice.
+	options: () => ({
+		keep: [...session.kept],
+		keepSpans: session.keptSpans[PASTED] ?? [],
+		removeSpans: session.removedSpans[PASTED] ?? [],
+		remove: session.extraValues[PASTED] ?? [],
+		minConfidence: session.minConfidence,
+		countries: activeCountries(),
+		detectors: detectorSpec(),
+		placeholderLanguage: session.placeholderLanguage,
+		review: session.reviewModel || null,
+		reviewHost: session.reviewHost,
+		useTerms: terms.inUse
+	}),
+	keyFile: () => ({ dir: session.keyDir, passphrase: session.keyPassphrase }),
+	keyFileBlocker,
+	wantKeyFile: (wanted) => {
+		session.keyWanted = wanted;
+	},
+	begin: (kind) => {
+		session.busy = kind;
+		session.problem = null;
+	},
+	end: () => {
+		session.busy = null;
+		session.stage = null;
+	},
+	fail: (error) => fail(describe(error), codeOf(error)),
+	showResult: () => {
+		session.step = 'result';
 	},
 	forgetSecrets
 });
