@@ -53,6 +53,17 @@ def test_manifest_version_and_entry_point():
     assert capability.get("Name") == "runFullTrust"
 
 
+def test_manifest_languages_are_the_windows_own():
+    # The Store offers a listing only in a language the package declares, and
+    # the window speaks exactly the languages it has a message catalogue for.
+    # A fifth catalogue without a fifth Resource would be a translation the
+    # Store page could not advertise.
+    declared = {r.get("Language").split("-")[0] for r in parsed().iter(f"{{{NS['m']}}}Resource")}
+    catalogues = Path(__file__).resolve().parents[1] / "src" / "lib" / "i18n"
+    locales = {p.stem for p in catalogues.glob("??.ts")}
+    assert declared == locales == {"en", "it", "de", "fr"}
+
+
 def test_manifest_names_only_assets_that_are_staged():
     text = M.manifest("1.0.0.0", "FreeDocs.exe")
     named = set(re.findall(r"Assets\\([\w.]+\.png)", text))

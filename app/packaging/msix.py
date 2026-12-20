@@ -150,6 +150,9 @@ def manifest(version: str, executable: str) -> str:
   </Dependencies>
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="it-it" />
+    <Resource Language="de-de" />
+    <Resource Language="fr-fr" />
   </Resources>
   <Applications>
     <Application Id={quoteattr(APPLICATION_ID)}
