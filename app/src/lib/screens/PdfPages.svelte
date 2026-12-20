@@ -16,7 +16,9 @@
 	import type { Inspection } from '$lib/engine';
 	import { stepWithin } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
-	import { isMine, loadPage, session, toggleDecision } from '$lib/app.svelte';
+	import { loadPage } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
+	import { isMine } from '$lib/findings';
 	import { review, visibleFindings } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
@@ -183,7 +185,7 @@
 
 	function keptSpan(index: number): boolean {
 		const finding = inspection.findings[index];
-		return (session.keptSpans[path] ?? []).some(
+		return (decisions.keptSpans[path] ?? []).some(
 			(span) => span.start === finding.start && span.end === finding.end
 		);
 	}
@@ -207,7 +209,7 @@
 				break;
 			case 'toggle':
 				// Built from `inspection.findings`: the engine's offsets.
-				if (review.selected !== null) toggleDecision(path, inspection.findings[review.selected]);
+				if (review.selected !== null) decisions.toggleDecision(path, inspection.findings[review.selected]);
 				break;
 			case 'add':
 				focusAddValue();

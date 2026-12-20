@@ -1,15 +1,6 @@
 <script lang="ts">
-	import {
-		addValue,
-		addValueElsewhere,
-		clearSpans,
-		dropValue,
-		loadPlaceholders,
-		saveValuesToTerms,
-		session,
-		summary,
-		valueSpread
-	} from '$lib/app.svelte';
+	import { loadPlaceholders, session, summary } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import type { RemovalUse } from '$lib/engine';
 	import TermListPanel from './TermListPanel.svelte';
 	import { terms } from '$lib/vm/terms.svelte';
@@ -77,7 +68,7 @@
 		{ value: 'list' as const, label: m.viewList() }
 	]);
 	/** What the person typed for this file, and what each did, by value. */
-	const typed = $derived(path ? (session.extraValues[path] ?? []) : []);
+	const typed = $derived(path ? (decisions.extraValues[path] ?? []) : []);
 	const usage = $derived(new Map((inspection?.removals ?? []).map((use) => [use.value, use])));
 	/** The finding at a typed value's first occurrence: the engine's offsets. */
 	function firstOf(use: RemovalUse | undefined): number | null {
@@ -389,14 +380,14 @@
 						bind:element={addField}
 						label={m.addValueLabel()}
 						placeholder={m.addValuePlaceholder()}
-						bind:value={session.pending[path]}
-						onEnter={() => addValue(path)}
+						bind:value={() => decisions.pending[path] ?? '', (value) => decisions.setPending(path, value)}
+						onEnter={() => decisions.addValue(path)}
 					/>
 					</div>
 					<Button
 						icon="plus"
-						onclick={() => addValue(path)}
-						disabled={!(session.pending[path] ?? '').trim()}
+						onclick={() => decisions.addValue(path)}
+						disabled={!(decisions.pending[path] ?? '').trim()}
 					>
 						{m.add()}
 					</Button>
@@ -434,7 +425,7 @@
 								loading={terms.busy}
 								disabled={offered.length === 0}
 								onclick={async () => {
-									await saveValuesToTerms(offered);
+									await decisions.saveValuesToTerms(offered);
 									terms.dismissOffer();
 									unticked = new Set();
 								}}
@@ -494,13 +485,13 @@
 											size="sm"
 											icon="x"
 											label={m.dropAdded({ value: item.value })}
-											onclick={() => dropValue(path, item.value)}
+											onclick={() => decisions.dropValue(path, item.value)}
 										/>
 									</div>
-									{#if session.mode !== 'text' && session.files.length > 1 && valueSpread(item.value) < session.files.length}
+									{#if session.mode !== 'text' && session.files.length > 1 && decisions.valueSpread(item.value) < session.files.length}
 										<Button
 											variant="link"
-											onclick={() => addValueElsewhere(path, item.value)}
+											onclick={() => decisions.addValueElsewhere(path, item.value)}
 										>
 											{m.addedElsewhere()}
 										</Button>
@@ -510,7 +501,7 @@
 						</ul>
 					</section>
 
-					{#if session.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => valueSpread(item.value) >= 2))}
+					{#if session.mode !== 'text' && !(terms.offer && terms.unlocked) && (typed.length >= 5 || typed.some((item) => decisions.valueSpread(item.value) >= 2))}
 						<!-- A list typed again for every document is a register. The
 						     encrypted term list is where a register belongs. -->
 						<div class="invite">
@@ -519,7 +510,7 @@
 								<Button
 									size="sm"
 									loading={terms.busy}
-									onclick={() => saveValuesToTerms(typed)}
+									onclick={() => decisions.saveValuesToTerms(typed)}
 								>
 									{m.termsInviteSave({ count: typed.length })}
 								</Button>
@@ -554,10 +545,10 @@
 						</div>
 					{/if}
 				{/if}
-				{#if (session.keptSpans[path] ?? []).length > 0}
+				{#if (decisions.keptSpans[path] ?? []).length > 0}
 					<p class="hint">
-						{m.keptOnPurpose({ count: (session.keptSpans[path] ?? []).length })}
-						<Button variant="link" onclick={() => clearSpans(path)}>{m.undoAll()}</Button>
+						{m.keptOnPurpose({ count: (decisions.keptSpans[path] ?? []).length })}
+						<Button variant="link" onclick={() => decisions.clearSpans(path)}>{m.undoAll()}</Button>
 					</p>
 				{/if}
 				{#if session.mode !== 'text' && terms.path}

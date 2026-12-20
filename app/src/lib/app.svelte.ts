@@ -1,14 +1,10 @@
 import {
 	type Capabilities,
-	type Finding,
 	type Inspection,
-	type KeptSpan,
-	type RemovedSpan,
 	type RenderedPage,
 	renderPage,
 	type Progress,
 	type Stage,
-	type RemovedValue,
 	type ScrubOptions,
 	type ScrubResult,
 	type Term,
@@ -29,15 +25,15 @@ import { basename } from './format';
 import { i18n } from './i18n/index.svelte';
 import { resetReview } from './review.svelte';
 import { placeholdersByFinding } from './placeholders';
-import { keptSpanFor, removedSpanFor, type Mode, type Step } from './steps';
+import type { Mode, Step } from './steps';
 import { checkModel, detectorSpec, onDownload, setupSeen } from './model.svelte';
 import { offerSetup } from './setup';
 import { platform } from './platform';
-import * as storage from './storage';
 import { terms } from './vm/terms.svelte';
 import { restore } from './vm/restore.svelte';
 import { text } from './vm/text.svelte';
 import { machine } from './vm/machine.svelte';
+import { decisions, type DecisionsSnapshot } from './vm/decisions.svelte';
 
 /**
  * The window's session: what the engine said, what the user picked, and the
@@ -111,32 +107,6 @@ export const session = $state({
 	outputDir: null as string | null,
 	problem: null as string | null,
 
-	/** Entity types the user has chosen to leave alone, everywhere. */
-	kept: new Set<string>(),
-	/**
-	 * Single occurrences the user has excused, per file. A different control from
-	 * `kept` above and deliberately so: that one says "no location in this
-	 * document is confidential", this one says "not *this* one". The same city is
-	 * confidential in a party's address and not in a jurisdiction clause, which is
-	 * a judgement only the person reading the preview can make.
-	 */
-	keptSpans: {} as Record<string, KeptSpan[]>,
-	/**
-	 * Single listed occurrences the user wants gone, per file - a flagged job
-	 * title, a type left alone. `keptSpans` the other way round, and a span for
-	 * the same reason: "remove this one" is not "remove every one".
-	 */
-	removedSpans: {} as Record<string, RemovedSpan[]>,
-	/** Values the user says to remove that no detector found, per file. */
-	extraValues: {} as Record<string, RemovedValue[]>,
-	/**
-	 * Where a typed value goes while a term list is in use: this document, or
-	 * the list. Remembered, because a person who keeps a register tends to keep
-	 * adding to it, and one who does not tends not to.
-	 */
-	addScope: 'document' as 'document' | 'list',
-	/** What is typed in the "also remove" box, per file, before it is added. */
-	pending: {} as Record<string, string>,
 	/**
 	 * Countries switched *off*. Empty means every supported one, which is why
 	 * this is a set of exclusions rather than inclusions: nothing selected has to
@@ -193,20 +163,6 @@ export function totalFindings(): number {
 		(sum, path) => sum + (session.inspections[path]?.findings.length ?? 0),
 		0
 	);
-}
-
-/** A finding the user put there, rather than one a detector nominated. */
-export function isMine(finding: Finding): boolean {
-	return finding.detector === 'human';
-}
-
-/**
- * A finding the term list put there. Layer `H` like the user's own - both are
- * instructions - but told apart by the engine's detector name, which is its
- * answer to "who claimed this" and not a rule about its naming.
- */
-export function isFromTerms(finding: Finding): boolean {
-	return finding.detector === 'terms';
 }
 
 /** Counts per entity type, which is what a preview is actually for. */
@@ -419,14 +375,7 @@ export function removeFile(path: string): void {
 	// findings, since it contains whatever no layer detected. The window dropping
 	// its copy while the sidecar keeps one is half a tidy-up.
 	forgetExtractions([path]);
-	// The decisions went with the file. Keeping them would apply a span from a
-	// document nobody is looking at to whatever is opened next.
-	const { [path]: _keptSpans, ...spans } = session.keptSpans;
-	const { [path]: _values, ...values } = session.extraValues;
-	const { [path]: _removed, ...removed } = session.removedSpans;
-	session.keptSpans = spans;
-	session.extraValues = values;
-	session.removedSpans = removed;
+	decisions.forget(path);
 	if (session.activePath === path) select(session.files[0] ?? null);
 	if (!session.files.length) session.step = 'file';
 }
@@ -453,9 +402,6 @@ export function clearFiles(): void {
 		files: session.files,
 		inspections: session.inspections,
 		placeholders: session.placeholders,
-		keptSpans: session.keptSpans,
-		removedSpans: session.removedSpans,
-		extraValues: session.extraValues,
 		results: session.results,
 		outputDir: session.outputDir,
 		keyFiles: session.keyFiles,
@@ -464,10 +410,9 @@ export function clearFiles(): void {
 	};
 	session.files = [];
 	session.inspections = {};
+	const decided = decisions.snapshot();
 	session.placeholders = {};
-	session.keptSpans = {};
-	session.removedSpans = {};
-	session.extraValues = {};
+	decisions.reset();
 	session.results = [];
 	session.outputDir = null;
 	session.keyFiles = {};
@@ -479,6 +424,7 @@ export function clearFiles(): void {
 		count: snapshot.files.length,
 		restore: () => {
 			Object.assign(session, snapshot);
+			decisions.restore(decided);
 			session.undo = null;
 			clearTimeout(undoTimer);
 		},
@@ -536,26 +482,15 @@ export function setMode(mode: Mode): void {
  * clearing is what keeps a batch the person loaded from vanishing because they
  * pasted a paragraph in between. Module state, not `session`: nothing renders it.
  */
-type Stash = Pick<
-	typeof session,
-	| 'files'
-	| 'inspections'
-	| 'keptSpans'
-	| 'removedSpans'
-	| 'extraValues'
-	| 'pending'
-	| 'activePath'
-	| 'results'
->;
+type Stash = Pick<typeof session, 'files' | 'inspections' | 'activePath' | 'results'> & {
+	decided: DecisionsSnapshot;
+};
 let stashed: Stash | null = null;
 
 function clearReview(): void {
 	session.files = [];
 	session.inspections = {};
-	session.keptSpans = {};
-	session.removedSpans = {};
-	session.extraValues = {};
-	session.pending = {};
+	decisions.clear();
 	session.results = [];
 	select(null);
 }
@@ -564,10 +499,7 @@ function stashFiles(): void {
 	stashed = {
 		files: session.files,
 		inspections: session.inspections,
-		keptSpans: session.keptSpans,
-		removedSpans: session.removedSpans,
-		extraValues: session.extraValues,
-		pending: session.pending,
+		decided: decisions.snapshot(),
 		activePath: session.activePath,
 		results: session.results
 	};
@@ -577,8 +509,9 @@ function stashFiles(): void {
 function unstashFiles(): void {
 	clearReview();
 	if (!stashed) return;
-	const { activePath, ...rest } = stashed;
+	const { activePath, decided, ...rest } = stashed;
 	Object.assign(session, rest);
+	decisions.restore(decided);
 	select(activePath);
 	stashed = null;
 }
@@ -696,10 +629,7 @@ export async function loadInspection(path: string): Promise<void> {
  */
 function inspectionOptions(path: string): ScrubOptions {
 	return {
-		keep: [...session.kept],
-		keepSpans: session.keptSpans[path] ?? [],
-		removeSpans: session.removedSpans[path] ?? [],
-		remove: session.extraValues[path] ?? [],
+		...decisions.optionsFor(path),
 		minConfidence: session.minConfidence,
 		countries: activeCountries(),
 		// Checksums only while the model is missing; see `detectorSpec`.
@@ -764,232 +694,6 @@ export async function reinspectAll(): Promise<void> {
 	for (const path of session.files) await loadInspection(path);
 }
 
-/**
- * Excuse or re-include one occurrence.
- *
- * The span carries the text it covered, which is what lets the engine refuse
- * the decision if the file changes underneath it: the offsets would then point
- * at something the user never saw, and honouring them would keep whatever moved
- * into that range.
- */
-export function toggleSpan(path: string, finding: Finding): void {
-	const current = session.keptSpans[path] ?? [];
-	const already = current.some((span) => span.start === finding.start && span.end === finding.end);
-	session.keptSpans = {
-		...session.keptSpans,
-		[path]: already
-			? current.filter((span) => !(span.start === finding.start && span.end === finding.end))
-			: [...current, keptSpanFor(path, finding)]
-	};
-	void loadInspection(path);
-}
-
-/** Whether this finding is there because the user removed that one occurrence. */
-export function isRemovedSpan(path: string, finding: Finding): boolean {
-	return (session.removedSpans[path] ?? []).some(
-		(span) => span.start === finding.start && span.end === finding.end
-	);
-}
-
-/**
- * Whether the engine's answer for this finding leaves it in the document.
- *
- * Read from `finding.action`, the policy's own verdict, so the window decides
- * nothing: it only offers the control that changes that verdict. A flagged
- * value gets "remove", a removed one gets "keep".
- */
-export function isLeftInPlace(finding: Finding): boolean {
-	return finding.action !== 'redact' && finding.action !== 'surrogate';
-}
-
-/**
- * Remove one listed occurrence, or stop removing it.
- *
- * Offsets from `inspection.findings`, through `removedSpanFor`, for the reason
- * `keptSpanFor` gives. The engine grants stage 6 an allowance for the listed
- * siblings left in place, so removing one of three does not fail the scrub.
- */
-export function toggleRemoveSpan(path: string, finding: Finding): void {
-	const current = session.removedSpans[path] ?? [];
-	session.removedSpans = {
-		...session.removedSpans,
-		[path]: isRemovedSpan(path, finding)
-			? current.filter((span) => !(span.start === finding.start && span.end === finding.end))
-			: [...current, removedSpanFor(path, finding)]
-	};
-	void loadInspection(path);
-}
-
-/**
- * Remove every occurrence of a listed value, under the type it was listed as.
- * The same list the "also remove" box and a survivor's button feed.
- */
-export function removeEverywhere(path: string, finding: Finding): void {
-	removeSurvivor(path, finding.text, finding.entity);
-}
-
-/**
- * Undo whatever made this a finding of the user's: one occurrence or a value.
- * A span removal is checked first, because a value removal of the same text
- * would otherwise be dropped while the span went on removing it.
- */
-export function stopRemoving(path: string, finding: Finding): void {
-	if (isRemovedSpan(path, finding)) toggleRemoveSpan(path, finding);
-	else dropValue(path, finding.text);
-}
-
-/**
- * The one decision a keypress makes on the selected finding.
- *
- * Mirrors the panel's primary button: undo a removal of the user's, remove a
- * value left in place, keep one that is being removed. Typed text in the "also
- * remove" box is added when the selection is the user's own, as before.
- */
-export function toggleDecision(path: string, finding: Finding): void {
-	if (isRemovedSpan(path, finding)) toggleRemoveSpan(path, finding);
-	else if (isMine(finding)) addValue(path);
-	else if (isLeftInPlace(finding)) toggleRemoveSpan(path, finding);
-	else toggleSpan(path, finding);
-}
-
-export function clearSpans(path: string): void {
-	session.keptSpans = { ...session.keptSpans, [path]: [] };
-	void loadInspection(path);
-}
-
-export function addValue(path: string): void {
-	const value = (session.pending[path] ?? '').trim();
-	if (!value) return;
-	if (session.addScope === 'list' && terms.inUse) {
-		session.pending = { ...session.pending, [path]: '' };
-		void terms.addValues([{ value, entity: 'OTHER' }]);
-		return;
-	}
-	const current = session.extraValues[path] ?? [];
-	if (!current.some((item) => item.value === value)) {
-		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
-	}
-	session.pending = { ...session.pending, [path]: '' };
-	void loadInspection(path);
-}
-
-/**
- * The term list's own add field, in the review's sidebar: to the list, or to
- * this document only, as the remembered switch says. The type chosen goes with
- * it either way, so a value kept to one document gets its placeholder too.
- */
-export async function addFromSidebar(path: string): Promise<void> {
-	const value = terms.newValue.trim();
-	if (!value) return;
-	if (session.addScope === 'list' && terms.unlocked) {
-		await terms.add();
-		return;
-	}
-	const current = session.extraValues[path] ?? [];
-	if (!current.some((item) => item.value === value)) {
-		const entity = terms.newEntity;
-		session.extraValues = {
-			...session.extraValues,
-			[path]: [...current, { value, path, entity }]
-		};
-	}
-	terms.setNewValue('');
-	void loadInspection(path);
-}
-
-/**
- * A value selected in the preview, removed from this document only. The same
- * path a typed value takes, so it is listed under "removed by you" with its
- * count and can be taken back with its x.
- */
-export function removeSelected(path: string, value: string): void {
-	const current = session.extraValues[path] ?? [];
-	if (!current.some((item) => item.value === value)) {
-		session.extraValues = { ...session.extraValues, [path]: [...current, { value, path }] };
-	}
-	void loadInspection(path);
-}
-
-/**
- * A value selected in the preview, sent where the sidebar's switch says: the
- * term list when it is unlocked and "always" is chosen, this document
- * otherwise - the same place the add field would send it.
- */
-export async function addSelected(path: string, value: string): Promise<void> {
-	if (session.addScope === 'list' && terms.unlocked && session.mode !== 'text') {
-		await addSelectedToTerms(value);
-	} else {
-		removeSelected(path, value);
-	}
-}
-
-/** A value selected in the preview, saved to the unlocked term list. */
-export async function addSelectedToTerms(value: string): Promise<void> {
-	if (!terms.unlocked) return;
-	await terms.addValues([{ value, entity: 'OTHER' }]);
-}
-
-/** The same typed value, added to every other open document that lacks it. */
-export function addValueElsewhere(path: string, value: string): void {
-	const others = session.files.filter(
-		(other) => other !== path && !(session.extraValues[other] ?? []).some((v) => v.value === value)
-	);
-	if (!others.length) return;
-	const next = { ...session.extraValues };
-	for (const other of others) next[other] = [...(next[other] ?? []), { value, path: other }];
-	session.extraValues = next;
-	for (const other of others) void loadInspection(other);
-}
-
-/** How many open documents a typed value was added to. */
-export function valueSpread(value: string): number {
-	return Object.values(session.extraValues).filter((values) =>
-		values.some((item) => item.value === value)
-	).length;
-}
-
-/**
- * Put typed values into the open term list, so the next document has them too.
- * Needs the list unlocked: the passphrase is what saves it.
- */
-export async function saveValuesToTerms(values: RemovedValue[]): Promise<void> {
-	if (!terms.unlocked || !values.length) return;
-	await terms.addValues(values.map((item) => ({ value: item.value, entity: item.entity ?? 'OTHER' })));
-	if (terms.problem || !terms.inUse) return;
-	// Moved, not copied: the list removes them now, and a typed copy beside it
-	// read "already inside a longer value", which was false. Only while the list
-	// is in use - otherwise dropping them would stop them being removed at all.
-	const saved = new Set(values.map((item) => item.value));
-	const next: Record<string, RemovedValue[]> = {};
-	for (const [file, items] of Object.entries(session.extraValues)) {
-		next[file] = items.filter((item) => !saved.has(item.value));
-	}
-	session.extraValues = next;
-	await reinspectAll();
-}
-
-const SCOPE_KEY = 'freedocs.add-scope';
-
-export function setAddScope(scope: 'document' | 'list'): void {
-	session.addScope = scope;
-	if (storage.available()) storage.write(SCOPE_KEY, scope);
-}
-
-export function dropValue(path: string, value: string): void {
-	session.extraValues = {
-		...session.extraValues,
-		[path]: (session.extraValues[path] ?? []).filter((item) => item.value !== value)
-	};
-	void loadInspection(path);
-}
-
-export function toggleKeep(name: string): void {
-	const next = new Set(session.kept);
-	if (next.has(name)) next.delete(name);
-	else next.add(name);
-	session.kept = next;
-	void reinspectAll();
-}
 
 /** The threshold changed: re-inspect, and re-ask what it silenced. */
 export function applyConfidence(): void {
@@ -1026,14 +730,8 @@ export function toggleCountry(code: string): void {
  */
 function scrubOptions(paths: string[], allowLeaks = false): ScrubOptions {
 	return {
-		keep: [...session.kept],
 		// Every file's decisions in one request, each carrying its own path.
-		// The engine scopes them per document, because a span is an offset
-		// into one extraction and would be stale anywhere else — see
-		// Override.for_path.
-		keepSpans: paths.flatMap((path) => session.keptSpans[path] ?? []),
-		removeSpans: paths.flatMap((path) => session.removedSpans[path] ?? []),
-		remove: paths.flatMap((path) => session.extraValues[path] ?? []),
+		...decisions.optionsForAll(paths),
 		minConfidence: session.minConfidence,
 		countries: activeCountries(),
 		detectors: detectorSpec(),
@@ -1049,23 +747,6 @@ function scrubOptions(paths: string[], allowLeaks = false): ScrubOptions {
 	};
 }
 
-/**
- * Add a value verification found still in the output to this file's removals.
- *
- * The same list the "also remove" box feeds, so it reaches the engine as a
- * caller-named removal and is re-inspected at once: the preview the user goes
- * back to must already show what the next scrub will do.
- */
-export function removeSurvivor(path: string, value: string, entity: string): void {
-	const current = session.extraValues[path] ?? [];
-	if (current.some((item) => item.value === value)) return;
-	session.extraValues = { ...session.extraValues, [path]: [...current, { value, entity, path }] };
-	void loadInspection(path);
-}
-
-export function survivorQueued(path: string, value: string): boolean {
-	return (session.extraValues[path] ?? []).some((item) => item.value === value);
-}
 
 /**
  * Why "write this file anyway" cannot run, or null. The key-file passphrase is
@@ -1102,11 +783,7 @@ export async function removeSurvivorsAndRerun(
 	items: { value: string; entity: string }[]
 ): Promise<void> {
 	if (!session.outputDir || writeAnywayBlocker()) return;
-	const current = session.extraValues[path] ?? [];
-	const added = items
-		.filter((item) => !current.some((existing) => existing.value === item.value))
-		.map((item) => ({ value: item.value, entity: item.entity, path }));
-	session.extraValues = { ...session.extraValues, [path]: [...current, ...added] };
+	decisions.queueSurvivors(path, items);
 	// The preview has to agree with the run, so the review shows the new values
 	// if the person goes back to it.
 	await loadInspection(path);
@@ -1188,7 +865,7 @@ export async function runScrub(): Promise<void> {
  * view model's (`vm/terms.svelte.ts`), which validates nothing here either.
  */
 function applyRememberedTerms(): void {
-	if (storage.available() && storage.read(SCOPE_KEY) === 'list') session.addScope = 'list';
+	decisions.remember();
 	terms.remember();
 }
 
@@ -1208,7 +885,7 @@ terms.attach({
 	passphraseMinimum,
 	hasDocuments: () => session.files.length > 0,
 	reinspectAll,
-	sendValuesToList: () => setAddScope('list'),
+	sendValuesToList: () => decisions.setAddScope('list'),
 	describe
 });
 
@@ -1234,9 +911,7 @@ restore.attach({
 text.attach({
 	maxCharacters: () => machine.caps?.text_max_characters,
 	startReview: async () => {
-		session.keptSpans = {};
-		session.removedSpans = {};
-		session.extraValues = {};
+		decisions.reset();
 		session.files = [PASTED];
 		select(PASTED);
 		session.step = 'review';
@@ -1245,10 +920,7 @@ text.attach({
 	// Built here rather than with scrubOptions(): that one adds the scrub's key
 	// file from `keyWanted`, and a text decides its key file from its own choice.
 	options: () => ({
-		keep: [...session.kept],
-		keepSpans: session.keptSpans[PASTED] ?? [],
-		removeSpans: session.removedSpans[PASTED] ?? [],
-		remove: session.extraValues[PASTED] ?? [],
+		...decisions.optionsFor(PASTED),
 		minConfidence: session.minConfidence,
 		countries: activeCountries(),
 		detectors: detectorSpec(),
@@ -1293,4 +965,11 @@ machine.attach({
 			session.problemCode = null;
 		}
 	}
+});
+
+decisions.attach({
+	reload: loadInspection,
+	reinspectAll,
+	files: () => session.files,
+	mode: () => session.mode
 });

@@ -3,7 +3,8 @@
 	import type { Block } from '$lib/highlight';
 	import { stepWithin, tidy } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
-	import { isMine, session, toggleDecision } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
+	import { isMine } from '$lib/findings';
 	import SelectionMenu from '$lib/components/SelectionMenu.svelte';
 	import { folding, review, segmentsOf, viewFor, visibleFindings } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -140,7 +141,7 @@
 
 	function keptSpan(index: number): boolean {
 		const finding = inspection.findings[index];
-		return (session.keptSpans[path] ?? []).some(
+		return (decisions.keptSpans[path] ?? []).some(
 			(span) => span.start === finding.start && span.end === finding.end
 		);
 	}
@@ -155,7 +156,7 @@
 	 */
 	function toggleSelected() {
 		if (review.selected === null) return;
-		toggleDecision(path, inspection.findings[review.selected]);
+		decisions.toggleDecision(path, inspection.findings[review.selected]);
 	}
 
 	function onKeydown(event: KeyboardEvent) {

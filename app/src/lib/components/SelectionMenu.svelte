@@ -10,7 +10,7 @@
 	 * webview's own menu is left alone. Nothing here judges the value: the
 	 * engine matches it and says what it found.
 	 */
-	import { addSelected } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import type { Inspection } from '$lib/engine';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { alreadyRemoved, selectedValue } from '$lib/selection';
@@ -63,7 +63,7 @@
 				onselect: () => {
 					const value = chosen;
 					window.getSelection()?.removeAllRanges();
-					void addSelected(path, value);
+					void decisions.addSelected(path, value);
 				}
 			}
 		]}

@@ -7,9 +7,9 @@
 		refreshModels,
 		session,
 		setPlaceholderLanguage,
-		toggleCountry,
-		toggleKeep
+		toggleCountry
 	} from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { countryName, decimal, languageName } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -152,11 +152,11 @@
 			<div class="chips" role="group" aria-labelledby="adv-keep">
 				{#each machine.entityList as entity (entity.name)}
 					<Chip
-						pressed={session.kept.has(entity.name)}
+						pressed={decisions.kept.has(entity.name)}
 						label={entityLabel(entity.name)}
 						category={categoryOf(entity.name)}
 						hint={entity.report_only ? m.flagOnlyHint() : undefined}
-						onchange={() => toggleKeep(entity.name)}
+						onchange={() => decisions.toggleKeep(entity.name)}
 					>
 						{entityLabel(entity.name)}{entity.report_only ? ` (${m.flagOnly()})` : ''}
 					</Chip>

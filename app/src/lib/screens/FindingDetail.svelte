@@ -1,16 +1,7 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
-	import {
-		isFromTerms,
-		isLeftInPlace,
-		isMine,
-		removeEverywhere,
-		session,
-		stopRemoving,
-		toggleKeep,
-		toggleRemoveSpan,
-		toggleSpan
-	} from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
+	import { isFromTerms, isLeftInPlace, isMine } from '$lib/findings';
 	import { review } from '$lib/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { countryName, decimal } from '$lib/format';
@@ -33,7 +24,7 @@
 
 	const kept = $derived.by(() => {
 		if (!finding) return false;
-		return (session.keptSpans[path] ?? []).some(
+		return (decisions.keptSpans[path] ?? []).some(
 			(span) => span.start === finding.start && span.end === finding.end
 		);
 	});
@@ -121,21 +112,21 @@
 		-->
 		<div class="actions">
 			{#if isMine(finding)}
-				<Button variant="secondary" onclick={() => stopRemoving(path, finding)}>
+				<Button variant="secondary" onclick={() => decisions.stopRemoving(path, finding)}>
 					{m.stopRemoving({ value: finding.text })}
 				</Button>
 			{:else if isLeftInPlace(finding)}
-				<Button variant="secondary" onclick={() => toggleRemoveSpan(path, finding)}>
+				<Button variant="secondary" onclick={() => decisions.toggleRemoveSpan(path, finding)}>
 					{m.removeThisOccurrence()}
 				</Button>
-				<Button variant="link" onclick={() => removeEverywhere(path, finding)}>
+				<Button variant="link" onclick={() => decisions.removeEverywhere(path, finding)}>
 					{m.removeEverywhere()}
 				</Button>
 			{:else}
-				<Button variant="secondary" onclick={() => toggleSpan(path, finding)}>
+				<Button variant="secondary" onclick={() => decisions.toggleSpan(path, finding)}>
 					{kept ? m.stopKeeping() : m.keepThisOccurrence()}
 				</Button>
-				<Button variant="link" onclick={() => toggleKeep(finding.entity)}>
+				<Button variant="link" onclick={() => decisions.toggleKeep(finding.entity)}>
 					{m.keepEveryOne({ entity: entityLabel })}
 				</Button>
 			{/if}

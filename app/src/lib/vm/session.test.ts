@@ -38,6 +38,7 @@ const { terms } = await import('./terms.svelte');
 const { restore } = await import('./restore.svelte');
 const { text } = await import('./text.svelte');
 const { machine } = await import('./machine.svelte');
+const { decisions } = await import('./decisions.svelte');
 const { session } = app;
 
 const LIST = '/firm/firm.fdterms';
@@ -178,17 +179,17 @@ describe('a new term list', () => {
 
 		expect(fakes.engine.sent('terms_create')).toEqual([{ path: LIST, passphrase: SECRET }]);
 		expect(terms.confirm).toBe('');
-		expect(session.addScope).toBe('list');
+		expect(decisions.addScope).toBe('list');
 	});
 });
 
 describe("the review's invite", () => {
 	it('sends typed values to the list once one is opened from it', async () => {
-		app.setAddScope('document');
+		decisions.setAddScope('document');
 		terms.offerValues('/docs/offer.docx', [{ value: 'Acme SA', path: '/docs/offer.docx' }]);
 		await unlocked();
 
-		expect(session.addScope).toBe('list');
+		expect(decisions.addScope).toBe('list');
 		expect(terms.offer?.values.map((item) => item.value)).toEqual(['Acme SA']);
 		terms.dismissOffer();
 		expect(terms.offer).toBeNull();
@@ -202,8 +203,8 @@ describe('text mode', () => {
 	beforeEach(() => {
 		app.setMode('text');
 		text.setPasted('Mario Rossi');
-		session.keptSpans = { [PASTED]: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }] };
-		session.extraValues = { [PASTED]: [{ value: 'Rossi', path: PASTED }] };
+		decisions.keptSpans = { [PASTED]: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }] };
+		decisions.extraValues = { [PASTED]: [{ value: 'Rossi', path: PASTED }] };
 		session.minConfidence = 0.5;
 		session.reviewModel = '';
 	});
@@ -319,22 +320,38 @@ describe('decisions about one occurrence', () => {
 	beforeEach(() => {
 		app.setMode('scrub');
 		session.files = [DOC];
-		session.keptSpans = {};
-		session.removedSpans = {};
-		session.extraValues = {};
+		decisions.keptSpans = {};
+		decisions.removedSpans = {};
+		decisions.extraValues = {};
 		fakes.engine.answer('inspect', { findings: [finding], text: '\u{1F600} Mario Rossi' });
 	});
 
 	it('keeps an occurrence by the engine offsets, past an emoji', async () => {
 		await app.loadInspection(DOC);
 		const shown = session.inspections[DOC].findings[0];
-		app.toggleDecision(DOC, shown);
+		decisions.toggleDecision(DOC, shown);
 		await vi.waitFor(() => expect(fakes.engine.sent('inspect')).toHaveLength(2));
 
 		expect(fakes.engine.sent('inspect')[1]).toMatchObject({
 			path: DOC,
 			keep_spans: [{ start: 2, end: 13, text: 'Mario Rossi', path: DOC }]
 		});
+	});
+
+	it('puts the decisions back with the documents on Undo, and drops them with one file', async () => {
+		await app.loadInspection(DOC);
+		decisions.toggleSpan(DOC, session.inspections[DOC].findings[0]);
+		decisions.removeSurvivor(DOC, 'Rossi', 'PERSON');
+		app.clearFiles();
+		expect(decisions.keptSpans).toEqual({});
+
+		session.undo?.restore();
+		expect(decisions.keptSpans[DOC]).toHaveLength(1);
+		expect(decisions.extraValues[DOC]).toEqual([{ value: 'Rossi', entity: 'PERSON', path: DOC }]);
+
+		app.removeFile(DOC);
+		expect(decisions.keptSpans).toEqual({});
+		expect(decisions.extraValues).toEqual({});
 	});
 
 	it('asks for the text the review renders, and nothing more than that file', async () => {

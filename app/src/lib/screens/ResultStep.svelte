@@ -3,14 +3,13 @@
 	import {
 		clearFiles,
 		goTo,
-		removeSurvivor,
 		removeSurvivorsAndRerun,
 		session,
-		survivorQueued,
 		writeAnyway,
 		writeAnywayBlocker,
 		openFolder
 	} from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { LEAK_DETECTED, type ScrubResult } from '$lib/engine';
 	import { survivors, writtenWithLeaks } from '$lib/leaks';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -72,12 +71,12 @@
 				{/if}
 				<span class="mono">×{item.occurrences}</span>
 				{#if actions && item.value}
-					{#if survivorQueued(result.path, item.value)}
+					{#if decisions.survivorQueued(result.path, item.value)}
 						<Badge tone="accent">{m.removeEverywhereAdded()}</Badge>
 					{:else}
 						<Button
 							variant="link"
-							onclick={() => removeSurvivor(result.path, item.value!, item.entity)}
+							onclick={() => decisions.removeSurvivor(result.path, item.value!, item.entity)}
 						>
 							{m.removeEverywhere()}
 						</Button>

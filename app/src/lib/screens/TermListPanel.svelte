@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { machine } from '$lib/vm/machine.svelte';
-	import { addFromSidebar, passphraseMinimum, session, setAddScope } from '$lib/app.svelte';
+	import { passphraseMinimum } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { terms } from '$lib/vm/terms.svelte';
 	import { basename } from '$lib/format';
 	import type { TermFound } from '$lib/engine';
@@ -50,7 +51,7 @@
 		{ value: 'list' as const, label: m.addScopeList() }
 	]);
 	function add(): void {
-		if (compact && path) void addFromSidebar(path);
+		if (compact && path) void decisions.addFromSidebar(path);
 		else void terms.add();
 	}
 	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
@@ -186,14 +187,14 @@
 
 		{#if compact && path}
 			<!-- The sidebar's only add field once a list is open: where the value
-			     goes is the remembered switch, see `session.addScope`. -->
+			     goes is the remembered switch, see `decisions.addScope`. -->
 			<SegmentedControl
 				size="sm"
 				fill
 				label={m.addScopeLabel()}
 				options={scopes}
-				value={session.addScope}
-				onchange={setAddScope}
+				value={decisions.addScope}
+				onchange={(scope) => decisions.setAddScope(scope)}
 			/>
 		{/if}
 		<div class="add" id={compact ? 'term-add' : undefined}>
