@@ -1,15 +1,8 @@
 <script lang="ts">
 	import type { Inspection } from '$lib/engine';
-	import {
-		isFromTerms,
-		isLeftInPlace,
-		isMine,
-		session,
-		stopRemoving,
-		toggleRemoveSpan,
-		toggleSpan
-	} from '$lib/app.svelte';
-	import { review, visibleFindings } from '$lib/review.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
+	import { isFromTerms, isLeftInPlace, isMine } from '$lib/findings';
+	import { review, visibleFindings } from '$lib/vm/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -28,7 +21,7 @@
 
 	function kept(index: number): boolean {
 		const finding = inspection.findings[index];
-		return (session.keptSpans[path] ?? []).some(
+		return (decisions.keptSpans[path] ?? []).some(
 			(span) => span.start === finding.start && span.end === finding.end
 		);
 	}
@@ -76,7 +69,7 @@
 							<Button
 								variant="link"
 								label={m.stopRemoving({ value: finding.text })}
-								onclick={() => stopRemoving(path, finding)}
+								onclick={() => decisions.stopRemoving(path, finding)}
 							>
 								{m.stopRemovingShort()}
 							</Button>
@@ -84,7 +77,7 @@
 							<Button
 								variant="link"
 								label={m.removeThisOneFor({ value: finding.text })}
-								onclick={() => toggleRemoveSpan(path, finding)}
+								onclick={() => decisions.toggleRemoveSpan(path, finding)}
 							>
 								{m.removeThisOne()}
 							</Button>
@@ -93,7 +86,7 @@
 								variant="link"
 								label={m.keepThisOneFor({ value: finding.text })}
 								title={m.keepThisOneWhy()}
-								onclick={() => toggleSpan(path, finding)}
+								onclick={() => decisions.toggleSpan(path, finding)}
 							>
 								{kept(index) ? m.stopKeeping() : m.keepThisOne()}
 							</Button>

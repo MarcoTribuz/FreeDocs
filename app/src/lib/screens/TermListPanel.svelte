@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { addFromSidebar, passphraseMinimum, session, setAddScope } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { terms } from '$lib/vm/terms.svelte';
 	import { basename } from '$lib/format';
 	import type { TermFound } from '$lib/engine';
@@ -49,7 +50,7 @@
 		{ value: 'list' as const, label: m.addScopeList() }
 	]);
 	function add(): void {
-		if (compact && path) void addFromSidebar(path);
+		if (compact && path) void decisions.addFromSidebar(path);
 		else void terms.add();
 	}
 	const foundBy = $derived(new Map(found.map((term) => [term.value, term])));
@@ -59,7 +60,7 @@
 	const blocker = $derived(terms.blocker);
 	const passphraseError = $derived(
 		terms.passphrase && blocker === 'passphrase'
-			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
+			? m.termsNeedsPassphrase({ min: machine.passphraseMinimum })
 			: terms.confirm && blocker === 'mismatch'
 				? m.termsMismatch()
 				: undefined
@@ -71,7 +72,7 @@
 	 * and wrong in a picker asking what a value is.
 	 */
 	const entityOptions = $derived(
-		session.entityList.map((entity) => ({
+		machine.entityList.map((entity) => ({
 			value: entity.name,
 			label:
 				entity.name === 'OTHER'
@@ -83,7 +84,7 @@
 	const rekey = $derived(terms.rekeyBlocker);
 	const rekeyError = $derived(
 		terms.next && rekey === 'passphrase'
-			? m.termsNeedsPassphrase({ min: passphraseMinimum() })
+			? m.termsNeedsPassphrase({ min: machine.passphraseMinimum })
 			: terms.nextConfirm && rekey === 'mismatch'
 				? m.termsMismatch()
 				: undefined
@@ -110,8 +111,8 @@
 		<!-- Disabled rather than offered and refused. The engine's sentence says
 		     which half is missing, so it is quoted. -->
 		<p class="error">{m.termsUnavailable()}</p>
-		{#if session.caps?.terms_unavailable_reason}
-			<p class="hint" lang="en">{session.caps.terms_unavailable_reason}</p>
+		{#if machine.caps?.terms_unavailable_reason}
+			<p class="hint" lang="en">{machine.caps.terms_unavailable_reason}</p>
 		{/if}
 	{:else if !terms.unlocked}
 		<div class="row">
@@ -185,21 +186,21 @@
 
 		{#if compact && path}
 			<!-- The sidebar's only add field once a list is open: where the value
-			     goes is the remembered switch, see `session.addScope`. -->
+			     goes is the remembered switch, see `decisions.addScope`. -->
 			<SegmentedControl
 				size="sm"
 				fill
 				label={m.addScopeLabel()}
 				options={scopes}
-				value={session.addScope}
-				onchange={setAddScope}
+				value={decisions.addScope}
+				onchange={(scope) => decisions.setAddScope(scope)}
 			/>
 		{/if}
 		<div class="add" id={compact ? 'term-add' : undefined}>
 			<TextField
 				label={compact ? m.addValueLabel() : m.termsNewValue()}
 				bind:value={() => terms.newValue, (value) => terms.setNewValue(value)}
-				maxlength={session.caps?.term_max_characters}
+				maxlength={machine.caps?.term_max_characters}
 				onEnter={add}
 			/>
 			<Select label={m.termsEntity()} bind:value={() => terms.newEntity, (value) => terms.setNewEntity(value)} options={entityOptions} />
@@ -207,7 +208,7 @@
 				variant="secondary"
 				icon="plus"
 				loading={terms.busy}
-				disabled={terms.newValue.trim().length < (session.caps?.term_min_characters ?? 1)}
+				disabled={terms.newValue.trim().length < (machine.caps?.term_min_characters ?? 1)}
 				onclick={add}
 			>
 				{m.termsAdd()}

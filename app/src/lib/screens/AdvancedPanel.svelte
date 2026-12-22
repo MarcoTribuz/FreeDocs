@@ -1,14 +1,7 @@
 <script lang="ts">
-	import {
-		applyConfidence,
-		forgetModels,
-		offeredModels,
-		refreshModels,
-		session,
-		setPlaceholderLanguage,
-		toggleCountry,
-		toggleKeep
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { options } from '$lib/vm/options.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { countryName, decimal, languageName } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -24,7 +17,7 @@
 	let open = $state(false);
 
 	const languageOptions = $derived(
-		(session.caps?.placeholder_languages ?? []).map((code) => ({
+		(machine.caps?.placeholder_languages ?? []).map((code) => ({
 			value: code,
 			label: languageName(code, i18n.locale)
 		}))
@@ -32,7 +25,7 @@
 
 	const modelOptions = $derived([
 		{ value: '', label: m.reviewNone() },
-		...offeredModels().map((model) => ({ value: model, label: model }))
+		...options.offeredModels.map((model) => ({ value: model, label: model }))
 	]);
 
 	function entityLabel(name: string): string {
@@ -48,11 +41,11 @@
 	 * nothing.
 	 */
 	const example = $derived(
-		session.entityList.find((entity) => entity.name === 'PERSON')?.placeholder ?? ''
+		machine.entityList.find((entity) => entity.name === 'PERSON')?.placeholder ?? ''
 	);
 
 	const detail = $derived(
-		new Map((session.coverage?.countries ?? []).map((country) => [country.code, country]))
+		new Map((machine.coverage?.countries ?? []).map((country) => [country.code, country]))
 	);
 
 	/**
@@ -63,7 +56,7 @@
 	 * slider with no way to see what it silenced is a mystery control.
 	 */
 	const silenced = $derived(
-		(session.coverage?.countries ?? []).reduce(
+		(machine.coverage?.countries ?? []).reduce(
 			(total, country) =>
 				total + country.rules.filter((rule) => rule.inert_without_context).length,
 			0
@@ -85,8 +78,8 @@
 		<section>
 			<Slider
 				label={m.minConfidence()}
-				bind:value={session.minConfidence}
-				onchange={applyConfidence}
+				bind:value={() => options.minConfidence, (value) => options.setMinConfidence(value)}
+				onchange={() => options.applyConfidence()}
 				format={(value) => decimal(value, i18n.locale)}
 				describe={(value) => `${decimal(value, i18n.locale)}, ${m.confidenceBand({ value })}`}
 			/>
@@ -98,8 +91,7 @@
 		<section>
 			<Select
 				label={m.placeholderLanguage()}
-				bind:value={session.placeholderLanguage}
-				onchange={(code) => void setPlaceholderLanguage(code)}
+				bind:value={() => options.placeholderLanguage, (code) => void options.setPlaceholderLanguage(code)}
 				options={languageOptions}
 				hint={m.placeholderLanguageHint()}
 			/>
@@ -119,7 +111,7 @@
 				aria-labelledby="adv-countries"
 				aria-describedby="adv-countries-hint"
 			>
-				{#each session.caps?.countries ?? [] as code (code)}
+				{#each machine.caps?.countries ?? [] as code (code)}
 					{@const known = detail.get(code)}
 					<!--
 						A country with no checksum-backed rule says so. The United States
@@ -128,10 +120,10 @@
 						security number had been confirmed by a check digit.
 					-->
 					<Chip
-						pressed={!session.dropped.has(code)}
+						pressed={!options.dropped.has(code)}
 						label={countryName(code, i18n.locale)}
 						hint={known?.detail ?? undefined}
-						onchange={() => toggleCountry(code)}
+						onchange={() => options.toggleCountry(code)}
 					>
 						{countryName(code, i18n.locale)}{known && !known.checksum_confirmed
 							? ` (${m.countryModelOnly()})`
@@ -139,23 +131,23 @@
 					</Chip>
 				{/each}
 			</div>
-			{#if session.coverage?.note}
+			{#if machine.coverage?.note}
 				<!-- Said while the choice is being made, not afterwards in a report the
 				     reader has already decided is clean. -->
-				<p class="warnline" lang="en">{session.coverage.note}</p>
+				<p class="warnline" lang="en">{machine.coverage.note}</p>
 			{/if}
 		</section>
 
 		<section class="wide">
 			<h3 id="adv-keep">{m.keepTitle()}</h3>
 			<div class="chips" role="group" aria-labelledby="adv-keep">
-				{#each session.entityList as entity (entity.name)}
+				{#each machine.entityList as entity (entity.name)}
 					<Chip
-						pressed={session.kept.has(entity.name)}
+						pressed={decisions.kept.has(entity.name)}
 						label={entityLabel(entity.name)}
 						category={categoryOf(entity.name)}
 						hint={entity.report_only ? m.flagOnlyHint() : undefined}
-						onchange={() => toggleKeep(entity.name)}
+						onchange={() => decisions.toggleKeep(entity.name)}
 					>
 						{entityLabel(entity.name)}{entity.report_only ? ` (${m.flagOnly()})` : ''}
 					</Chip>
@@ -172,29 +164,29 @@
 					mono
 					inline
 					spellcheck="false"
-					bind:value={session.reviewHost}
-					oninput={forgetModels}
+					bind:value={() => options.reviewHost, (value) => options.setReviewHost(value)}
+					oninput={() => options.forgetModels()}
 				/>
 				<Button
-					onclick={refreshModels}
-					loading={session.modelsBusy}
-					disabled={!session.reviewHost}
+					onclick={() => options.refreshModels()}
+					loading={options.modelsBusy}
+					disabled={!options.reviewHost}
 				>
-					{session.modelsBusy ? m.reviewLooking() : m.reviewFindModels()}
+					{options.modelsBusy ? m.reviewLooking() : m.reviewFindModels()}
 				</Button>
 				<Select
 					label={m.reviewModel()}
 					inline
-					bind:value={session.reviewModel}
+					bind:value={() => options.reviewModel, (value) => options.setReviewModel(value)}
 					options={modelOptions}
 				/>
 			</div>
-			{#if session.modelsProblem}
-				<p class="warnline" lang="en">{session.modelsProblem}</p>
-			{:else if offeredModels().length === 0}
-				<p class="warnline">{m.reviewNoModelsAt({ host: session.reviewHost })}</p>
+			{#if options.modelsProblem}
+				<p class="warnline" lang="en">{options.modelsProblem}</p>
+			{:else if options.offeredModels.length === 0}
+				<p class="warnline">{m.reviewNoModelsAt({ host: options.reviewHost })}</p>
 			{:else}
-				<p class="hint">{m.reviewModelsAvailable({ count: offeredModels().length })}</p>
+				<p class="hint">{m.reviewModelsAvailable({ count: options.offeredModels.length })}</p>
 			{/if}
 		</section>
 	</div>

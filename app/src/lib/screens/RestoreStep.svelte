@@ -1,11 +1,7 @@
 <script lang="ts">
-	import {
-		pickRestoreFile,
-		pickRestoreMap,
-		restoreBlocker,
-		runRestore,
-		session
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
+	import { restore } from '$lib/vm/restore.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import Button from '$lib/components/Button.svelte';
@@ -22,7 +18,7 @@
 	 */
 
 	const m = $derived(i18n.m);
-	const blocker = $derived(restoreBlocker());
+	const blocker = $derived(restore.blocker);
 	let heading: HTMLHeadingElement | undefined = $state();
 </script>
 
@@ -35,24 +31,24 @@
 <Card>
 	<div class="row">
 		<span class="label">{m.restoreDocument()}</span>
-		{#if session.restoreFile}
-			<span class="chosen" title={session.restoreFile}>{basename(session.restoreFile)}</span>
+		{#if restore.file}
+			<span class="chosen" title={restore.file}>{basename(restore.file)}</span>
 		{:else}
 			<span class="missing">{m.restoreNeedsDocument()}</span>
 		{/if}
-		<Button variant="secondary" icon="file-text" onclick={pickRestoreFile}>
+		<Button variant="secondary" icon="file-text" onclick={() => restore.pickFile()}>
 			{m.restoreChooseDocument()}
 		</Button>
 	</div>
 
 	<div class="row">
 		<span class="label">{m.restoreKey()}</span>
-		{#if session.restoreMap}
-			<span class="chosen" title={session.restoreMap}>{basename(session.restoreMap)}</span>
+		{#if restore.map}
+			<span class="chosen" title={restore.map}>{basename(restore.map)}</span>
 		{:else}
 			<span class="missing">{m.restoreNeedsKey()}</span>
 		{/if}
-		<Button variant="secondary" icon="folder-open" onclick={pickRestoreMap}>
+		<Button variant="secondary" icon="folder-open" onclick={() => restore.pickMap()}>
 			{m.restoreChooseKey()}
 		</Button>
 	</div>
@@ -64,19 +60,19 @@
 		type="password"
 		autocomplete="off"
 		label={m.restorePassphrase()}
-		error={blocker === 'passphrase' && session.restoreMap ? m.restoreNeedsPassphrase() : undefined}
-		bind:value={session.restorePassphrase}
-		onEnter={() => !blocker && runRestore()}
+		error={blocker === 'passphrase' && restore.map ? m.restoreNeedsPassphrase() : undefined}
+		bind:value={() => restore.passphrase, (value) => restore.typePassphrase(value)}
+		onEnter={() => !blocker && restore.run()}
 	/>
 
 	<div class="go">
-		<Button icon="shield-check" disabled={blocker !== null || session.busy !== null} onclick={runRestore}>
-			{session.busy === 'restore' ? m.restoring() : m.restoreRun()}
+		<Button icon="shield-check" disabled={blocker !== null || wizard.busy !== null} onclick={() => restore.run()}>
+			{wizard.busy === 'restore' ? m.restoring() : m.restoreRun()}
 		</Button>
 	</div>
 </Card>
 
-{#if session.caps?.restore_caveats.length}
+{#if machine.caps?.restore_caveats.length}
 	<!-- The engine's own words, quoted rather than paraphrased: report.RESTORE_CAVEATS
 	     is where they are maintained, and a second wording here would drift from the
 	     one that reaches the JSON report. -->
@@ -84,7 +80,7 @@
 		<h3>{m.restoreCaveatsTitle()}</h3>
 		<p class="quoted">{m.quotedFromEngine()}</p>
 		<ul lang="en">
-			{#each session.caps.restore_caveats as caveat (caveat)}
+			{#each machine.caps.restore_caveats as caveat (caveat)}
 				<li>{caveat}</li>
 			{/each}
 		</ul>

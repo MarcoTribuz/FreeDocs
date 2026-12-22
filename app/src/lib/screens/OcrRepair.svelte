@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { installOcr, locateTesseract, recheck, session } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -20,9 +20,9 @@
 	 */
 
 	const m = $derived(i18n.m);
-	const action = $derived(session.caps ? ocrAction(session.caps) : 'locate');
-	const command = $derived(session.caps?.ocr_install_command ?? null);
-	const busy = $derived(session.installing || session.rechecking);
+	const action = $derived(machine.caps ? ocrAction(machine.caps) : 'locate');
+	const command = $derived(machine.caps?.ocr_install_command ?? null);
+	const busy = $derived(machine.installing || machine.rechecking);
 
 	let copied = $state(false);
 	let copyFailed = $state(false);
@@ -51,9 +51,9 @@
 					<Button
 						variant="primary"
 						size="sm"
-						loading={session.installing}
-						disabled={busy && !session.installing}
-						onclick={installOcr}
+						loading={machine.installing}
+						disabled={busy && !machine.installing}
+						onclick={() => machine.installOcr()}
 					>
 						{m.ocrInstall()}
 					</Button>
@@ -69,31 +69,31 @@
 			<Button
 				variant="secondary"
 				size="sm"
-				loading={session.rechecking}
-				disabled={session.installing}
-				onclick={recheck}
+				loading={machine.rechecking}
+				disabled={machine.installing}
+				onclick={() => machine.recheck()}
 			>
 				{m.diagnosticsRecheck()}
 			</Button>
-			<Button variant="secondary" size="sm" disabled={busy} onclick={locateTesseract}>
+			<Button variant="secondary" size="sm" disabled={busy} onclick={() => machine.locateTesseract()}>
 				{m.locateTesseract()}
 			</Button>
 		</div>
 		<p class="hint">{m.locateTesseractHint()}</p>
-		{#if session.installFailure}
+		{#if machine.installFailure}
 			<!-- The installer's own words, quoted: Homebrew's error is the only account
 			     of what went wrong, and a translation would be a guess about it. -->
 			<Callout tone="danger" title={m.ocrInstallFailedTitle()} live verbatim>
-				<p class="failure">{session.installFailure}</p>
+				<p class="failure">{machine.installFailure}</p>
 			</Callout>
 		{/if}
-		{#if session.tesseractRefusal}
+		{#if machine.tesseractRefusal}
 			<!-- The engine's refusal, by key. An enum, so it is said in the reader's
 			     language rather than quoted. -->
 			<Callout tone="warn" live>
 				<p>
-					{session.tesseractRefusal in m.tesseractRefusal
-						? m.tesseractRefusal[session.tesseractRefusal]()
+					{machine.tesseractRefusal in m.tesseractRefusal
+						? m.tesseractRefusal[machine.tesseractRefusal]()
 						: m.tesseractRefusalOther()}
 				</p>
 			</Callout>

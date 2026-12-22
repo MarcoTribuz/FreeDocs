@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { inspectPaste, pastedLength, pasteTooLong, session } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
+	import { text } from '$lib/vm/text.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Button from '$lib/components/Button.svelte';
 
@@ -14,7 +16,7 @@
 
 	const m = $derived(i18n.m);
 	let heading: HTMLHeadingElement | undefined = $state();
-	const tooLong = $derived(pasteTooLong());
+	const tooLong = $derived(text.tooLong);
 </script>
 
 <h2 bind:this={heading} tabindex="-1">{m.textTitle()}</h2>
@@ -25,7 +27,7 @@
 	<!-- Held in the window's memory only, never in localStorage; cleared by New
 	     text, a mode change and the end of the session. -->
 	<textarea
-		bind:value={session.pastedText}
+		bind:value={() => text.pasted, (value) => text.setPasted(value)}
 		rows="14"
 		spellcheck="false"
 		placeholder={m.textPlaceholder()}
@@ -35,16 +37,16 @@
 
 <div class="go">
 	<span class="count" class:error={tooLong}>
-		{tooLong && session.caps
-			? m.textTooLong({ max: session.caps.text_max_characters })
-			: m.textCount({ count: pastedLength() })}
+		{tooLong && machine.caps
+			? m.textTooLong({ max: machine.caps.text_max_characters })
+			: m.textCount({ count: text.length })}
 	</span>
 	<Button
 		variant="primary"
 		icon="search"
-		loading={session.busy !== null}
-		disabled={!session.pastedText.trim() || tooLong || session.busy !== null}
-		onclick={inspectPaste}
+		loading={wizard.busy !== null}
+		disabled={!text.pasted.trim() || tooLong || wizard.busy !== null}
+		onclick={() => text.inspect()}
 	>
 		{m.textInspect()}
 	</Button>

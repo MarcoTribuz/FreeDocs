@@ -17,7 +17,7 @@
  * and did exactly that.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Capabilities } from '../engine';
+import { NEEDS_OCR, type Capabilities } from '../engine';
 import { FakeEngine, FakePlatform, refusal } from './testing';
 
 const fakes = vi.hoisted(() => ({
@@ -35,7 +35,14 @@ vi.mock('../platform', () => ({
 
 const app = await import('../app.svelte');
 const { terms } = await import('./terms.svelte');
-const { session } = app;
+const { restore } = await import('./restore.svelte');
+const { text } = await import('./text.svelte');
+const { machine } = await import('./machine.svelte');
+const { decisions } = await import('./decisions.svelte');
+const { wizard } = await import('./wizard.svelte');
+const { documents } = await import('./documents.svelte');
+const { run } = await import('./run.svelte');
+const { options } = await import('./options.svelte');
 
 const LIST = '/firm/firm.fdterms';
 const SECRET = 'correct horse battery';
@@ -45,8 +52,8 @@ beforeEach(async () => {
 		.answer('terms_lock', { locked: true, was_unlocked: true })
 		.answer('terms_list', { path: LIST, count: 2, terms: [] });
 	fakes.platform = new FakePlatform();
-	session.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
-	session.files = [];
+	machine.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
+	documents.files = [];
 	await terms.close();
 	fakes.engine.requests.length = 0;
 });
@@ -175,45 +182,211 @@ describe('a new term list', () => {
 
 		expect(fakes.engine.sent('terms_create')).toEqual([{ path: LIST, passphrase: SECRET }]);
 		expect(terms.confirm).toBe('');
-		expect(session.addScope).toBe('list');
+		expect(decisions.addScope).toBe('list');
 	});
 });
 
 describe("the review's invite", () => {
 	it('sends typed values to the list once one is opened from it', async () => {
-		app.setAddScope('document');
+		decisions.setAddScope('document');
 		terms.offerValues('/docs/offer.docx', [{ value: 'Acme SA', path: '/docs/offer.docx' }]);
 		await unlocked();
 
-		expect(session.addScope).toBe('list');
+		expect(decisions.addScope).toBe('list');
 		expect(terms.offer?.values.map((item) => item.value)).toEqual(['Acme SA']);
 		terms.dismissOffer();
 		expect(terms.offer).toBeNull();
 	});
 });
 
+describe('text mode', () => {
+	const PASTED = 'pasted.txt';
+	const answer = { ok: true, text: '[PERSON_1]', removed: 1, handle: 'h1' };
+
+	beforeEach(() => {
+		app.setMode('text');
+		text.setPasted('Mario Rossi');
+		decisions.keptSpans = { [PASTED]: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }] };
+		decisions.extraValues = { [PASTED]: [{ value: 'Rossi', path: PASTED }] };
+		options.minConfidence = 0.5;
+		options.reviewModel = '';
+	});
+
+	it('keeps the mapping in memory without asking for a key file', async () => {
+		// A key file asked for in scrub mode must not leak into a text scrub
+		// that chose to keep the mapping in memory instead.
+		run.keyWanted = true;
+		run.keyDir = '/keys';
+		run.typeKeyPassphrase(SECRET);
+		text.setKeep('memory');
+		fakes.engine.answer('scrub_text', answer);
+		await app.runScrub();
+
+		const [sent] = fakes.engine.sent('scrub_text');
+		expect(sent).toMatchObject({
+			text: 'Mario Rossi',
+			keep_spans: [{ start: 0, end: 5, path: PASTED, text: 'Mario' }],
+			remove: [{ value: 'Rossi', path: PASTED }],
+			min_confidence: 0.5,
+			keep_map: true
+		});
+		expect(sent).not.toHaveProperty('map');
+		expect(sent).not.toHaveProperty('map_passphrase');
+		expect(wizard.step).toBe('result');
+	});
+
+	it('seals into a key file with the passphrase, then forgets it', async () => {
+		text.setKeep('file');
+		run.keyDir = '/keys';
+		run.typeKeyPassphrase(SECRET);
+		run.typeKeyConfirm(SECRET);
+		fakes.engine.answer('scrub_text', { ...answer, handle: null, key_file: '/keys/t.fdmap' });
+		await app.runScrub();
+
+		expect(fakes.engine.sent('scrub_text')[0]).toMatchObject({ map: '/keys', map_passphrase: SECRET });
+		expect(fakes.engine.sent('scrub_text')[0]).not.toHaveProperty('keep_map');
+		expect(run.keyPassphrase).toBe('');
+	});
+
+	it('restores the reply from a held handle, or from the key file with its passphrase', async () => {
+		fakes.engine.answer('scrub_text', answer);
+		fakes.engine.answer('restore_text', { ok: true, text: 'Mario Rossi', restored: [], problems: [] });
+		text.setKeep('memory');
+		await app.runScrub();
+		text.setReply('Dear [PERSON_1]');
+		await text.restore();
+
+		expect(fakes.engine.sent('restore_text')).toEqual([{ text: 'Dear [PERSON_1]', handle: 'h1' }]);
+	});
+});
+
+describe('what this machine can do', () => {
+	const caps = { terms_available: true, passphrase_min_characters: 8, ocr_available: false } as Capabilities;
+
+	beforeEach(() => {
+		fakes.engine
+			.answer('capabilities', { ...caps, ocr_available: true })
+			.answer('doctor', { checks: [] });
+	});
+
+	it('keeps a refused Tesseract as an enum and re-asks nothing about it', async () => {
+		machine.caps = caps;
+		fakes.platform.pick('/usr/local/bin/tesseract-5');
+		fakes.engine.answer('use_tesseract', {
+			accepted: false,
+			refused: 'wrong_name',
+			ocr_available: false,
+			ocr_unavailable_reason: 'not found'
+		});
+		await machine.locateTesseract();
+
+		expect(fakes.engine.sent('use_tesseract')).toEqual([{ path: '/usr/local/bin/tesseract-5' }]);
+		expect(machine.tesseractRefusal).toBe('wrong_name');
+	});
+
+	it('clears a refused scan once a Tesseract is accepted, then re-checks', async () => {
+		machine.caps = caps;
+		wizard.problem = 'needs OCR';
+		wizard.problemCode = NEEDS_OCR;
+		fakes.platform.pick('/opt/homebrew/bin/tesseract');
+		fakes.engine.answer('use_tesseract', {
+			accepted: true,
+			refused: null,
+			ocr_available: true,
+			ocr_unavailable_reason: null
+		});
+		await machine.locateTesseract();
+
+		expect(wizard.problem).toBeNull();
+		expect(fakes.engine.requests.map((r) => r.method)).toEqual(['use_tesseract', 'capabilities', 'doctor']);
+		expect(machine.caps?.ocr_available).toBe(true);
+		expect(machine.rechecking).toBe(false);
+	});
+});
+
+describe('decisions about one occurrence', () => {
+	// The engine counts code points; the review pane slices UTF-16. With an
+	// emoji before the value the two disagree by one, and a decision built from
+	// the rendering copy would describe text the person never saw.
+	const DOC = '/docs/note.txt';
+	const finding = {
+		start: 2,
+		end: 13,
+		text: 'Mario Rossi',
+		entity: 'PERSON',
+		action: 'surrogate',
+		confidence: 0.9,
+		detector: 'gliner2:person',
+		layer: 'L2'
+	};
+
+	beforeEach(() => {
+		app.setMode('scrub');
+		documents.files = [DOC];
+		decisions.keptSpans = {};
+		decisions.removedSpans = {};
+		decisions.extraValues = {};
+		fakes.engine.answer('inspect', { findings: [finding], text: '\u{1F600} Mario Rossi' });
+	});
+
+	it('keeps an occurrence by the engine offsets, past an emoji', async () => {
+		await documents.loadInspection(DOC);
+		const shown = documents.inspections[DOC].findings[0];
+		decisions.toggleDecision(DOC, shown);
+		await vi.waitFor(() => expect(fakes.engine.sent('inspect')).toHaveLength(2));
+
+		expect(fakes.engine.sent('inspect')[1]).toMatchObject({
+			path: DOC,
+			keep_spans: [{ start: 2, end: 13, text: 'Mario Rossi', path: DOC }]
+		});
+	});
+
+	it('puts the decisions back with the documents on Undo, and drops them with one file', async () => {
+		await documents.loadInspection(DOC);
+		decisions.toggleSpan(DOC, documents.inspections[DOC].findings[0]);
+		decisions.removeSurvivor(DOC, 'Rossi', 'PERSON');
+		app.clearFiles();
+		expect(decisions.keptSpans).toEqual({});
+
+		documents.undo?.restore();
+		expect(decisions.keptSpans[DOC]).toHaveLength(1);
+		expect(decisions.extraValues[DOC]).toEqual([{ value: 'Rossi', entity: 'PERSON', path: DOC }]);
+
+		app.removeFile(DOC);
+		expect(decisions.keptSpans).toEqual({});
+		expect(decisions.extraValues).toEqual({});
+	});
+
+	it('asks for the text the review renders, and nothing more than that file', async () => {
+		await documents.loadInspection(DOC);
+
+		expect(fakes.engine.sent('inspect')[0]).toMatchObject({ path: DOC, include_text: true });
+		expect(fakes.engine.sent('inspect')[0]).not.toHaveProperty('keep_spans');
+	});
+});
+
 describe('the restore passphrase', () => {
 	beforeEach(() => {
-		session.restoreFile = '/back/reply.docx';
-		session.restoreMap = '/keys/offer.fdmap';
-		session.restorePassphrase = SECRET;
+		restore.file = '/back/reply.docx';
+		restore.map = '/keys/offer.fdmap';
+		restore.typePassphrase(SECRET);
 	});
 
 	it('is sent once and forgotten after a refusal', async () => {
 		fakes.platform.pick('/out');
 		fakes.engine.answer('restore', () => refusal('wrong passphrase'));
-		await app.runRestore();
+		await restore.run();
 
 		expect(fakes.engine.sent('restore')).toHaveLength(1);
 		expect(fakes.engine.sent('restore')[0]).toMatchObject({ passphrase: SECRET });
-		expect(session.restorePassphrase).toBe('');
+		expect(restore.passphrase).toBe('');
 	});
 
 	it('is kept when the folder dialog is dismissed, since nothing was sent', async () => {
 		fakes.platform.pick(null);
-		await app.runRestore();
+		await restore.run();
 
 		expect(fakes.engine.requests).toEqual([]);
-		expect(session.restorePassphrase).toBe(SECRET);
+		expect(restore.passphrase).toBe(SECRET);
 	});
 });

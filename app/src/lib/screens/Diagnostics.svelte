@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { recheck, session } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
@@ -32,7 +32,7 @@
 	}
 
 	async function askAgain(): Promise<void> {
-		await recheck();
+		await machine.recheck();
 		announce(m.announceRechecked());
 	}
 
@@ -47,17 +47,17 @@
 	let open = $state(false);
 	let seeded = false;
 	$effect(() => {
-		if (seeded || !session.diagnostics) return;
+		if (seeded || !machine.diagnostics) return;
 		seeded = true;
-		open = !session.diagnostics.checks.every((check) => check.ok);
+		open = !machine.diagnostics.checks.every((check) => check.ok);
 	});
 
 	const problems = $derived(
-		(session.diagnostics?.checks ?? []).filter((check) => !check.ok).length
+		(machine.diagnostics?.checks ?? []).filter((check) => !check.ok).length
 	);
 </script>
 
-{#if session.diagnostics}
+{#if machine.diagnostics}
 	<Disclosure bind:open summary={m.diagnosticsTitle()} count={problems || undefined}>
 		<!--
 			Which engine is answering, shown whether or not anything failed. A stale
@@ -73,22 +73,22 @@
 		<div class="engine">
 			<p class="identity">
 				<span class="label">{m.engineBuild()}</span>
-				<span>{session.diagnostics.version}</span>
-				{#if session.engineIdentity}
+				<span>{machine.diagnostics.version}</span>
+				{#if machine.identity}
 					<span class="sep">·</span>
-					<span>{m.engineSource[session.engineIdentity.source]()}</span>
+					<span>{m.engineSource[machine.identity.source]()}</span>
 					<span class="sep">·</span>
 					<span>
-						{session.engineIdentity.modified === null
+						{machine.identity.modified === null
 							? m.engineBuildDateUnknown()
 							: m.engineBuiltOn({
-									when: buildDate(session.engineIdentity.modified, i18n.locale)
+									when: buildDate(machine.identity.modified, i18n.locale)
 								})}
 					</span>
 				{/if}
 			</p>
-			{#if session.engineIdentity}
-				<p class="where" lang="en">{session.engineIdentity.executable}</p>
+			{#if machine.identity}
+				<p class="where" lang="en">{machine.identity.executable}</p>
 			{/if}
 			<!--
 				Inside the body rather than beside the summary: a button within the
@@ -97,7 +97,7 @@
 			<Button
 				variant="secondary"
 				size="sm"
-				loading={session.rechecking}
+				loading={machine.rechecking}
 				onclick={askAgain}
 			>
 				{m.diagnosticsRecheck()}
@@ -107,7 +107,7 @@
 			<p class="hint">{m.diagnosticsOk()}</p>
 		{/if}
 		<ul class="checks">
-			{#each session.diagnostics.checks as check (check.name)}
+			{#each machine.diagnostics.checks as check (check.name)}
 				<li>
 					<span class="mark" class:bad={!check.ok} class:degraded={check.degraded}>
 						<Icon name={check.ok ? 'check' : 'alert-triangle'} size={13} />

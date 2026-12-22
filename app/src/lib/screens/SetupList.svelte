@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { session } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -16,11 +16,11 @@
 	 */
 
 	const m = $derived(i18n.m);
-	const ocrReady = $derived(session.caps?.ocr_available ?? false);
-	const reviewReady = $derived((session.caps?.review_models.length ?? 0) > 0);
+	const ocrReady = $derived(machine.caps?.ocr_available ?? false);
+	const reviewReady = $derived((machine.caps?.review_models.length ?? 0) > 0);
 </script>
 
-{#if session.caps}
+{#if machine.caps}
 	<section class="deps" aria-labelledby="deps-title">
 		<h3 id="deps-title">{m.setupListTitle()}</h3>
 		<ul>

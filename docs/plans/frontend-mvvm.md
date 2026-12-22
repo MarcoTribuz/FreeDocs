@@ -1,15 +1,39 @@
 # Bringing the window back to MVVM
 
-Status: in progress. Steps 1 to 3 done on 20 December 2026 (`feature/frontend-mvvm`):
-`lib/platform.ts` with the layering check in `npm run check`, the fake engine with
-the session's secret rules pinned in `lib/vm/session.test.ts`, and the term list
-in `lib/vm/terms.svelte.ts`. Steps 4 to 9 are not started.
+Status: done on 20 December 2026. Steps 1 to 3 on `feature/frontend-mvvm`
+(PR #51), steps 4 to 9 on `feature/frontend-mvvm-2`. `lib/app.svelte.ts` went
+from 2118 lines and one `session` object of about 90 fields to 369 lines holding
+`start()`, the actions that cross view models and their wiring; nine view models
+in `lib/vm/`; no binding into a view model field; `ReviewStep.svelte` from 971
+lines to 508. The window does and sends what it did: the safety-net tests kept
+every assertion and every recorded request body through each step.
+`app/CLAUDE.md` (*How the window is put together*) is the description that
+stays current; this file is the record of how it got there.
 
-Two things differ from what is written below, both decided while doing it.
-Clipboard stays in `clipboard.ts`: it is a web API, not Tauri, so it does not
-belong behind `platform.ts`. And the view models read the platform through the
-module rather than a constructor argument: vitest swaps the module, and a
-captured reference would keep the first test's fake.
+What differs from what is written below, each decided while doing it:
+
+- Clipboard stays in `clipboard.ts`: it is a web API, not Tauri, so it does not
+  belong behind `platform.ts`.
+- The view models read the platform through the module rather than a
+  constructor argument: vitest swaps the module, and a captured reference would
+  keep the first test's fake. They reach each other the same way where the
+  dependency points down, and through `attach(host)` where it would point up.
+- `engine-status` is called `machine`: `engineStatus` is already the gateway
+  call it starts with.
+- `run` was split in two. The detection options became `options`, because an
+  inspection is asked with them too, and `documents` reading `run` is the cycle
+  this plan calls a wrong split.
+- `documents` moved from step 6 to step 7, so step 6 stayed about the offsets.
+- Step 7 was one commit rather than two: `run`, `wizard` and `documents` each
+  needed the others' fields to exist first.
+- `app.svelte.ts` is not deleted. Clearing with Undo and changing mode each
+  touch four view models, and they belong to none of them.
+- Step 8 split `ReviewStep` into views (`AddValues`, `TypeFilters`) and a pure
+  module (`lib/added.ts`) rather than a view model: what it worked out was
+  arithmetic on the inspection, which is a pure function's job and this repo's
+  testing discipline. 508 lines with its stylesheet, about 330 without.
+- `settingsOpen` moved as it was and is still dead: written at startup, read by
+  nothing, since the advanced panel keeps its own open state.
 
 The window was meant to be Model-View-ViewModel, which suits Svelte 5: runes
 make a plain TypeScript class reactive without a store library. The three layers

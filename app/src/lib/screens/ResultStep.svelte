@@ -1,15 +1,10 @@
 <script lang="ts">
-	import {
-		clearFiles,
-		goTo,
-		removeSurvivor,
-		removeSurvivorsAndRerun,
-		session,
-		survivorQueued,
-		writeAnyway,
-		writeAnywayBlocker,
-		openFolder
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { clearFiles, openFolder } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { run } from '$lib/vm/run.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import { LEAK_DETECTED, type ScrubResult } from '$lib/engine';
 	import { survivors, writtenWithLeaks } from '$lib/leaks';
 	import { i18n } from '$lib/i18n/index.svelte';
@@ -28,17 +23,17 @@
 	let heading: HTMLHeadingElement | undefined = $state();
 
 	/** The preview's findings for a file: where a survivor's value is read from. */
-	const findingsOf = (result: ScrubResult) => session.inspections[result.path]?.findings ?? [];
+	const findingsOf = (result: ScrubResult) => documents.inspections[result.path]?.findings ?? [];
 
 	/*
 	 * The headline says the outcome, not the step's name. "Result" over a refusal
 	 * and over a clean run read the same; the one fact the person came for — is it
 	 * safe to send — was in a badge on each card.
 	 */
-	const refused = $derived(session.results.filter((result) => !result.ok).length);
+	const refused = $derived(run.results.filter((result) => !result.ok).length);
 	const allVerified = $derived(
-		session.results.length > 0 &&
-			session.results.every((result) => result.ok && !writtenWithLeaks(result))
+		run.results.length > 0 &&
+			run.results.every((result) => result.ok && !writtenWithLeaks(result))
 	);
 
 	/** Every survivor of one refused file, when each has a value to name. */
@@ -71,12 +66,12 @@
 				{/if}
 				<span class="mono">×{item.occurrences}</span>
 				{#if actions && item.value}
-					{#if survivorQueued(result.path, item.value)}
+					{#if decisions.survivorQueued(result.path, item.value)}
 						<Badge tone="accent">{m.removeEverywhereAdded()}</Badge>
 					{:else}
 						<Button
 							variant="link"
-							onclick={() => removeSurvivor(result.path, item.value!, item.entity)}
+							onclick={() => decisions.removeSurvivor(result.path, item.value!, item.entity)}
 						>
 							{m.removeEverywhere()}
 						</Button>
@@ -99,17 +94,17 @@
 			{refused > 0
 				? m.resultRefused({ count: refused })
 				: allVerified
-					? m.resultVerified({ files: session.results.length })
+					? m.resultVerified({ files: run.results.length })
 					: m.resultTitle()}
 		</h2>
 	</div>
 	<div class="actions">
-		<Button variant="secondary" onclick={() => goTo('review')}>{m.back()}</Button>
+		<Button variant="secondary" onclick={() => wizard.goTo('review')}>{m.back()}</Button>
 		<Button variant="ghost" onclick={clearFiles}>{m.scrubAgain()}</Button>
 	</div>
 </div>
 
-{#each session.results as result (result.path)}
+{#each run.results as result (result.path)}
 	<Card tone={result.ok ? 'default' : 'danger'}>
 		{#snippet header()}
 			<h3>{basename(result.path)}</h3>
@@ -283,24 +278,24 @@
 					{@const items = namedSurvivors(result)!}
 					<Button
 						variant="primary"
-						loading={session.busy === 'scrub'}
-						disabled={session.busy !== null || writeAnywayBlocker() !== null}
-						onclick={() => removeSurvivorsAndRerun(result.path, items)}
+						loading={wizard.busy === 'scrub'}
+						disabled={wizard.busy !== null || run.writeAnywayBlocker !== null}
+						onclick={() => run.removeSurvivorsAndRerun(result.path, items)}
 					>
 						{m.removeAndRescrub({ count: items.length })}
 					</Button>
 				{/if}
-				<Button variant="secondary" onclick={() => goTo('review')}>{m.backToReview()}</Button>
+				<Button variant="secondary" onclick={() => wizard.goTo('review')}>{m.backToReview()}</Button>
 				<Button
 					variant="danger-quiet"
-					disabled={session.busy !== null || writeAnywayBlocker() !== null}
-					onclick={() => writeAnyway(result.path)}
+					disabled={wizard.busy !== null || run.writeAnywayBlocker !== null}
+					onclick={() => run.writeAnyway(result.path)}
 				>
 					{m.writeAnyway()}
 				</Button>
 			</div>
 			<p class="hint">
-				{writeAnywayBlocker() === 'passphrase' ? m.writeAnywayNeedsPassphrase() : m.writeAnywayHint()}
+				{run.writeAnywayBlocker === 'passphrase' ? m.writeAnywayNeedsPassphrase() : m.writeAnywayHint()}
 			</p>
 		{:else}
 			<p class="failed">
@@ -310,13 +305,13 @@
 	</Card>
 {/each}
 
-{#if session.caps?.caveats.length}
+{#if machine.caps?.caveats.length}
 	<!-- The engine's own words about what this tool does not guarantee, quoted
 	     rather than paraphrased: report.CAVEATS is where they are maintained.
 	     Collapsed, so the outcome is what the screen leads with; never removed. -->
 	<Disclosure bind:open={caveatsOpen} summary={m.caveatsTitle()}>
 		<Callout tone="info" verbatim>
-			{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
+			{#each machine.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
 		</Callout>
 	</Disclosure>
 {/if}

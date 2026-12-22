@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { goTo, pickFiles, session, setMode, totalFindings } from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { pickFiles, setMode } from '$lib/app.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -18,7 +21,7 @@
 	so the first screen already says what the tool works on. The heading is the
 	invitation rather than the product name, which the bar already carries.
 -->
-<div class="sheet on-page" class:busy={session.busy !== null}>
+<div class="sheet on-page" class:busy={wizard.busy !== null}>
 	<svg class="art" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
 		<rect x="12" y="6" width="32" height="42" rx="3" stroke="#1d6b7a" stroke-width="2" />
 		<rect x="18" y="16" width="20" height="4" rx="2" fill="#14161a" />
@@ -27,7 +30,7 @@
 	</svg>
 	<h2 bind:this={heading} tabindex="-1">{m.dropTitle()}</h2>
 	<p class="lead">{m.tagline()}</p>
-	{#if session.caps}<p class="formats">{session.caps.formats.join(' · ')}</p>{/if}
+	{#if machine.caps}<p class="formats">{machine.caps.formats.join(' · ')}</p>{/if}
 	<!--
 		Real buttons. The drop target is the whole window either way: the Tauri
 		drag-and-drop event is subscribed once, in the session. Pasting text is the
@@ -35,7 +38,7 @@
 		on a different source, not a third direction of the task.
 	-->
 	<div class="ways">
-		<Button variant="primary" icon="folder-open" disabled={session.busy !== null} onclick={pickFiles}>
+		<Button variant="primary" icon="folder-open" disabled={wizard.busy !== null} onclick={pickFiles}>
 			{m.chooseFiles()}
 		</Button>
 		<Button variant="secondary" icon="file-text" onclick={() => setMode('text')}>
@@ -44,26 +47,26 @@
 	</div>
 </div>
 
-{#if session.files.length}
+{#if documents.files.length}
 	<div class="next">
-		<Button variant="primary" icon="arrow-right" onclick={() => goTo('review')}>
+		<Button variant="primary" icon="arrow-right" onclick={() => wizard.goTo('review')}>
 			{m.continueToReview()}
 		</Button>
-		<span class="found">{m.findingCount({ count: totalFindings() })}</span>
+		<span class="found">{m.findingCount({ count: documents.total })}</span>
 	</div>
 {/if}
 
-{#if session.caps}
+{#if machine.caps}
 	<section class="status" aria-label={m.capabilitiesLabel()}>
-		<Badge>{m.engineVersion({ version: session.caps.version })}</Badge>
-		<Badge>{session.caps.layers.join(' + ')}</Badge>
-		<Badge tone={session.caps.ocr_available ? 'neutral' : 'warn'}>
-			{session.caps.ocr_available ? m.ocrAvailable() : m.ocrMissing()}
+		<Badge>{m.engineVersion({ version: machine.caps.version })}</Badge>
+		<Badge>{machine.caps.layers.join(' + ')}</Badge>
+		<Badge tone={machine.caps.ocr_available ? 'neutral' : 'warn'}>
+			{machine.caps.ocr_available ? m.ocrAvailable() : m.ocrMissing()}
 		</Badge>
 		<!-- The premise of the tool, stated where the capabilities are, because it
 		     is one: nothing here reaches a network. -->
 		<Badge tone="success">{m.nothingLeaves()}</Badge>
-		{#if session.caps.model_source === 'bundled'}
+		{#if machine.caps.model_source === 'bundled'}
 			<!-- Only the bundled case. The engine decides which it is; reading the
 			     shape of a path here would be the window holding a rule about how
 			     the app was packaged. -->
@@ -82,12 +85,12 @@
 		</div>
 	{/if}
 
-	{#if !session.caps.ocr_available && session.caps.ocr_unavailable_reason}
+	{#if !machine.caps.ocr_available && machine.caps.ocr_unavailable_reason}
 		<!-- The engine has always sent the reason and the window always threw it
 		     away, so a scanned PDF was refused with an explanation the user could
 		     only see in a terminal. -->
 		<Callout tone="warn" title={m.ocrReasonTitle()} verbatim>
-			<p>{session.caps.ocr_unavailable_reason}</p>
+			<p>{machine.caps.ocr_unavailable_reason}</p>
 		</Callout>
 		<!--
 			Outside the callout above, deliberately: `verbatim` puts `lang="en"` on
@@ -104,11 +107,11 @@
 		</div>
 	{/if}
 
-	{#if session.caps.limitations.length}
+	{#if machine.caps.limitations.length}
 		<!-- A missing layer must be visible. A build that quietly finds less is the
 		     failure this project refuses. -->
 		<Callout tone="warn" title={m.limitationsTitle()} verbatim>
-			{#each session.caps.limitations as limitation (limitation)}<p>{limitation}</p>{/each}
+			{#each machine.caps.limitations as limitation (limitation)}<p>{limitation}</p>{/each}
 		</Callout>
 	{/if}
 {/if}

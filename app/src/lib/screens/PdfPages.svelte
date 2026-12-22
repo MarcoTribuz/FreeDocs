@@ -16,8 +16,10 @@
 	import type { Inspection } from '$lib/engine';
 	import { stepWithin } from '$lib/highlight';
 	import { reviewKey } from '$lib/keys';
-	import { isMine, loadPage, session, toggleDecision } from '$lib/app.svelte';
-	import { review, visibleFindings } from '$lib/review.svelte';
+	import { documents } from '$lib/vm/documents.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
+	import { isMine } from '$lib/findings';
+	import { review, visibleFindings } from '$lib/vm/review.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -91,7 +93,7 @@
 		loading.add(page);
 		const ids = byPage.get(page) ?? [];
 		try {
-			const answer = await loadPage(
+			const answer = await documents.loadPage(
 				path,
 				page,
 				ids.map((index) => [current.findings[index].start, current.findings[index].end]),
@@ -183,7 +185,7 @@
 
 	function keptSpan(index: number): boolean {
 		const finding = inspection.findings[index];
-		return (session.keptSpans[path] ?? []).some(
+		return (decisions.keptSpans[path] ?? []).some(
 			(span) => span.start === finding.start && span.end === finding.end
 		);
 	}
@@ -207,7 +209,7 @@
 				break;
 			case 'toggle':
 				// Built from `inspection.findings`: the engine's offsets.
-				if (review.selected !== null) toggleDecision(path, inspection.findings[review.selected]);
+				if (review.selected !== null) decisions.toggleDecision(path, inspection.findings[review.selected]);
 				break;
 			case 'add':
 				focusAddValue();
