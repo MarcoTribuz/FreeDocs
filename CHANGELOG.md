@@ -23,6 +23,16 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## 2.1.1 — 2026-12-22
+
+- **No change to what the app does.** This release only touches how the build
+  checks its own dependencies. Two newly published advisories, in
+  `transformers` (its `transformers serve` web server) and in Pillow (its
+  `ImageMath` module), concern code FreeDocs never runs, and the dependency
+  check now records why instead of failing. The update to the newer
+  `transformers` would also change the libraries behind name detection, so it
+  will come in a later release, after its effect on detection is measured.
+
 ## 2.1.0 — 2026-12-20
 
 - **The Mac app is signed and notarized.** It is signed with a Developer ID in

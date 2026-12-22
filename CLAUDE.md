@@ -210,7 +210,21 @@ against**: `excused_arguments()` reads `uv.lock` and stops excusing the moment t
 pin moves, so an exception cannot outlive its reasoning silently. And **the reason
 names what ends it** — here, a release that sanitises `weight_map`. The workflow
 repeats the flag without the version guard, because YAML cannot read the lock;
-re-enabling CI should call the list rather than copy it. `cargo-audit` and `cargo-cyclonedx` are separate binaries and go
+re-enabling CI should call the list rather than copy it.
+
+**Since 2.1.1 there are three, and the second is the one that was nearly done
+wrong.** `CVE-2026-145808` is in `transformers serve`, an HTTP server this project
+never starts, and `CVE-2026-137940` is in Pillow's `ImageMath`, which nothing here
+evaluates. The fix for the first arrived as a Dependabot security pull request
+(#53), which was closed: taking `transformers 5.25.0` also put `gliner2 2.2.0` on
+the 3.10 floor while every other interpreter kept 1.3.2, and moved
+`huggingface-hub` to 2.x — a change to the NER stack, which is measured with
+`benchmark` rather than taken as a lock refresh. That upgrade is what ends the
+entry. And the guard read only the *first* `[[package]]` block for a name: Pillow
+is locked twice, 12.3.0 below 3.11 and 13.0.0 above, so an advisory against
+13.0.0 could never be excused. `locked_versions()` returns every pin.
+
+`cargo-audit` and `cargo-cyclonedx` are separate binaries and go
 through the `skip=` mechanism; `pip-audit` does not need to, because
 `uv run --with` fetches it the way the sidecar step already fetches PyInstaller.
 
