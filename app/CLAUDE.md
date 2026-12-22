@@ -50,6 +50,9 @@ app.css                 the only global stylesheet: tokens, reset, focus ring
 routes/+layout.svelte   chrome (theme, language), skip link, the two live regions
 routes/+page.svelte     orchestrator: which step, what is reachable, the terminal failure
 lib/app.svelte.ts       the session: caps, files, inspections, results, options, actions
+lib/vm/                 view models split out of the session (docs/plans/frontend-mvvm.md)
+lib/vm/terms.svelte.ts  the term list: path, unlock, editor slice, the held passphrase
+lib/platform.ts         the only Tauri imports besides engine.ts: dialogs, reveal, drop, window
 lib/review.svelte.ts    per-file review state: selection, filter, block and segment caches
 lib/highlight.ts        PURE: blocks(), segment(), rebucket(), codePointOffsets()
 lib/i18n/               a typed message contract plus en, it, de, fr
@@ -398,11 +401,15 @@ the window treats *no* passphrase as long enough, which disables the button rath
 than restating the number.
 
 **The term list's passphrase is the exception, and it is bounded by the unlock.**
-`session.termsPassphrase` outlives a single call because `terms_update` and
-`terms_import` re-open the file with it before every save; dropping it would
-mean retyping it per entry. `forgetSecrets()` deliberately leaves it alone, since
-a scrub finishing is not the list closing, and `lockTerms()` is the one place it
-is cleared — Lock, Close, another file and a mode change all go through it. The
+The passphrase held by `TermsViewModel` (`lib/vm/terms.svelte.ts`) outlives a
+single call because `terms_update` and `terms_import` re-open the file with it
+before every save; dropping it would mean retyping it per entry. It is a private
+field: the panel types into it through `typePassphrase`, never a binding, and
+`app/scripts/layers.mjs` refuses a `bind:` into `terms.` so that stays true.
+`forgetSecrets()` deliberately leaves it alone, since a scrub finishing is not
+the list closing, and `terms.lock()` is the one place it is cleared — Lock,
+Close, another file and a mode change all go through it, and
+`lib/vm/session.test.ts` pins each of those against a fake engine. The
 path is in `localStorage` and comes back locked; the entries never leave the
 engine beyond the slice the editor shows. A finding from the list is told apart
 by `detector === 'terms'` (`isFromTerms`), not by its layer, which is `H` like

@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { platform } from './platform';
 
 /**
  * Which theme the window uses, and where that choice is kept.
@@ -75,9 +75,7 @@ function paintTitleBar(): void {
 		.getPropertyValue('--bar-bg')
 		.trim();
 	if (!colour) return;
-	getCurrentWindow()
-		.setBackgroundColor(colour)
-		.catch(() => {});
+	platform.paintWindow(colour).catch(() => {});
 }
 
 if (query) {

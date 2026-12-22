@@ -1,0 +1,219 @@
+/**
+ * The safety net for the MVVM refactor (docs/plans/frontend-mvvm.md, step 2).
+ *
+ * Each test drives a session action against the fake engine and pins two
+ * things: the request body that crossed the pipe, and what the window still
+ * holds afterwards. The ones about secrets are the reason this file exists. The
+ * rules they check are each argued in app/CLAUDE.md, and until now nothing but
+ * reading the code enforced them:
+ *
+ * - the key and restore passphrases live for one request and are gone after it,
+ *   whatever the engine answered;
+ * - the term list's passphrase lives until the list is locked, is replaced only
+ *   when a change of passphrase succeeds, and is dropped when it was refused.
+ *
+ * When a step moves an action into a view model, the call in the test changes
+ * and the assertions do not. Step 3 moved the term list into `vm/terms.svelte.ts`
+ * and did exactly that.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Capabilities } from '../engine';
+import { FakeEngine, FakePlatform, refusal } from './testing';
+
+const fakes = vi.hoisted(() => ({
+	engine: null as unknown as FakeEngine,
+	platform: null as unknown as FakePlatform
+}));
+vi.mock('@tauri-apps/api/core', () => ({
+	invoke: (command: string, args: unknown) => fakes.engine.invoke(command, args)
+}));
+vi.mock('../platform', () => ({
+	get platform() {
+		return fakes.platform;
+	}
+}));
+
+const app = await import('../app.svelte');
+const { terms } = await import('./terms.svelte');
+const { session } = app;
+
+const LIST = '/firm/firm.fdterms';
+const SECRET = 'correct horse battery';
+
+beforeEach(async () => {
+	fakes.engine = new FakeEngine()
+		.answer('terms_lock', { locked: true, was_unlocked: true })
+		.answer('terms_list', { path: LIST, count: 2, terms: [] });
+	fakes.platform = new FakePlatform();
+	session.caps = { terms_available: true, passphrase_min_characters: 8 } as Capabilities;
+	session.files = [];
+	await terms.close();
+	fakes.engine.requests.length = 0;
+});
+
+async function unlocked(): Promise<void> {
+	fakes.engine.answer('terms_unlock', { path: LIST, count: 2 });
+	terms.path = LIST;
+	terms.typePassphrase(SECRET);
+	await terms.unlock();
+	fakes.engine.requests.length = 0;
+}
+
+describe('the term list', () => {
+	it('unlocks with the path and passphrase, and holds the passphrase for later saves', async () => {
+		fakes.engine.answer('terms_unlock', { path: LIST, count: 2 });
+		terms.path = LIST;
+		terms.typePassphrase(SECRET);
+		await terms.unlock();
+
+		expect(fakes.engine.sent('terms_unlock')).toEqual([{ path: LIST, passphrase: SECRET }]);
+		expect(terms.unlocked).toBe(true);
+		expect(terms.count).toBe(2);
+		expect(terms.passphrase).toBe(SECRET);
+	});
+
+	it('drops a refused passphrase and stays locked', async () => {
+		fakes.engine.answer('terms_unlock', () => refusal('wrong passphrase'));
+		terms.path = LIST;
+		terms.typePassphrase('wrong but long');
+		await terms.unlock();
+
+		expect(terms.unlocked).toBe(false);
+		expect(terms.passphrase).toBe('');
+		expect(terms.problem).toBe('wrong passphrase');
+	});
+
+	it('does not ask the engine with a passphrase under the floor', async () => {
+		terms.path = LIST;
+		terms.typePassphrase('short');
+		await terms.unlock();
+
+		expect(terms.blocker).toBe('passphrase');
+		expect(fakes.engine.requests).toEqual([]);
+	});
+
+	it('saves with the held passphrase', async () => {
+		await unlocked();
+		fakes.engine.answer('terms_update', { path: LIST, count: 3, added: 1, removed: 0 });
+		terms.setNewValue('  Acme SA ');
+		terms.setNewEntity('ORGANIZATION');
+		await terms.add();
+
+		expect(fakes.engine.sent('terms_update')).toEqual([
+			{ passphrase: SECRET, add: [{ value: 'Acme SA', entity: 'ORGANIZATION' }], remove: [] }
+		]);
+		expect(terms.newValue).toBe('');
+	});
+
+	it('forgets the passphrase on lock, even when the engine fails to answer', async () => {
+		await unlocked();
+		fakes.engine.answer('terms_lock', () => refusal('engine gone'));
+		await terms.lock();
+
+		expect(fakes.engine.sent('terms_lock')).toEqual([{}]);
+		expect(terms.unlocked).toBe(false);
+		expect(terms.passphrase).toBe('');
+		expect(terms.confirm).toBe('');
+	});
+
+	it('replaces the held passphrase only when the change succeeds', async () => {
+		await unlocked();
+		fakes.engine.answer('terms_rekey', () => refusal('the current passphrase is wrong'));
+		terms.startRekey(true);
+		terms.typeOld('not the one');
+		terms.typeNext('a new passphrase');
+		terms.typeNextConfirm('a new passphrase');
+		await terms.rekey();
+
+		expect(terms.passphrase).toBe(SECRET);
+		expect([terms.old, terms.next, terms.nextConfirm]).toEqual(['', '', '']);
+
+		fakes.engine.answer('terms_rekey', { path: LIST, count: 2 });
+		terms.typeOld(SECRET);
+		terms.typeNext('a new passphrase');
+		terms.typeNextConfirm('a new passphrase');
+		await terms.rekey();
+
+		expect(fakes.engine.sent('terms_rekey').at(-1)).toEqual({ old: SECRET, new: 'a new passphrase' });
+		expect(terms.passphrase).toBe('a new passphrase');
+	});
+
+	it('locks the previous list before another file is chosen', async () => {
+		await unlocked();
+		fakes.platform.pick('/elsewhere/other.fdterms');
+		await terms.pickFile();
+
+		expect(fakes.engine.sent('terms_lock')).toEqual([{}]);
+		expect(terms.path).toBe('/elsewhere/other.fdterms');
+		expect(terms.passphrase).toBe('');
+	});
+
+	it('locks when the window switches to restoring', async () => {
+		await unlocked();
+		app.setMode('restore');
+		await vi.waitFor(() => expect(terms.unlocked).toBe(false));
+
+		expect(terms.passphrase).toBe('');
+		app.setMode('scrub');
+	});
+});
+
+describe('a new term list', () => {
+	it('is not created until the passphrase is typed twice the same', async () => {
+		fakes.engine.answer('terms_create', { path: LIST, count: 0 });
+		fakes.platform.pick(LIST);
+		await terms.pickNewFile();
+		terms.typePassphrase(SECRET);
+		terms.typeConfirm('correct horse batteyr');
+		await terms.unlock();
+
+		expect(terms.blocker).toBe('mismatch');
+		expect(fakes.engine.sent('terms_create')).toEqual([]);
+
+		terms.typeConfirm(SECRET);
+		await terms.unlock();
+
+		expect(fakes.engine.sent('terms_create')).toEqual([{ path: LIST, passphrase: SECRET }]);
+		expect(terms.confirm).toBe('');
+		expect(session.addScope).toBe('list');
+	});
+});
+
+describe("the review's invite", () => {
+	it('sends typed values to the list once one is opened from it', async () => {
+		app.setAddScope('document');
+		terms.offerValues('/docs/offer.docx', [{ value: 'Acme SA', path: '/docs/offer.docx' }]);
+		await unlocked();
+
+		expect(session.addScope).toBe('list');
+		expect(terms.offer?.values.map((item) => item.value)).toEqual(['Acme SA']);
+		terms.dismissOffer();
+		expect(terms.offer).toBeNull();
+	});
+});
+
+describe('the restore passphrase', () => {
+	beforeEach(() => {
+		session.restoreFile = '/back/reply.docx';
+		session.restoreMap = '/keys/offer.fdmap';
+		session.restorePassphrase = SECRET;
+	});
+
+	it('is sent once and forgotten after a refusal', async () => {
+		fakes.platform.pick('/out');
+		fakes.engine.answer('restore', () => refusal('wrong passphrase'));
+		await app.runRestore();
+
+		expect(fakes.engine.sent('restore')).toHaveLength(1);
+		expect(fakes.engine.sent('restore')[0]).toMatchObject({ passphrase: SECRET });
+		expect(session.restorePassphrase).toBe('');
+	});
+
+	it('is kept when the folder dialog is dismissed, since nothing was sent', async () => {
+		fakes.platform.pick(null);
+		await app.runRestore();
+
+		expect(fakes.engine.requests).toEqual([]);
+		expect(session.restorePassphrase).toBe(SECRET);
+	});
+});

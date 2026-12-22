@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { revealItemInDir } from '@tauri-apps/plugin-opener';
-	import { clearRestore, goTo, session } from '$lib/app.svelte';
+	import { clearRestore, goTo, session, openFolder } from '$lib/app.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -68,7 +67,7 @@
 
 		<p class="path">
 			<span class="mono">{result.output}</span>
-			<Button variant="link" icon="folder-open" onclick={() => revealItemInDir(result.output)}>
+			<Button variant="link" icon="folder-open" onclick={() => openFolder(result.output)}>
 				{m.openFolder()}
 			</Button>
 		</p>

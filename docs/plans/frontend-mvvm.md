@@ -1,6 +1,15 @@
 # Bringing the window back to MVVM
 
-Status: proposed, 20 December 2026. Nothing here is implemented.
+Status: in progress. Steps 1 to 3 done on 20 December 2026 (`feature/frontend-mvvm`):
+`lib/platform.ts` with the layering check in `npm run check`, the fake engine with
+the session's secret rules pinned in `lib/vm/session.test.ts`, and the term list
+in `lib/vm/terms.svelte.ts`. Steps 4 to 9 are not started.
+
+Two things differ from what is written below, both decided while doing it.
+Clipboard stays in `clipboard.ts`: it is a web API, not Tauri, so it does not
+belong behind `platform.ts`. And the view models read the platform through the
+module rather than a constructor argument: vitest swaps the module, and a
+captured reference would keep the first test's fake.
 
 The window was meant to be Model-View-ViewModel, which suits Svelte 5: runes
 make a plain TypeScript class reactive without a store library. The three layers
