@@ -23,15 +23,28 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
-## 2.1.1 — 2026-12-22
+## 2.2.0 — 2026-12-22
 
-- **No change to what the app does.** This release only touches how the build
-  checks its own dependencies. Two newly published advisories, in
-  `transformers` (its `transformers serve` web server) and in Pillow (its
-  `ImageMath` module), concern code FreeDocs never runs, and the dependency
-  check now records why instead of failing. The update to the newer
-  `transformers` would also change the libraries behind name detection, so it
-  will come in a later release, after its effect on detection is measured.
+- **A new look.** FreeDocs has a new mark, the initials inside a placeholder's
+  brackets, and the name is written the same way, Free[Docs]. The colours are
+  petrol and lime, and every colour in the window was checked for contrast in
+  both the light and the dark theme. On macOS the title bar now blends into the
+  window in either theme.
+- **Filtering by type works in the document view.** Choosing a type in the
+  sidebar used to change only the list. Now the document view, both the
+  extracted text and the PDF pages, fades every other type to a thin line, and
+  the arrow keys, Home and End move only among the chosen type.
+- **The window was reorganised inside.** Each part of it (the term list,
+  restore, text mode, what this machine can do, the decisions on each finding)
+  now has its own tested piece of code, and the window reaches the operating
+  system through one place. Nothing about how it works should look different;
+  it is what makes the next changes safer.
+- **Two dependency advisories, one in `transformers` and one in Pillow, do not
+  affect FreeDocs**: they are in a web server (`transformers serve`) and an
+  image module (`ImageMath`) the app never runs. The dependency check now
+  records why. The newer `transformers` would also change the libraries behind
+  name detection, so it will come once its effect on detection is measured.
+  (This was prepared as 2.1.1, which was never released on its own.)
 
 ## 2.1.0 — 2026-12-20
 
