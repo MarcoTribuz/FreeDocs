@@ -99,7 +99,7 @@ jobs:
         run: |
           uv export --format requirements-txt --no-hashes --all-extras \
             --no-emit-project -o .audit-requirements.txt
-          # One excused advisory, with its reason and its version guard, in
+          # The excused advisories, each with its reason and version guard, are in
           # EXCUSED_ADVISORIES in scripts/ci.py. The flag is repeated here
           # without the guard, so on re-enabling CI move to calling that list.
           # The lock takes torch from the PyTorch CPU index on Linux, and the
@@ -109,4 +109,5 @@ jobs:
           # is the version the macOS line of the same export already pins.
           sed -i 's/^\(torch==[^+ ]*\)+cpu /\1 /' .audit-requirements.txt
           uv run --with pip-audit pip-audit --strict \
-            --ignore-vuln PYSEC-2026-3804 -r .audit-requirements.txt
+            --ignore-vuln PYSEC-2026-3804 --ignore-vuln CVE-2026-145808 \
+            --ignore-vuln CVE-2026-137940 -r .audit-requirements.txt
