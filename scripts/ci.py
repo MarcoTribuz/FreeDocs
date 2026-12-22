@@ -311,35 +311,69 @@ EXCUSED_ADVISORIES = (
             "weight_map."
         ),
     ),
+    Excused(
+        advisory="CVE-2026-145808",
+        package="transformers",
+        version="5.13.1",
+        reason=(
+            "the `transformers serve` command does not enforce its force_model pin in "
+            "/load_model and /v1/audio/transcriptions. That is an HTTP server this "
+            "project never starts: transformers arrives through peft for the NER "
+            "model, and the engine's own `serve` is rpc.serve over a JSON pipe. 5.25.0 "
+            "fixes it, but taking it also forks gliner2 by interpreter (2.2.0 on the "
+            "3.10 floor) and moves huggingface-hub to 2.x, a change to the NER stack "
+            "that has to be measured with `freedocs benchmark`, not taken as a lock "
+            "refresh. Remove this entry with that upgrade."
+        ),
+    ),
+    Excused(
+        advisory="CVE-2026-137940",
+        package="pillow",
+        version="13.0.0",
+        reason=(
+            "INT32_MIN / -1 overflow in ImageMath's integer divide and modulo. Nothing "
+            "here evaluates ImageMath: Pillow arrives only through python-pptx, which "
+            "uses Image to read picture sizes and ImageFont for text fitting, and the "
+            "engine imports PIL nowhere. No fixed release exists yet; remove this "
+            "entry when one does."
+        ),
+    ),
 )
 
 
-def locked_version(package: str) -> str | None:
-    """The version `uv.lock` pins for ``package``, read without a TOML parser.
+def locked_versions(package: str) -> list[str]:
+    """Every version `uv.lock` pins for ``package``, read without a TOML parser.
 
     This script runs on whatever `python3` the machine has, which may predate
     `tomllib`. The anchor is the `[[package]]` block's own `name` line followed by
     its `version` line, the same exact shape `scripts/version.py` edits.
+
+    A list, not the first match: when a package's newest release drops the 3.10
+    floor, uv forks the resolution and the lock holds one block per interpreter
+    range. Pillow did exactly that (12.3.0 below 3.11, 13.0.0 above), and reading
+    only the first block meant an advisory against 13.0.0 could never be excused
+    while 13.0.0 was the version every shipped build ran.
     """
     lock = (ENGINE / "uv.lock").read_text(encoding="utf-8")
-    found = re.search(
+    return re.findall(
         rf'^name = "{re.escape(package)}"\nversion = "([^"]+)"$', lock, flags=re.MULTILINE
     )
-    return found.group(1) if found else None
 
 
 def excused_arguments() -> list[str]:
     """`--ignore-vuln` flags for the advisories still pinned as judged."""
     flags: list[str] = []
     for entry in EXCUSED_ADVISORIES:
-        pinned = locked_version(entry.package)
-        if pinned == entry.version:
-            print(f"note  excusing {entry.advisory} ({entry.package} {pinned}): {entry.reason}")
+        pinned = locked_versions(entry.package)
+        if entry.version in pinned:
+            print(
+                f"note  excusing {entry.advisory} ({entry.package} {entry.version}): {entry.reason}"
+            )
             flags += ["--ignore-vuln", entry.advisory]
         else:
             print(
                 f"note  {entry.advisory} was excused for {entry.package} {entry.version} and "
-                f"the lock now pins {pinned}; it is audited again"
+                f"the lock now pins {', '.join(pinned) or 'nothing'}; it is audited again"
             )
     return flags
 
