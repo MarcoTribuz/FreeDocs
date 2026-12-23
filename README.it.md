@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.svg">
-    <img src="assets/brand/wordmark-light.svg" alt="FreeDocs" width="272">
+    <img src="assets/brand/wordmark-light.svg" alt="FreeDocs" width="224">
   </picture>
 </p>
 

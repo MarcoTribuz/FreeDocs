@@ -1,5 +1,5 @@
-import type { Finding, Inspection } from './engine';
-import { blocks, codePointOffsets, rebucket, segment, type Block, type Segment } from './highlight';
+import type { Finding, Inspection } from '../engine';
+import { blocks, codePointOffsets, rebucket, segment, type Block, type Segment } from '../highlight';
 
 /**
  * What the review pane is looking at, and what the person looking at it chose.
@@ -193,6 +193,23 @@ export function visibleFindings(inspection: Inspection): number[] {
 			if (query && !finding.text.toLowerCase().includes(query)) return false;
 			return true;
 		});
+}
+
+/**
+ * Choose a type in the sidebar, or choose it again to clear it.
+ *
+ * The filter used to be read by the list view only, so in the document a click
+ * changed nothing visible. Now the document dims every other type, and here the
+ * first value of the chosen one is selected and brought into view through
+ * `jump`, which both document surfaces already answer. In the list view there
+ * is nothing to scroll to, and a `jump` left pending would fire later, on the
+ * next switch to the document, so it is not set.
+ */
+export function filterBy(entity: string, inspection: Inspection | null | undefined): void {
+	review.filter = review.filter === entity ? '' : entity;
+	if (!review.filter || !inspection || review.mode !== 'document') return;
+	const first = visibleFindings(inspection)[0];
+	if (first !== undefined) review.jump = first;
 }
 
 /** Every entity type present, so the filter offers only what is there. */

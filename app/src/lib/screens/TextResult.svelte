@@ -1,11 +1,8 @@
 <script lang="ts">
-	import {
-		goTo,
-		newText,
-		runRestoreText,
-		session,
-		textRestoreSource
-	} from '$lib/app.svelte';
+	import { machine } from '$lib/vm/machine.svelte';
+	import { newText } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
+	import { text } from '$lib/vm/text.svelte';
 	import { announce } from '$lib/announce.svelte';
 	import { copyText } from '$lib/clipboard';
 	import { categoryOf } from '$lib/entities';
@@ -30,9 +27,9 @@
 
 	const m = $derived(i18n.m);
 	let heading: HTMLHeadingElement | undefined = $state();
-	const result = $derived(session.textResult);
-	const restored = $derived(session.textRestored);
-	const source = $derived(textRestoreSource());
+	const result = $derived(text.result);
+	const restored = $derived(text.restored);
+	const source = $derived(text.restoreSource);
 
 	/** Which copy button last answered, and how, shown beside it for a moment. */
 	let copied = $state<{ which: 'scrubbed' | 'restored'; ok: boolean } | null>(null);
@@ -54,7 +51,7 @@
 <div class="head">
 	<h2 bind:this={heading} tabindex="-1">{m.textResultTitle()}</h2>
 	<div class="actions">
-		<Button variant="secondary" onclick={() => goTo('review')}>{m.back()}</Button>
+		<Button variant="secondary" onclick={() => wizard.goTo('review')}>{m.back()}</Button>
 		<Button variant="ghost" onclick={newText}>{m.textNew()}</Button>
 	</div>
 </div>
@@ -148,7 +145,7 @@
 			<label class="paste">
 				<span class="label">{m.textReplyLabel()}</span>
 				<textarea
-					bind:value={session.replyText}
+					bind:value={() => text.reply, (value) => text.setReply(value)}
 					rows="10"
 					spellcheck="false"
 					placeholder={m.textReplyPlaceholder()}
@@ -161,19 +158,19 @@
 					type="password"
 					autocomplete="current-password"
 					label={m.restorePassphrase()}
-					bind:value={session.textRestorePassphrase}
+					bind:value={() => text.restorePassphrase, (value) => text.typeRestorePassphrase(value)}
 				/>
 			{/if}
 			<div class="row">
 				<Button
 					variant="primary"
-					loading={session.busy === 'restore'}
-					disabled={!session.replyText.trim() ||
-						session.busy !== null ||
-						(source === 'file' && !session.textRestorePassphrase)}
-					onclick={runRestoreText}
+					loading={wizard.busy === 'restore'}
+					disabled={!text.reply.trim() ||
+						wizard.busy !== null ||
+						(source === 'file' && !text.restorePassphrase)}
+					onclick={() => text.restore()}
 				>
-					{session.busy === 'restore' ? m.restoring() : m.textRestore()}
+					{wizard.busy === 'restore' ? m.restoring() : m.textRestore()}
 				</Button>
 			</div>
 		</Card>
@@ -236,9 +233,9 @@
 	{/if}
 {/if}
 
-{#if session.caps?.caveats.length}
+{#if machine.caps?.caveats.length}
 	<Callout tone="info" verbatim>
-		{#each session.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
+		{#each machine.caps.caveats as caveat (caveat)}<p>{caveat}</p>{/each}
 	</Callout>
 {/if}
 

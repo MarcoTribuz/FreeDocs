@@ -65,6 +65,11 @@ load on their own when a file in their directory is read:
   bundle. Read it before touching `app/`, `engine/packaging/` or
   `engine/freedocs/diagnostics.py`.
 
+The brand — tokens, logo, guidelines, tone of voice — lives in its own public
+repository, `MarcoTribuz/freedocs-brand`, with its own `CLAUDE.md`, so the
+website can take it from the same place. `assets/brand/` and the token blocks
+of `app/src/app.css` are this repository's copy of it.
+
 A section named in italics in one file may be in another of the three. **A fact
 worth remembering about this project goes in one of these files or in `docs/`,
 never only in Claude's local memory**, which does not travel with the repository.

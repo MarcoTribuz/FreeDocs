@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { machine } from '$lib/vm/machine.svelte';
 	/**
 	 * Right-click on a selection in the document: "add this to the values to
 	 * remove". One item, and it goes where the sidebar's switch says - the term
@@ -9,7 +10,7 @@
 	 * webview's own menu is left alone. Nothing here judges the value: the
 	 * engine matches it and says what it found.
 	 */
-	import { addSelected, session } from '$lib/app.svelte';
+	import { decisions } from '$lib/vm/decisions.svelte';
 	import type { Inspection } from '$lib/engine';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { alreadyRemoved, selectedValue } from '$lib/selection';
@@ -35,7 +36,7 @@
 			const selection = window.getSelection();
 			if (!selection || selection.isCollapsed || !selection.rangeCount) return;
 			if (!element.contains(selection.getRangeAt(0).commonAncestorContainer)) return;
-			const value = selectedValue(selection.toString(), session.caps?.term_max_characters);
+			const value = selectedValue(selection.toString(), machine.caps?.term_max_characters);
 			if (!value || alreadyRemoved(value, inspection.findings)) return;
 			event.preventDefault();
 			menu = { x: event.clientX, y: event.clientY, value };
@@ -62,7 +63,7 @@
 				onselect: () => {
 					const value = chosen;
 					window.getSelection()?.removeAllRanges();
-					void addSelected(path, value);
+					void decisions.addSelected(path, value);
 				}
 			}
 		]}

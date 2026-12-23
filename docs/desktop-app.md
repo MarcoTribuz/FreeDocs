@@ -233,10 +233,12 @@ lib/components/         the primitives; lib/screens/ the three steps and their p
 **Tokens carry their measured contrast ratio as a comment.** There is no contrast
 checker in this pipeline, so a number beside the token is the cheapest thing an
 edit can violate. Three tokens were rejected by that measurement rather than by
-taste: white on the brand accent `#2f9e79` is 3.34:1, below what a button label
-needs, so the fill is the same hue at `#22785c`; `--text-3` was 4.26:1 and moved;
-the `place` underline was 2.77:1 against its own tint. In dark mode a white label
-on the accent measured 2.40:1, so that label is dark.
+taste (while the brand was green): white on `#2f9e79` was 3.34:1, below what a
+button label needs, so the fill became `#22785c`; `--text-3` was 4.26:1 and moved;
+the `place` underline was 2.77:1 against its own tint. The petrol and lime that
+replaced the green in December 2026 were measured the same way before any of
+them was written down: the lime is 1.2:1 on white, so it is confined to dark
+grounds, and the dark theme's accent label is dark (11.5:1).
 
 **Secondary text is a colour, not an `opacity`.** Opacity cannot be measured for
 contrast and dims a border along with the text inside it.

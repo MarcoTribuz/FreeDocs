@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The same icon cut for 32 px and below: thicker brackets, larger letters.
+       Source of 32x32.png and Square30x30Logo.png only.
+       Letters are IBM Plex Sans Bold outlines (scripts/brand_text.py). -->
+  <title>FreeDocs</title>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0e2a33"/>
+  <g transform="translate(100 100) scale(8.24)">
+<g fill="none" stroke="#c6f05a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M28 26H18V74H28"/><path d="M72 26H82V74H72"/></g>
+<path d="M35.5 64V47.6H32.5V43H35.5V40.5Q35.5 37.5 37.1 35.9Q38.7 34.4 41.8 34.4H45.6V39H41.4V43H45.6V47.6H41.4V64ZM59.6 64V60.5H59.4Q59 62.2 57.4 63.3Q55.8 64.5 53.8 64.5Q51.1 64.5 49.3 63.2Q47.5 62 46.6 59.5Q45.7 57 45.7 53.5Q45.7 49.9 46.6 47.5Q47.5 45 49.3 43.8Q51.1 42.5 53.8 42.5Q55.8 42.5 57.4 43.6Q59 44.8 59.4 46.5H59.6V34.4H65.5V64ZM55.7 59.7Q56.9 59.7 57.7 59.3Q58.6 59 59.1 58.3Q59.6 57.6 59.6 56.6V50.4Q59.6 49.4 59.1 48.7Q58.6 48 57.7 47.7Q56.9 47.3 55.7 47.3Q54.1 47.3 53 48.5Q51.9 49.7 51.9 51.7V55.3Q51.9 57.3 53 58.5Q54.1 59.7 55.7 59.7Z" fill="#e3f1f2"/>
+  </g>
+</svg>

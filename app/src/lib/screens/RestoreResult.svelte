@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { revealItemInDir } from '@tauri-apps/plugin-opener';
-	import { clearRestore, goTo, session } from '$lib/app.svelte';
+	import { openFolder } from '$lib/app.svelte';
+	import { wizard } from '$lib/vm/wizard.svelte';
+	import { restore } from '$lib/vm/restore.svelte';
 	import { i18n } from '$lib/i18n/index.svelte';
 	import { basename } from '$lib/format';
 	import { categoryOf } from '$lib/entities';
@@ -20,15 +21,15 @@
 	 */
 
 	const m = $derived(i18n.m);
-	const result = $derived(session.restoreResult);
+	const result = $derived(restore.result);
 	let heading: HTMLHeadingElement | undefined = $state();
 </script>
 
 <div class="head">
 	<h2 bind:this={heading} tabindex="-1">{m.restoreResultTitle()}</h2>
 	<div class="actions">
-		<Button variant="secondary" onclick={() => goTo('file')}>{m.back()}</Button>
-		<Button variant="ghost" onclick={clearRestore}>{m.restoreAgain()}</Button>
+		<Button variant="secondary" onclick={() => wizard.goTo('file')}>{m.back()}</Button>
+		<Button variant="ghost" onclick={() => restore.clear()}>{m.restoreAgain()}</Button>
 	</div>
 </div>
 
@@ -68,7 +69,7 @@
 
 		<p class="path">
 			<span class="mono">{result.output}</span>
-			<Button variant="link" icon="folder-open" onclick={() => revealItemInDir(result.output)}>
+			<Button variant="link" icon="folder-open" onclick={() => openFolder(result.output)}>
 				{m.openFolder()}
 			</Button>
 		</p>
