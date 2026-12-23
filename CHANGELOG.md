@@ -23,7 +23,7 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
-## 2.2.0 — 2026-12-22
+## 2.2.0 — 2026-12-23
 
 - **A new look.** FreeDocs has a new mark, the initials inside a placeholder's
   brackets, and the name is written the same way, Free[Docs]. The colours are
