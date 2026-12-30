@@ -14,6 +14,10 @@ export const en = {
 	appearanceLight: () => 'Light',
 	appearanceDark: () => 'Dark',
 	language: () => 'Language',
+	updates: () => 'Updates',
+	updatesAutomatic: () => 'Check for new versions automatically',
+	updatesNote: () => 'Asks GitHub once a day. Nothing about you or your documents is sent.',
+	updatesCheck: () => 'Check now',
 
 	capabilitiesLabel: () => 'What this build can do',
 	engineVersion: ({ version }) => `engine ${version}`,

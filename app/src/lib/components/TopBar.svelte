@@ -10,6 +10,7 @@
 	import Logo from './Logo.svelte';
 	import Popover from './Popover.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
+	import UpdateSettings from './UpdateSettings.svelte';
 	import { ui } from '$lib/ui.svelte';
 
 	/**
@@ -282,6 +283,7 @@
 					onchange={(value) => theme.set(value)}
 				/>
 			</div>
+			<UpdateSettings />
 		</div>
 	{/snippet}
 

@@ -14,6 +14,10 @@ export const de = {
 	appearanceLight: () => 'Hell',
 	appearanceDark: () => 'Dunkel',
 	language: () => 'Sprache',
+	updates: () => 'Updates',
+	updatesAutomatic: () => 'Automatisch nach neuen Versionen suchen',
+	updatesNote: () => 'Fragt einmal am Tag bei GitHub nach. Über Sie oder Ihre Dokumente wird nichts gesendet.',
+	updatesCheck: () => 'Jetzt suchen',
 
 	capabilitiesLabel: () => 'Was dieser Build kann',
 	engineVersion: ({ version }) => `Engine ${version}`,

@@ -20,6 +20,10 @@ export const fr = {
 	appearanceLight: () => 'Clair',
 	appearanceDark: () => 'Sombre',
 	language: () => 'Langue',
+	updates: () => 'Mises à jour',
+	updatesAutomatic: () => 'Rechercher automatiquement les nouvelles versions',
+	updatesNote: () => 'Interroge GitHub une fois par jour. Rien sur vous ni sur vos documents n’est envoyé.',
+	updatesCheck: () => 'Rechercher maintenant',
 
 	capabilitiesLabel: () => 'Ce que cette version sait faire',
 	engineVersion: ({ version }) => `moteur ${version}`,

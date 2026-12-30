@@ -32,6 +32,12 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# Already in the tree through Tauri's own macOS windowing; named here for the
+# Sparkle updater (`src/updater.rs`), which loads its framework at run time.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSBundle", "NSError", "NSString"] }
+
 [dev-dependencies]
 # The first Rust tests in this crate. `portable_env` is pure given a root path,
 # so it needs a directory tree and nothing else — everything around it needs a

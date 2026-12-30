@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Merged into the release app's Info.plist by tauri.updater.conf.json, and into
+	no other build. SUEnableAutomaticChecks is absent on purpose: Sparkle then
+	asks the person, once, and checks nothing before they answer. See
+	src/updater.rs.
+-->
+<plist version="1.0">
+<dict>
+	<key>SUFeedURL</key>
+	<string>https://github.com/MarcoTribuz/FreeDocs/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>iOaETNe9fNU3IWwZbbXs5vHWlWn57oq+76D7/lH0tik=</string>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
+</dict>
+</plist>
