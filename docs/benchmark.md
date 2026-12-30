@@ -13,7 +13,7 @@ them is measured rather than asserted.
 
 `freedocs benchmark` prints the counts it actually loaded. **Trust that line over
 any figure written down here** — this page is a snapshot of a run on
-2026-08-23, and the corpus grows.
+2026-12-30, and the corpus grows.
 
 ## The headline is not F1
 
@@ -24,10 +24,10 @@ detector that redacts the page leaks nothing and is useless).
 
 | Layers | Coverage | Over-redaction | Exact micro-F1 | Command |
 |---|---|---|---|---|
-| L1 checksums only | 70.3% | 1.1% | 0.738 | `--detectors l1` |
-| NER only | 86.6% | 1.7% | 0.793 | `--detectors ner` |
-| **Everything (default)** | **99.6%** | **2.2%** | **0.929** | *(no flag)* |
-| Everything, as a scrub applies it | 99.6% | 2.0% | 0.933 | `--apply-min-confidence 0.5` |
+| L1 checksums only | 70.3% | 1.0% | 0.741 | `--detectors l1` |
+| NER only | 86.4% | 1.7% | 0.793 | `--detectors ner` |
+| **Everything (default)** | **99.6%** | **2.1%** | **0.932** | *(no flag)* |
+| Everything, as a scrub applies it | 99.6% | 1.9% | 0.936 | `--apply-min-confidence 0.5` |
 
 `evaluate()` calls `detect()` directly, so `Policy.min_confidence` is **not**
 applied by default: the bare command measures the detector, the last row measures
@@ -50,7 +50,7 @@ COMPANY_ID                28    27  100.0%   1.00   0.96   0.98
 CREDIT_CARD               12    12  100.0%   1.00   1.00   1.00
 EMAIL                     39    39  100.0%   1.00   1.00   1.00
 IBAN                      23    23  100.0%   1.00   1.00   1.00
-IP_ADDRESS                20    24  100.0%   0.83   1.00   0.91
+IP_ADDRESS                20    20  100.0%   1.00   1.00   1.00
 JOB_TITLE                 52    52   92.3%   0.92   0.92   0.92
 LOCATION                  35    33   94.3%   0.85   0.80   0.82
 MAC_ADDRESS               12    12  100.0%   1.00   1.00   1.00
@@ -84,8 +84,8 @@ higher one are excluded by name instead.
 uv run freedocs benchmark --countries ch,it
 ```
 
-Switzerland and Italy alone: 97.7% coverage at 1.9% over-redaction, exact F1
-0.881. Enabling the other ten takes over-redaction from 1.9% to 2.2% and buys 1.9
+Switzerland and Italy alone: 97.7% coverage at 1.8% over-redaction, exact F1
+0.884. Enabling the other ten takes over-redaction from 1.8% to 2.1% and buys 1.9
 points of coverage plus 0.048 of F1.
 
 Per-country precision is where a weak check digit shows:
@@ -102,9 +102,14 @@ they are inert, and the benchmark is charging for work the pipeline never does.
 
 ## The over-redaction is nearly all ambiguity with no checksum behind it
 
-A four-part firmware version is indistinguishable from an IPv4 address; an
-eight-digit customer number is a valid Italian landline. That is why IP and PHONE
-precision sit where they do, and no regex can settle either.
+An eight-digit customer number is a valid Italian landline. That is why PHONE
+precision sits where it does, and no regex can settle it.
+
+A four-part firmware version has the shape of an IPv4 address too, and that one
+the text does settle: a version word directly in front of it ("Firmware version
+2.14.6.3") means it is left alone. Addresses in `192.168.0.0/16` and
+`172.16.0.0/12` are removed even then, because no product numbers its versions
+that way. IP precision went from 0.83 to 1.00 with coverage unchanged.
 
 **A phone number written the way a local writes it is only findable by that
 country's plan, and that is what those plans cost.** The region-less pass alone

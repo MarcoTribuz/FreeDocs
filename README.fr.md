@@ -222,9 +222,9 @@ et anglais ; 485 d'entre elles sont des entités que la politique retire vraimen
 
 | Couches | Couverture | Sur-rédaction | Micro-F1 exact |
 |---|---|---|---|
-| Sommes de contrôle seules | 70.3 % | 1.1 % | 0.738 |
-| Encodeur seul | 86.6 % | 1.7 % | 0.793 |
-| **Les deux (par défaut)** | **99.6 %** | **2.2 %** | **0.929** |
+| Sommes de contrôle seules | 70.3 % | 1.0 % | 0.741 |
+| Encodeur seul | 86.4 % | 1.7 % | 0.793 |
+| **Les deux (par défaut)** | **99.6 %** | **2.1 %** | **0.932** |
 
 La **couverture** compte les entités de référence retirées *entièrement* — une
 portion de span est une fuite, car un `Rossi` laissé en place identifie encore
@@ -240,11 +240,17 @@ synthétique : ces chiffres classent des configurations entre elles et ne sont p
 un résultat de benchmark publiable.** L'outil imprime cette mise en garde de
 lui-même, chaque fois. → [benchmark](docs/benchmark.md)
 
+Un adaptateur existe pour les cas de test publics de Drawerrr : commandes, types
+couverts et résultats → [evaluation](docs/evaluation.md)
+
 ## Ce qu'il ne fait pas
 
 La liste honnête, parce que les échecs d'un outil comme celui-ci sont silencieux
 par nature.
 
+- **Il ne cherche pas les secrets.** Mots de passe, clés d'API, jetons d'accès et
+  JWT ne sont pas détectés, ni un numéro de sécurité sociale américain sans le
+  modèle. Il nettoie des documents, il ne surveille pas un agent IA.
 - **Il n'élimine pas le risque de ré-identification.** Un document privé de tout
   nom peut encore dire « la seule femme associée du bureau de Lugano, recrutée en
   mars 2019 ». Les quasi-identifiants sont signalés et rapportés, jamais réécrits
