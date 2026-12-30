@@ -45,6 +45,7 @@ CAVEATS = [
     "Place names are the weakest category, and both remaining misses are the "
     "same case: a place that is also somebody's surname in the same document, "
     "where the name was found and the place was not. No pattern settles that.",
+    "Passwords, API keys, access tokens and other secrets are not detected.",
     # Said plainly because it is the one category where a *removal* would be the
     # error. Nationality, religion and political affiliation are GDPR Article 9
     # special categories, and this tool neither removes nor reports them.

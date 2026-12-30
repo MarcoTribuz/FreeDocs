@@ -203,10 +203,10 @@ def test_annotated_phone_numbers_are_real_numbers():
 #: the benchmark — 0.67 with all thirteen plans on, against 1.00 with only the
 #: region-less pass. Pinning those matches here would be pinning one version of
 #: the phonenumbers metadata.
-KNOWN_UNANNOTATED = {
-    # A four-part firmware version is indistinguishable from an IPv4 address.
-    ("ipv4", "2.14.6.3"),
-}
+#:
+#: Empty since the version word in front of a dotted quad is read: the firmware
+#: line in each corpus file was the one entry.
+KNOWN_UNANNOTATED: set[tuple[str, str]] = set()
 
 
 def test_no_unexpected_identifier_is_found_outside_the_annotations():

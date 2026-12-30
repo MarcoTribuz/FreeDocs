@@ -12,9 +12,11 @@ finds none, leaving the final call to :class:`~freedocs.core.policy.Policy`.
 
 from __future__ import annotations
 
+import ipaddress
 import re
+from bisect import bisect_right
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 
 from ..core.errors import MissingDependency
@@ -76,6 +78,9 @@ class Rule:
     shrink_to_fit: bool = False
     #: Never trim below this many characters while shrinking.
     min_length: int = 8
+    #: Given the text just before a candidate and the candidate, whether to refuse
+    #: it. For a value no checksum can settle but the word in front of it can.
+    refuse_after: Callable[[str, str], bool] | None = None
 
     def find_valid(self, candidate: str) -> str | None:
         """The candidate itself, or its longest valid prefix, or None."""
@@ -180,6 +185,67 @@ def _always(_: str) -> bool:
 def _valid_ipv4(text: str) -> bool:
     parts = text.split(".")
     return len(parts) == 4 and all(part.isdigit() and int(part) <= 255 for part in parts)
+
+
+#: A word saying the dotted quad after it is a version, in the languages covered.
+#: It has to stand directly in front: "version 4 on 10.0.0.5" still names a host.
+_VERSION_WORD = re.compile(
+    r"(?<![^\W_])(?:version\w*|semver|release|firmware|micrologiciel)[ ]?[:=]?[ ]?$",
+    re.IGNORECASE,
+)
+
+#: Private ranges no product numbers its versions in. Exempt from the rule above,
+#: because "firmware 192.168.1.1" is a router and leaving it would be a leak.
+_NEVER_A_VERSION = tuple(
+    ipaddress.ip_network(block) for block in ("192.168.0.0/16", "172.16.0.0/12")
+)
+
+
+def _is_a_version(before: str, quad: str) -> bool:
+    if not _VERSION_WORD.search(before):
+        return False
+    # Rebuilt from integers: ipaddress refuses the leading zeros the rule accepts.
+    address = ipaddress.ip_address(".".join(str(int(part)) for part in quad.split(".")))
+    return not any(address in block for block in _NEVER_A_VERSION)
+
+
+#: Four hex digits first, which every address a host is given has: global, unique
+#: local and link-local all do. It is what keeps a clock time, a slice written
+#: ``[1::2]`` and a C++ ``::`` out before the parser is asked. The dotted tail is
+#: the IPv4-mapped form, taken whole so no octet is left behind.
+_IPV6 = re.compile(
+    r"(?<![\w:.])[0-9A-Fa-f]{4}(?:::?[0-9A-Fa-f]{1,4})*"
+    r"(?:::?(?:\d{1,3}\.){3}\d{1,3}|::)?"
+    r"(?!\w|::|:[0-9A-Fa-f]{1,4}\b|\.\d)"
+)
+
+
+def _valid_ipv6(text: str) -> bool:
+    # A digit is required because "dead::beef" is a valid address and also how a
+    # programmer writes a path through two namespaces.
+    if not any(char.isdigit() for char in text):
+        return False
+    try:
+        ipaddress.IPv6Address(text)
+    except ValueError:
+        return False
+    return True
+
+
+#: A UUID's groups are digits often enough to pass Luhn: the nil UUID was
+#: reported as two card numbers.
+_UUID = re.compile(
+    r"(?<![\w-])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![\w-])",
+)
+
+#: Typographic spaces and hyphens, each onto the plain character it stands for.
+#: One code point for one code point, so an offset into the translated text is an
+#: offset into the original. Tab and newline are absent on purpose: they separate
+#: cells and cached values, and joining those invents identifiers.
+_TYPOGRAPHY = {
+    **dict.fromkeys((0x00A0, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000), " "),
+    **dict.fromkeys((0x2010, 0x2011), "-"),
+}
 
 
 def build_rules(countries: Sequence[str] | None = None) -> list[Rule]:
@@ -641,6 +707,13 @@ def build_rules(countries: Sequence[str] | None = None) -> list[Rule]:
             name="ipv4",
             pattern=re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
             validate=_valid_ipv4,
+            refuse_after=_is_a_version,
+        ),
+        Rule(
+            entity=EntityType.IP_ADDRESS,
+            name="ipv6",
+            pattern=_IPV6,
+            validate=_valid_ipv6,
         ),
         Rule(
             entity=EntityType.MAC_ADDRESS,
@@ -681,10 +754,31 @@ class ValidatorDetector:
             self.phone_regions = tuple(country.upper() for country in chosen)
 
     def detect(self, text: str) -> list[Finding]:
-        findings = list(self._rule_findings(text))
+        """Every identifier in ``text``, reported in the document's own spelling.
+
+        Rules read a copy with typographic spaces made plain. Word and French
+        typesetting group an IBAN or a card number with non-breaking and thin
+        spaces, the patterns say ``[ ]``, and every such number was left in the
+        document with nothing to show it had been missed.
+        """
+        plain = text.translate(_TYPOGRAPHY)
+        findings = list(self._rule_findings(plain))
         if self.detect_phones:
-            findings.extend(self._phone_findings(text))
-        return findings
+            findings.extend(self._phone_findings(plain))
+        # Contained, not overlapping: a value that only starts inside a UUID is
+        # not part of it, and dropping that one would be a leak.
+        uuids = [match.span() for match in _UUID.finditer(plain)]
+        starts = [start for start, _ in uuids]
+
+        def inside_a_uuid(span: Span) -> bool:
+            index = bisect_right(starts, span.start) - 1
+            return index >= 0 and span.end <= uuids[index][1]
+
+        return [
+            replace(finding, text=text[finding.span.start : finding.span.end])
+            for finding in findings
+            if not inside_a_uuid(finding.span)
+        ]
 
     def _rule_findings(self, text: str) -> Iterator[Finding]:
         for rule in self.rules or ():
@@ -696,6 +790,10 @@ class ValidatorDetector:
                 # the end, and a stale end would splice the wrong characters.
                 start = match.start()
                 end = start + len(accepted)
+                if rule.refuse_after is not None and rule.refuse_after(
+                    text[max(0, start - 40) : start], accepted
+                ):
+                    continue
                 yield Finding(
                     span=Span(start, end),
                     entity=rule.entity,
