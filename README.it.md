@@ -218,9 +218,9 @@ inglese; 485 di quelle sono entità che la policy rimuove davvero.
 
 | Layer | Copertura | Sovra-redazione | Micro-F1 esatta |
 |---|---|---|---|
-| Solo checksum | 70.3% | 1.1% | 0.738 |
-| Solo encoder | 86.6% | 1.7% | 0.793 |
-| **Entrambi (default)** | **99.6%** | **2.2%** | **0.929** |
+| Solo checksum | 70.3% | 1.0% | 0.741 |
+| Solo encoder | 86.4% | 1.7% | 0.793 |
+| **Entrambi (default)** | **99.6%** | **2.1%** | **0.932** |
 
 La **copertura** conta le entità gold rimosse *interamente* — una porzione di span
 è una fuga, perché un `Rossi` rimasto identifica ancora qualcuno. La
@@ -235,11 +235,17 @@ numeri classificano configurazioni una rispetto all'altra e non sono un risultat
 di benchmark pubblicabile.** Lo strumento stampa quel caveat da sé, ogni volta.
 → [benchmark](docs/benchmark.md)
 
+C'è anche un adattatore per i casi di test pubblici di Drawerrr: comandi, tipi
+coperti e risultati → [evaluation](docs/evaluation.md)
+
 ## Cosa non fa
 
 La lista onesta, perché i fallimenti di uno strumento come questo sono silenziosi
 per natura.
 
+- **Non cerca segreti.** Password, chiavi API, token di accesso e JWT non vengono
+  rilevati, e nemmeno un Social Security number americano senza il modello.
+  Pulisce documenti, non sorveglia quello che fa un agente AI.
 - **Non elimina il rischio di re-identificazione.** Un documento privato di ogni
   nome può ancora dire "l'unica donna partner dell'ufficio di Lugano, assunta a
   marzo 2019". I quasi-identificatori vengono segnalati e riportati, mai riscritti

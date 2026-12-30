@@ -209,9 +209,9 @@ documents; 485 of them are entities the policy actually removes.
 
 | Layers | Coverage | Over-redaction | Exact micro-F1 |
 |---|---|---|---|
-| Checksums only | 70.3% | 1.1% | 0.738 |
-| Encoder only | 86.6% | 1.7% | 0.793 |
-| **Both (default)** | **99.6%** | **2.2%** | **0.929** |
+| Checksums only | 70.3% | 1.0% | 0.741 |
+| Encoder only | 86.4% | 1.7% | 0.793 |
+| **Both (default)** | **99.6%** | **2.1%** | **0.932** |
 
 **Coverage** is gold entities *fully* removed — a partial span is a leak, because
 `Rossi` left behind still identifies someone. **Over-redaction** is characters
@@ -225,10 +225,34 @@ detector nominated. **The corpus is small and synthetic — these numbers rank
 configurations against each other and are not a published benchmark result.** The
 tool prints that caveat itself, every time. → [benchmark](docs/benchmark.md)
 
+### Running the public test cases
+
+FreeDocs has a text adapter for the
+[Drawerrr data-leakage harness](https://github.com/drawerrr-challenge/eval-data-leakage).
+From an empty folder, with Python 3.10 to 3.12:
+
+```bash
+git clone https://github.com/MarcoTribuz/FreeDocs.git
+git clone https://github.com/drawerrr-challenge/eval-data-leakage.git
+python3 -m venv .venv && source .venv/bin/activate
+pip install ./eval-data-leakage ./FreeDocs/engine
+
+python -m drawerrr_eval run --outcome data_leakage \
+  --adapter FreeDocs/integrations/drawerrr/adapter.py \
+  --cases eval-data-leakage/cases/public/data_leakage/text/iban \
+  --out results/iban.json
+```
+
+No model download, no network, under a second per case. What is in scope, every
+category in one command, and the results → [evaluation](docs/evaluation.md)
+
 ## What it does not do
 
 The honest list, because the failures of a tool like this are silent by nature.
 
+- **It does not look for secrets.** Passwords, API keys, access tokens and JWTs
+  are not detected, and neither is a US Social Security number without the model.
+  It cleans documents; it does not watch what an AI agent does.
 - **It does not eliminate re-identification risk.** A document stripped of every
   name can still say "the only female partner in the Lugano office, hired in
   March 2019". Quasi-identifiers are flagged and reported, never silently

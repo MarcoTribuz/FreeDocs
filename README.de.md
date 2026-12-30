@@ -222,9 +222,9 @@ tatsächlich entfernt.
 
 | Ebenen | Abdeckung | Über-Redaktion | Exakter Mikro-F1 |
 |---|---|---|---|
-| Nur Prüfsummen | 70.3 % | 1.1 % | 0.738 |
-| Nur Encoder | 86.6 % | 1.7 % | 0.793 |
-| **Beide (Standard)** | **99.6 %** | **2.2 %** | **0.929** |
+| Nur Prüfsummen | 70.3 % | 1.0 % | 0.741 |
+| Nur Encoder | 86.4 % | 1.7 % | 0.793 |
+| **Beide (Standard)** | **99.6 %** | **2.1 %** | **0.932** |
 
 **Abdeckung** meint Gold-Entitäten, die *vollständig* entfernt wurden — ein
 Teil-Span ist ein Leck, denn ein übrig gebliebenes `Rossi` identifiziert immer noch
@@ -240,11 +240,17 @@ Zahlen ordnen Konfigurationen gegeneinander ein und sind kein
 veröffentlichungsfähiges Benchmark-Ergebnis.** Das Werkzeug druckt diesen
 Vorbehalt selbst, jedes Mal. → [Benchmark](docs/benchmark.md)
 
+Für die öffentlichen Testfälle von Drawerrr gibt es einen Adapter: Befehle,
+abgedeckte Typen und Ergebnisse → [evaluation](docs/evaluation.md)
+
 ## Was es nicht tut
 
 Die ehrliche Liste, denn die Fehler eines solchen Werkzeugs sind von Natur aus
 lautlos.
 
+- **Es sucht keine Geheimnisse.** Passwörter, API-Schlüssel, Zugriffstoken und
+  JWTs werden nicht erkannt, eine US-Sozialversicherungsnummer ohne das Modell
+  auch nicht. Es bereinigt Dokumente und überwacht keinen KI-Agenten.
 - **Es beseitigt das Re-Identifikationsrisiko nicht.** Ein Dokument ohne jeden
   Namen kann immer noch sagen: "die einzige Partnerin im Büro Lugano, eingestellt
   im März 2019". Quasi-Identifikatoren werden markiert und berichtet, niemals

@@ -178,8 +178,8 @@ cannot make, and the site breaking one would be the site lying for the product.
   "guarantees", "ensures compliance", "GDPR-compliant". *(src: `CLAUDE.md`
   Conventions: "Never claim the output is guaranteed clean.")*
 - **Every figure comes from a `freedocs benchmark` run** and must match the
-  README exactly. Today: 99.6% of removable entities fully removed, 2.2%
-  over-redaction, exact micro-F1 0.929, on 537 annotated entities across four
+  README exactly. Today: 99.6% of removable entities fully removed, 2.1%
+  over-redaction, exact micro-F1 0.932, on 537 annotated entities across four
   languages. The corpus is small and synthetic; say so next to the numbers, as
   the tool does.
 - **"Builds" is not "works".** The app is verified on macOS arm64. Linux and
@@ -221,8 +221,8 @@ pulled from the `benchmark` single type.
 
 | Claim (canonical English) | Evidence to cite / link |
 |---|---|
-| "99.6% of removable entities fully removed, at 2.2% over-redaction (exact micro-F1 0.929), on 537 annotated entities in four languages — a small, synthetic corpus." | `docs/benchmark.md`, `README.md` "Measured, not promised"; values from `benchmark` |
-| "Checksums only: 70.3% / 1.1% / 0.738. Language model only: 86.6% / 1.7% / 0.793." (for the "why layers" table) | Same |
+| "99.6% of removable entities fully removed, at 2.1% over-redaction (exact micro-F1 0.932), on 537 annotated entities in four languages — a small, synthetic corpus." | `docs/benchmark.md`, `README.md` "Measured, not promised"; values from `benchmark` |
+| "Checksums only: 70.3% / 1.0% / 0.741. Language model only: 86.4% / 1.7% / 0.793." (for the "why layers" table) | Same |
 | "Place names are the weakest category: 94.3% coverage, against 100% for people." | `README.md` "What it does not do", `docs/benchmark.md` per-entity table |
 | "Re-opens what it wrote and fails the run if a single removed value survived." | `README.md` "What you get", `docs/architecture.md` |
 | "Same file type back, still formatted." | `README.md`, `docs/architecture.md` |
@@ -419,8 +419,8 @@ exists (open question 9).
            │    between   │    document  │    its own   │    and honest│
            │              │    survives  │    work      │    about it  │
            ├──────────────┼──────────────┼──────────────┼──────────────┤
-  PROOF    │ Runs on your │ Same format  │ Stage 6 re-  │ 99.6% / 2.2% │
-           │ machine; no  │ back; runs,  │ opens the    │ / 0.929 on   │
+  PROOF    │ Runs on your │ Same format  │ Stage 6 re-  │ 99.6% / 2.1% │
+           │ machine; no  │ back; runs,  │ opens the    │ / 0.932 on   │
            │ cloud, API   │ tables,      │ output and   │ 537 entities,│
            │ key, account,│ styles kept; │ searches for │ small and    │
            │ telemetry;   │ hidden       │ every removed│ synthetic;   │
@@ -730,7 +730,7 @@ are always pulled from `benchmark`.
 | 2 | **Before / after** | The README table, four rows, including the jurisdiction row, with the two-sentence explanation under it ("The city in the party's address is gone; the same city in the governing-law clause is untouched…" and the three-runs note). Link: "Reproduce it with the sample file" → `examples/offerta-esempio.docx`. |
 | 3 | **What you get** (feature grid, five) | Same format back · The copies you did not know were there · A verification stage that can fail · Numbers you can re-run · Irreversible by default. One sentence each from the README, each linking to its doc. |
 | 4 | **Nobody in between** | The README paragraph on processors, ending with the egress statement at its real strength and a link to Security. |
-| 5 | **Measured, not promised** (stats block) | 99.6% · 2.2% · 0.929 · 537 entities / 4 languages. Caveat directly under the numbers, same font size as body: "The corpus is small and synthetic — these numbers rank configurations against each other and are not a published benchmark result." CTA: See the benchmark. |
+| 5 | **Measured, not promised** (stats block) | 99.6% · 2.1% · 0.932 · 537 entities / 4 languages. Caveat directly under the numbers, same font size as body: "The corpus is small and synthetic — these numbers rank configurations against each other and are not a published benchmark result." CTA: See the benchmark. |
 | 6 | **What it does not do** (short) | Four of the eight points as one-liners (re-identification, OCR, place names, not a compliance guarantee) + "See all eight". |
 | 7 | **What it finds** | Formats; removed vs flagged; twelve countries (country names as text, not flag emoji, for screen readers — flags may be decorative alongside); four languages. |
 | 8 | **FAQ** (3–5 items) | From the FAQ collection, `topic = home`. |
@@ -755,7 +755,7 @@ Wireframe (desktop; mobile stacks in the same order):
 ├─────────────────────────────────────────────────────────────────┤
 │  ▢ Same format   ▢ Hidden copies   ▢ Verification   ▢ …         │
 ├─────────────────────────────────────────────────────────────────┤
-│  99.6 %      2.2 %          0.929      537 / 4                  │
+│  99.6 %      2.1 %          0.932      537 / 4                  │
 │  removed     over-redacted  F1         entities / languages     │
 │  Small, synthetic corpus — ranks configurations, not a result.  │
 ├─────────────────────────────────────────────────────────────────┤
@@ -950,7 +950,7 @@ Examples (en) **[ASSUMPTION — copy-edit before use]**:
 |---|---|---|
 | Home | FreeDocs — Offline document redaction for AI | Take names, IBANs and tax numbers out of PDF, Word, Excel and PowerPoint on your own machine, before an AI sees them. Open source. |
 | Download | Download FreeDocs for macOS, Windows and Linux | Installers and a portable bundle, each with its SHA-256. Unsigned — here is how to verify and open them. |
-| Benchmark | Benchmark: 99.6% removed, 2.2% over-redacted — FreeDocs | How FreeDocs is measured on 537 annotated entities in four languages, what it misses, and how to re-run it. |
+| Benchmark | Benchmark: 99.6% removed, 2.1% over-redacted — FreeDocs | How FreeDocs is measured on 537 annotated entities in four languages, what it misses, and how to re-run it. |
 | Limitations | What FreeDocs does not do | The honest list: re-identification risk, OCR misreads, place names that are surnames, and why it is not a compliance guarantee. |
 
 Figures inside titles and descriptions must be generated from `benchmark`, not

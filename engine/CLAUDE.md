@@ -731,9 +731,22 @@ realistic string a checksum rejects, never a valid identifier relabelled as
 ordinary text.** Three of the traps first written here reused the same digits as an
 annotated identifier elsewhere, which made one string both confidential and not.
 The good ones: identifiers with a broken check digit (all correctly refused), a
-four-part firmware version indistinguishable from an IPv4 address, and an
-eight-digit customer number that is a valid Italian landline. The last two are why
-IP and PHONE precision sit at 0.83, and no regex can settle either.
+four-part firmware version shaped like an IPv4 address, and an eight-digit customer
+number that is a valid Italian landline. No regex settles the last. The version is
+settled by the word in front of it (`Rule.refuse_after`), which must be adjacent
+and never applies to `192.168/16` or `172.16/12`: the rule leaves text in place,
+so what it must not catch is the half that matters.
+
+**L1 reads a copy with typographic spaces made plain.** Word and French
+typesetting group an IBAN with NBSP and U+202F, the patterns say `[ ]`, and every
+such IBAN and card number was missed in silence. `_TYPOGRAPHY` maps one code point
+to one, so offsets hold and `Finding.text` is sliced from the original. Fix a
+spacing gap there, not in one pattern. Tab and newline stay out of it: joining
+separate cells is what invents identifiers.
+
+**`integrations/drawerrr/adapter.py` holds no rule.** It is the paste path with
+`l1`, for an outside benchmark; see `docs/evaluation.md`. A rule only the adapter
+had would score something no user gets.
 
 `evaluate()` calls `detect()` directly, so `Policy.min_confidence` is **not**
 applied. The benchmark measures the detector, not the pipeline. Do not tune a

@@ -388,3 +388,85 @@ def test_the_supported_countries_and_the_rules_agree():
     assert with_rules <= set(SUPPORTED_COUNTRIES)
     assert set(SUPPORTED_COUNTRIES) - with_rules == {"us"}
     assert list(SUPPORTED_COUNTRIES) == sorted(SUPPORTED_COUNTRIES)
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u202f", "\u2009"])
+@pytest.mark.parametrize(
+    "value,entity",
+    [
+        ("CH93 0076 2011 6238 5295 7", EntityType.IBAN),
+        ("4111 1111 1111 1111", EntityType.CREDIT_CARD),
+        ("+41 44 668 18 00", EntityType.PHONE),
+    ],
+)
+def test_typographic_spaces_do_not_hide_an_identifier(
+    detector: ValidatorDetector, space: str, value: str, entity: EntityType
+):
+    """Word groups an IBAN with non-breaking spaces, and every one was missed."""
+    written = value.replace(" ", space)
+    text = f"Ref {written} end"
+    found = [f for f in detector.detect(text) if f.entity is entity]
+    assert found, "not detected"
+    # The document's spelling, not the plain copy: stage 6 searches for this.
+    assert found[0].text == written
+    assert text[found[0].span.start : found[0].span.end] == written
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "fd12:3456:789a::1:42",
+        "fe80::1",
+        "2001:db8::",
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+        "2001:db8::192.0.2.1",
+    ],
+)
+@pytest.mark.parametrize("frame", ["on {} today", "[{}]:443", "from {}: refused", "ends {}."])
+def test_an_ipv6_address_is_found_whole(detector: ValidatorDetector, address: str, frame: str):
+    text = frame.format(address)
+    found = [f for f in detector.detect(text) if f.detector == "ipv6"]
+    assert [f.text for f in found] == [address]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["at 10:30:00 today", "a[1::2]", "std::cafe::f00d", "dead::beef", "3C:22:FB:8A:41:0D"],
+)
+def test_colons_alone_are_not_an_ipv6_address(detector: ValidatorDetector, text: str):
+    assert not [f for f in detector.detect(text) if f.detector == "ipv6"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "version 1.2.3.4",
+        "semver 10.20.30.40",
+        "Firmware-Version 2.14.6.3",
+        "Version du micrologiciel 2.14.6.3",
+        "Versione del firmware: 2.14.6.3",
+    ],
+)
+def test_a_version_number_is_not_an_address(detector: ValidatorDetector, text: str):
+    assert not detector.detect(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "firmware 192.168.1.1",
+        "version 4 on 10.0.0.5",
+        "the server 10.0.0.5 runs version 2",
+        "conversion 10.0.0.5",
+    ],
+)
+def test_an_address_near_a_version_word_is_still_found(detector: ValidatorDetector, text: str):
+    """The rule leaves text in place, so what it must not catch matters more."""
+    assert [f for f in detector.detect(text) if f.detector == "ipv4"]
+
+
+def test_digits_inside_a_uuid_are_not_an_identifier(detector: ValidatorDetector):
+    nil = "00000000-0000-0000-0000-000000000000"
+    assert not detector.detect(f"id {nil} ok")
+    beside = detector.detect(f"id {nil} card 4111 1111 1111 1111")
+    assert [f.text for f in beside] == ["4111 1111 1111 1111"]
