@@ -20,7 +20,7 @@
  * resolving to `undefined`: a view model that sent something unexpected should
  * be seen, not absorbed.
  */
-import type { OpenDialogOptions, Platform, SaveDialogOptions } from '../platform';
+import type { OpenDialogOptions, Platform, SaveDialogOptions, UpdaterStatus } from '../platform';
 
 export interface Request {
 	method: string;
@@ -87,4 +87,13 @@ export class FakePlatform implements Platform {
 	paintWindow = async (colour: string) => {
 		this.painted.push(colour);
 	};
+
+	/** Null, as in every build but the macOS release, until a test sets it. */
+	updater: UpdaterStatus | null = null;
+	updaterStatus = async () => this.updater;
+	setAutomaticUpdates = async (on: boolean) => {
+		if (this.updater) this.updater = { automatic: on };
+		return this.updater;
+	};
+	checkForUpdates = async () => {};
 }

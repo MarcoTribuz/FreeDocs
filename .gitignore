@@ -14,6 +14,8 @@ venv/
 # `cargo cyclonedx` writes beside Cargo.toml and `scripts/provenance.py` moves the
 # file into `dist/`. Ignored as a net for the run that fails between those two.
 app/src-tauri/sbom.json
+# Sparkle.framework, staged by app/packaging/sparkle.py from a pinned release.
+app/src-tauri/sparkle/
 dist/
 build/
 .pytest_cache/

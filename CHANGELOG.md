@@ -23,6 +23,14 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## Unreleased
+
+- **The macOS app can update itself.** It asks once whether it may look for new
+  versions, and does nothing until you answer. Most updates are a few megabytes
+  instead of the whole app. The switch and "Check now" are in the settings. This
+  version still has to be installed by hand. See [docs/updates.md](docs/updates.md).
+- **macOS 12 or later is now required**; it was macOS 11.
+
 ## 2.3.0 — 2026-12-30
 
 - **IBANs and card numbers written with non-breaking or thin spaces are now

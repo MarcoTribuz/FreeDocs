@@ -153,6 +153,10 @@ macOS, Linux and Windows on every push to `main`; macOS is the only one that has
 been launched by a human, so read "builds" and not "works" for the other two.
 → [packaging](docs/packaging.md)
 
+From the release after 2.3.0 the macOS app can look for new versions and install
+them, if you say yes when it asks; Windows is updated by the Store.
+→ [updates](docs/updates.md)
+
 There is also a portable bundle per platform — unzip and run, no installer, no
 network, the 1.2 GB model carried inside it rather than downloaded on first use.
 It is 1405 MB for that reason. → [portable](docs/portable.md)

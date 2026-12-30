@@ -14,6 +14,10 @@ export const it = {
 	appearanceLight: () => 'Chiaro',
 	appearanceDark: () => 'Scuro',
 	language: () => 'Lingua',
+	updates: () => 'Aggiornamenti',
+	updatesAutomatic: () => 'Cerca automaticamente nuove versioni',
+	updatesNote: () => 'Chiede a GitHub una volta al giorno. Non viene inviato nulla su di te o sui tuoi documenti.',
+	updatesCheck: () => 'Controlla ora',
 
 	capabilitiesLabel: () => 'Cosa può fare questa build',
 	engineVersion: ({ version }) => `motore ${version}`,

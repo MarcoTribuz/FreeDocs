@@ -3,6 +3,7 @@
 //! duplicating any of it here would mean two answers that can disagree.
 
 mod engine;
+mod updater;
 
 use std::sync::Arc;
 
@@ -112,7 +113,9 @@ pub fn run() {
                 // dying instead of looking the engine up through Tauri state,
                 // which was a lookup racing the `manage` below.
                 Ok(started) => {
+                    let working = Arc::clone(&started);
                     app.manage(started);
+                    updater::start(&handle, move || working.has_document_in_hand());
                 }
                 Err(error) => {
                     // Not fatal: the window opens and shows the reason. A desktop
@@ -120,11 +123,20 @@ pub fn run() {
                     // impossible to diagnose from the user's side.
                     eprintln!("engine unavailable: {error}");
                     app.manage(EngineError(error));
+                    // Started here too: an update is the likeliest repair for a
+                    // build whose engine will not run.
+                    updater::start(&handle, || false);
                 }
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_request, engine_status])
+        .invoke_handler(tauri::generate_handler![
+            engine_request,
+            engine_status,
+            updater::updater_status,
+            updater::updater_check,
+            updater::updater_set_automatic
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

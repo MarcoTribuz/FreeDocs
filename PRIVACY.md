@@ -17,7 +17,7 @@ and the engine that processes them refuses outbound network connections to
 anything but your own machine while it works. [SECURITY.md](SECURITY.md)
 describes exactly what that protection covers and what it does not.
 
-## The two network connections FreeDocs can make
+## The three network connections FreeDocs can make
 
 1. **The language model, once.** The first time a document is checked for names,
    the installed app downloads the model it uses (about 1.2 GB) from Hugging
@@ -29,6 +29,14 @@ describes exactly what that protection covers and what it does not.
    FreeDocs sends the already-redacted text to an Ollama server. By default that
    is a server on your own computer; a server elsewhere is refused unless you
    name it explicitly.
+3. **A check for a new version, on macOS only and only if you agree.** The app
+   from the release page asks once whether it may look for updates. If you say
+   yes, or press "Check now", it asks GitHub for the list of versions, and
+   downloads the new one from there when you install it. The request carries the
+   app's name and version and nothing about you or your documents, beyond what
+   any download reveals, such as your IP address. The switch is in the settings.
+   On Windows the Microsoft Store does this, under its own policy; the portable
+   version never checks.
 
 On macOS, the app can also install the OCR engine Tesseract through Homebrew
 when you ask it to. Homebrew downloads it from its own sources.

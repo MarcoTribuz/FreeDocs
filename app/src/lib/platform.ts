@@ -1,9 +1,15 @@
+import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save, type OpenDialogOptions, type SaveDialogOptions } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
 export type { OpenDialogOptions, SaveDialogOptions };
+
+export interface UpdaterStatus {
+	/** Whether Sparkle looks for a new version on its own. */
+	automatic: boolean;
+}
 
 /**
  * Everything the window asks of the operating system, apart from the engine.
@@ -30,6 +36,11 @@ export interface Platform {
 	onFilesDropped(handler: (paths: string[]) => void): Promise<() => void>;
 	/** The native window's background, which shows through the macOS title bar. */
 	paintWindow(colour: string): Promise<void>;
+	/** Null when this build cannot update itself. */
+	updaterStatus(): Promise<UpdaterStatus | null>;
+	setAutomaticUpdates(on: boolean): Promise<UpdaterStatus | null>;
+	/** Look now. The answer appears in Sparkle's own window. */
+	checkForUpdates(): Promise<void>;
 }
 
 export const tauriPlatform: Platform = {
@@ -40,7 +51,10 @@ export const tauriPlatform: Platform = {
 		getCurrentWebview().onDragDropEvent((event) => {
 			if (event.payload.type === 'drop') handler(event.payload.paths);
 		}),
-	paintWindow: (colour) => getCurrentWindow().setBackgroundColor(colour)
+	paintWindow: (colour) => getCurrentWindow().setBackgroundColor(colour),
+	updaterStatus: () => invoke('updater_status'),
+	setAutomaticUpdates: (on) => invoke('updater_set_automatic', { on }),
+	checkForUpdates: () => invoke('updater_check')
 };
 
 /** The platform the running window uses. A test passes its own instead. */
