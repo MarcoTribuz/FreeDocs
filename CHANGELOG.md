@@ -23,6 +23,18 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
+## Unreleased
+
+- **IBANs and card numbers written with non-breaking or thin spaces are now
+  found.** Word and French typesetting often use them, and those numbers were
+  left in the document without a warning.
+- **IPv6 addresses are detected and removed.**
+- **Fewer false positives.** A version number after a word such as "version" or
+  "firmware" is no longer taken for an IP address, and digits inside a UUID are
+  no longer taken for a card number.
+- **An adapter for the Drawerrr data-leakage test cases**, with the commands and
+  results in [docs/evaluation.md](docs/evaluation.md).
+
 ## 2.2.0 — 2026-12-23
 
 - **A new look.** FreeDocs has a new mark, the initials inside a placeholder's
