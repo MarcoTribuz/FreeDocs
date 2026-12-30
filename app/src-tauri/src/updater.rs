@@ -23,6 +23,7 @@
 //! the main thread, which is the only one Sparkle may be called from.
 
 use serde::Serialize;
+use tauri::menu::{Menu, MenuItem, MenuItemKind};
 
 #[derive(Serialize)]
 pub struct Status {
@@ -47,7 +48,37 @@ pub fn updater_set_automatic(on: bool) -> Option<Status> {
     updater_status()
 }
 
-pub use sparkle::start;
+/// Start the updater and, where there is one, give it its menu item.
+///
+/// Sparkle's own question tells the person they can always check "from the
+/// FreeDocs menu", so without the item that sentence is false.
+pub fn start(app: &tauri::AppHandle, working: impl Fn() -> bool + 'static) {
+    sparkle::start(working);
+    if sparkle::automatic().is_none() {
+        return;
+    }
+    if let Err(error) = add_menu_item(app) {
+        eprintln!("no update item in the menu: {error}");
+    }
+}
+
+/// In English, like the rest of the menu Tauri builds.
+fn add_menu_item(app: &tauri::AppHandle) -> tauri::Result<()> {
+    const ID: &str = "check-for-updates";
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(first)) = menu.items()?.first() {
+        // Second, after About: where every Mac app with an updater has it.
+        let item = MenuItem::with_id(app, ID, "Check for Updates…", true, None::<&str>)?;
+        first.insert(&item, 1)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|_, event| {
+        if event.id() == ID {
+            sparkle::check();
+        }
+    });
+    Ok(())
+}
 
 #[cfg(not(target_os = "macos"))]
 mod sparkle {
@@ -211,7 +242,7 @@ mod tests {
     /// showed a dead button here would be the switch failing.
     #[test]
     fn without_the_framework_there_is_no_updater() {
-        start(|| false);
+        sparkle::start(|| false);
         assert!(updater_status().is_none());
         updater_check();
         assert!(updater_set_automatic(true).is_none());

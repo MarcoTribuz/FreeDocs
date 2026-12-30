@@ -115,7 +115,7 @@ pub fn run() {
                 Ok(started) => {
                     let working = Arc::clone(&started);
                     app.manage(started);
-                    updater::start(move || working.has_document_in_hand());
+                    updater::start(&handle, move || working.has_document_in_hand());
                 }
                 Err(error) => {
                     // Not fatal: the window opens and shows the reason. A desktop
@@ -125,7 +125,7 @@ pub fn run() {
                     app.manage(EngineError(error));
                     // Started here too: an update is the likeliest repair for a
                     // build whose engine will not run.
-                    updater::start(|| false);
+                    updater::start(&handle, || false);
                 }
             }
             Ok(())

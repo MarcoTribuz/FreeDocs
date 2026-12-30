@@ -7,7 +7,8 @@ updated by the Microsoft Store, the `.deb` by hand, the portable copy never.
 
 On the second launch Sparkle asks, once and in the system's language, whether to
 look for new versions automatically. Nothing is requested before the answer.
-Settings then holds the same switch and **Check now**. When there is a new
+Settings then holds the same switch and **Check now**, and the FreeDocs menu has
+**Check for Updates…**. When there is a new
 version, Sparkle shows what changed and offers to install it; it can also be told
 to download and install on its own.
 
