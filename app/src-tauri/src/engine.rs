@@ -65,6 +65,38 @@ fn timeout_for(method: &str) -> std::time::Duration {
     }
 }
 
+/// The requests that read or write somebody's document.
+///
+/// Named, so a request left out here only lets an update check run beside it;
+/// loading the model or asking what the machine can do is not document work, and
+/// counting it would refuse the check Sparkle makes at every launch.
+const DOCUMENT_METHODS: [&str; 6] = [
+    "inspect",
+    "scrub",
+    "restore",
+    "inspect_text",
+    "scrub_text",
+    "restore_text",
+];
+
+/// Counts one document request for as long as it is alive, on every way out.
+struct InHand<'a>(&'a AtomicU64);
+
+impl<'a> InHand<'a> {
+    fn new(count: &'a AtomicU64, method: &str) -> Option<Self> {
+        DOCUMENT_METHODS.contains(&method).then(|| {
+            count.fetch_add(1, Ordering::SeqCst);
+            Self(count)
+        })
+    }
+}
+
+impl Drop for InHand<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// How many times one session will start the engine again after it has died.
 ///
 /// Bounded rather than unlimited, because the realistic cause is a document the
@@ -180,6 +212,8 @@ pub struct Engine {
     /// already running" need opposite handling.
     generation: AtomicU64,
     restarts: AtomicU64,
+    /// Document requests waiting for an answer; see [`InHand`].
+    in_hand: AtomicU64,
 }
 
 impl Engine {
@@ -222,6 +256,7 @@ impl Engine {
             next_id: AtomicU64::new(1),
             generation: AtomicU64::new(0),
             restarts: AtomicU64::new(0),
+            in_hand: AtomicU64::new(0),
         });
         // The first start is the one allowed to fail the whole thing: no engine
         // at startup means no engine found, which the window explains. A later
@@ -352,11 +387,17 @@ impl Engine {
         }
     }
 
+    /// Whether a document is being read, scrubbed or restored right now.
+    pub fn has_document_in_hand(&self) -> bool {
+        self.in_hand.load(Ordering::SeqCst) > 0
+    }
+
     /// Send one request and wait for the response with the matching id.
     ///
     /// Blocking, and therefore only ever called from a blocking task: a scrub
     /// with OCR takes seconds and the window must stay alive throughout.
     pub fn request(self: &Arc<Self>, method: &str, params: Value) -> Result<Value, String> {
+        let _in_hand = InHand::new(&self.in_hand, method);
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver): (Sender<Value>, Receiver<Value>) = channel();
         let sent_to = Arc::new(AtomicU64::new(0));
@@ -957,10 +998,24 @@ mod tests {
     //! decision in it. Everything around it needs a running `AppHandle`, and a
     //! test that builds one tests Tauri.
 
-    use super::{has_traineddata, identify, portable_env, Source};
+    use super::{has_traineddata, identify, portable_env, InHand, Source};
     use std::fs;
     use std::path::Path;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Mutex, MutexGuard};
+
+    /// What holds back an update check: document work, for exactly as long as
+    /// it lasts, and nothing the engine does for itself.
+    #[test]
+    fn only_document_requests_count_as_in_hand() {
+        let count = AtomicU64::new(0);
+        {
+            let _scrub = InHand::new(&count, "scrub");
+            let _asked = InHand::new(&count, "capabilities");
+            assert_eq!(count.load(Ordering::SeqCst), 1);
+        }
+        assert_eq!(count.load(Ordering::SeqCst), 0);
+    }
 
     /// `portable_env` consults the process environment, and one test below sets a
     /// variable in it. Cargo runs tests in threads of one process, so without

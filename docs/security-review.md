@@ -683,6 +683,32 @@ use is missing one of the nine: every installer now carries them, and a button
 that downloaded over a gigabyte of unrelated languages would be a worse first
 experience than the copy-paste it replaced.
 
+#### The updater, a second path the engine cannot see
+
+From 2.4.0 the macOS app can fetch its own updates
+([updates](updates.md)). Like the Homebrew install, this happens outside the
+engine, so `network_blocked` keeps describing the engine and says nothing about
+it. What bounds it:
+
+- **Off until the person agrees.** Sparkle asks; no default is set for them.
+- **Two signatures on macOS.** Sparkle installs only what is signed with the maintainer's
+  update key, and macOS runs only what is signed and notarized. Replacing the
+  files on the release page is not enough to push code to an installed copy.
+- **Nothing about the documents is in reach.** The request is a fixed address with
+  no system profile, and a scheduled check is refused while the engine has a
+  document in hand.
+- **The webview can ask for a check and flip the switch, nothing else.** It cannot
+  name an address, a file or a version.
+
+- **Ubuntu has no updater in the app at all.** apt does it, from a source the
+  package installs switched off. Tauri's own updater was read and refused: when
+  the system's prompt is dismissed it collects the password itself and pipes it to
+  `sudo`, which is the elevation M17 rules out.
+
+What it adds, stated: whoever obtains both the update key and the Developer ID can
+run code on every Mac that updates. The key is given to one CI job, which runs no
+npm or PyPI code.
+
 **Also fixed while here, and it is the same failure one step out.**
 `_layers_check` composed its own `"uv sync --extra ner"` instead of going through
 `_sync_fix`, so it was the one check still printing advice a packaged user cannot

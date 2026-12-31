@@ -43,6 +43,11 @@ export interface Messages {
 	appearanceLight(): string;
 	appearanceDark(): string;
 	language(): string;
+	updates(): string;
+	updatesAutomatic(): string;
+	/** What the check sends, beside the switch that turns it on. */
+	updatesNote(): string;
+	updatesCheck(): string;
 
 	// ---- what this build can do --------------------------------------------
 	capabilitiesLabel(): string;

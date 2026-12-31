@@ -77,6 +77,10 @@ jobs:
     # list below still names the other formats for the platforms that make them.
     env:
       BUNDLES: ${{ matrix.runner == 'ubuntu-22.04' && '--bundles deb' || '' }}
+      # What lets an installed copy be updated: Sparkle in the macOS app, the
+      # signing key and a switched-off source in the .deb. Two files the portable
+      # build below never passes, so a portable copy has neither.
+      UPDATER: ${{ startsWith(matrix.runner, 'macos') && format('--config {0}/app/src-tauri/tauri.updater.conf.json', github.workspace) || (startsWith(matrix.runner, 'ubuntu') && format('--config {0}/app/src-tauri/tauri.apt.conf.json', github.workspace) || '') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -240,6 +244,16 @@ jobs:
         if: runner.os == 'macOS'
         run: python3 app/packaging/sign_macos.py
 
+      # Sparkle, pinned by hash and signed with the same identity. Fails when
+      # updater.Info.plist has no public key: that app could never be updated.
+      - name: Stage the updater
+        if: runner.os == 'macOS'
+        run: python3 app/packaging/sparkle.py stage
+
+      - name: Check the apt key is there
+        if: runner.os == 'Linux'
+        run: python3 app/packaging/apt.py check
+
       # Signing takes Python.framework apart and turns on the hardened runtime,
       # and either could stop the engine starting. The build's own smoke test,
       # run again on exactly what will ship, is what says it did not.
@@ -282,7 +296,7 @@ jobs:
           APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
         with:
           projectPath: app
-          args: --target ${{ matrix.target }} ${{ env.BUNDLES }}
+          args: --target ${{ matrix.target }} ${{ env.BUNDLES }} ${{ env.UPDATER }}
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           # Required as soon as there is a tag: without it tauri-action logs
           # '"releaseName" not set but required' and fails with "Release not
@@ -304,6 +318,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           spctl --assess --type execute --verbose=4 "$app"
           xcrun stapler validate "$app"
+          test -x "$app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
 
       # A signed statement that each installer came out of this workflow, at
       # this commit, on a GitHub-hosted runner. `SHA256SUMS` catches a bad
@@ -504,6 +519,47 @@ jobs:
           # found no artifact to describe, which is a broken build.
           if-no-files-found: error
 
+  # -- the update feed --------------------------------------------------------
+  #
+  # Small updates from the last versions, signed, and the `appcast.xml` that
+  # installed copies read. A job of its own so the update key is never on a
+  # machine that has run npm or PyPI code, and so a failure here is re-run in
+  # minutes rather than with the whole bundle. Tags only. Nothing is offered to
+  # anybody until the draft is published: see docs/updates.md.
+  updates:
+    needs: bundle
+    if: github.ref_type == 'tag'
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build and attach the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: python3 app/packaging/sparkle.py feed --tag "${{ github.ref_name }}" --repo "${{ github.repository }}"
+
+  # The same for Ubuntu: the index that makes the release page an apt
+  # repository. Apart from the job above because each holds one key.
+  apt:
+    needs: bundle
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Index, sign and attach
+        env:
+          APT_PRIVATE_KEY: ${{ secrets.APT_PRIVATE_KEY }}
+        run: python3 app/packaging/apt.py feed --tag "${{ github.ref_name }}" --repo "${{ github.repository }}"
+
   # -- the same, on the release page ------------------------------------------
   #
   # The step above put `SHA256SUMS` and the SBOMs into workflow artifacts and
@@ -516,7 +572,8 @@ jobs:
   # against the digest GitHub computed on the uploaded asset, and refuses on a
   # disagreement. Tags only — a branch build has no release to attach to.
   provenance:
-    needs: bundle
+    # After the feeds, so SHA256SUMS covers the update files too.
+    needs: [bundle, updates, apt]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     # `contents: write` to upload release assets, `actions: read` to download

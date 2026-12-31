@@ -176,6 +176,24 @@ screen opens once for the list alone (`setup` phase, `freedocs.setup-seen`) when
 the model is present and OCR is not; a machine that never reads scans must not be
 nagged every launch.
 
+**The macOS release updates itself through Sparkle, and nothing else does.**
+`src-tauri/src/updater.rs` loads `Contents/Frameworks/Sparkle.framework` at run
+time if it is there; only `tauri.updater.conf.json`, passed by `app.yml` on macOS,
+puts it there. So the Store, `.deb`, portable and checkout builds have no updater
+and the settings show no control: never add the framework to `tauri.conf.json`.
+`SUEnableAutomaticChecks` is absent from `updater.Info.plist` because its absence
+is what makes Sparkle ask first. The three commands are deliberately not `async`:
+Sparkle must be called from the main thread. The feed is `appcast.xml` on the
+release marked Latest, so publishing a draft as Latest is what ships an update.
+The request comes from the shell, so the engine's `network_blocked` neither sees
+nor describes it. `docs/updates.md` has the key, the measurements and the runbook.
+
+**Ubuntu updates through apt, not through the app.** `app/packaging/apt.py` makes
+each release a flat apt repository, and `tauri.apt.conf.json` puts the key and a
+source with `Enabled: no` in the `.deb`. `linux/postinst` copies that source only
+when it is absent, because the file in `/etc` is the person's answer. Do not
+replace this with `tauri-plugin-updater`: it asks for the password itself.
+
 **Which engine is answering is reported, and it is split by who knows.** Both
 builds in the incident that prompted this called themselves `0.1.0`, so the
 version cannot tell a stale sidecar from a current one — and a stale sidecar

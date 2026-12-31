@@ -164,6 +164,10 @@ der CI für macOS, Linux und Windows bei jedem Push auf `main` gebaut; macOS ist
 das einzige, das ein Mensch tatsächlich gestartet hat — für die anderen zwei lesen
 Sie also "baut" und nicht "funktioniert". → [Packaging](docs/packaging.md)
 
+Ab Version 2.4.0 kann die macOS-App nach neuen Versionen suchen und sie
+installieren, wenn Sie auf ihre Frage mit Ja antworten; Windows wird über den
+Store aktualisiert, Ubuntu über apt. → [Updates](docs/updates.md)
+
 Es gibt außerdem ein portables Bundle pro Plattform: entpacken und starten, ohne
 Installation und ohne Netz, mit dem 1,2-GB-Modell darin statt beim ersten Start
 geladen. Deshalb sind es 1405 MB. → [portable](docs/portable.md)

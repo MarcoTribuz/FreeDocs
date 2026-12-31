@@ -1,0 +1,9 @@
+# FreeDocs updates. Off until you turn it on: change "no" to "yes" below, or run
+#   sudo sed -i 's/^Enabled: no/Enabled: yes/' /etc/apt/sources.list.d/freedocs.sources
+# Upgrades of FreeDocs never change this file.
+Enabled: no
+Types: deb
+URIs: https://github.com/MarcoTribuz/FreeDocs/releases/latest/download/
+Suites: ./
+Architectures: amd64
+Signed-By: /usr/share/keyrings/freedocs-archive-keyring.asc

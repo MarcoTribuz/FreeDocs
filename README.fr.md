@@ -162,6 +162,10 @@ construits en CI pour macOS, Linux et Windows à chaque push sur `main` ; macOS 
 le seul qu'un humain ait réellement lancé, donc pour les deux autres, lisez « se
 compile » et non « fonctionne ». → [packaging](docs/packaging.md)
 
+À partir de la version 2.4.0, l'app macOS peut chercher les nouvelles
+versions et les installer, si vous répondez oui quand elle le demande ; Windows
+est mis à jour par le Store, Ubuntu par apt. → [mises à jour](docs/updates.md)
+
 Il existe aussi un bundle portable par plateforme : on décompresse et on lance,
 sans installation ni réseau, avec le modèle de 1,2 Go à l'intérieur plutôt que
 téléchargé au premier lancement. C'est pour cela qu'il pèse 1405 Mo.
