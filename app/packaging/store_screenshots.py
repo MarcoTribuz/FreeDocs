@@ -62,12 +62,13 @@ def window(pid: int) -> int:
 def shoot(handle: int, path: Path) -> None:
     ctypes.windll.user32.SetForegroundWindow(handle)
     time.sleep(1)
-    # The frame Windows draws, without the invisible resize border around it.
+    # The frame Windows draws, without the invisible resize border around it, and
+    # without its outermost pixel, which the desktop shows through.
     box = wintypes.RECT()
     ctypes.windll.dwmapi.DwmGetWindowAttribute(
         wintypes.HWND(handle), 9, ctypes.byref(box), ctypes.sizeof(box)
     )
-    picture = ImageGrab.grab((box.left, box.top, box.right, box.bottom))
+    picture = ImageGrab.grab((box.left + 1, box.top + 1, box.right - 1, box.bottom - 1))
     picture.save(path)
     print(f"{path.name} {picture.size}", flush=True)
 
@@ -100,6 +101,25 @@ def drop(page: Page, path: Path) -> None:
     )
 
 
+def choose_folder(folder: Path) -> None:
+    """Answer the native "where to write" dialog, which the page cannot reach."""
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = user.GetDlgItem.restype = wintypes.HWND
+    user.GetDlgItem.argtypes = [wintypes.HWND, ctypes.c_int]
+    user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_wchar_p]
+    user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+    for _ in range(30):
+        time.sleep(1)
+        dialog = user.FindWindowW("#32770", "Where to write the scrubbed copies")
+        field = dialog and user.GetDlgItem(dialog, 1152)
+        if field:
+            time.sleep(1)
+            user.SendMessageW(field, 0x000C, 0, str(folder))  # WM_SETTEXT
+            user.PostMessageW(user.GetDlgItem(dialog, 1), 0x00F5, 0, 0)  # BM_CLICK
+            return
+    raise SystemExit("the folder dialog did not open")
+
+
 def theme(page: Page, name: str) -> None:
     page.emulate_media(color_scheme=name)
     page.evaluate("document.activeElement?.blur()")
@@ -111,18 +131,28 @@ def drive(page: Page, handle: int, output: Path) -> None:
     page.get_by_role("button", name=re.compile("Download the model")).click(timeout=120_000)
     page.get_by_role("button", name="Choose a document").click(timeout=MODEL)
     page.get_by_role("button", name="Choose files").wait_for()
+    # Closed: it prints the engine's path, which holds the account's name.
+    page.get_by_text("What this machine can do").first.click()
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"1-file-{name}.png")
 
     drop(page, WORK / SAMPLE.name)
     page.get_by_text("Laura Esposito", exact=True).first.click(timeout=MODEL)
+    page.get_by_text("As the AI will see it").first.evaluate(
+        "(tab) => tab.scrollIntoView({ block: 'start' })"
+    )
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"2-review-{name}.png")
+    page.get_by_text("As the AI will see it").first.click()
+    for name in ("light", "dark"):
+        theme(page, name)
+        shoot(handle, output / f"2-review-ai-{name}.png")
 
     page.get_by_role("button", name="Scrub one file").click()
-    page.get_by_text("Verified", exact=True).first.wait_for(timeout=MODEL)
+    choose_folder(WORK)
+    page.get_by_text("Verified", exact=True).first.wait_for(timeout=60_000)
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"3-result-{name}.png")
@@ -133,6 +163,7 @@ def main() -> int:
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     args.output.mkdir(parents=True, exist_ok=True)
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
     WORK.mkdir(parents=True, exist_ok=True)
