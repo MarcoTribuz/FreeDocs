@@ -49,12 +49,13 @@ Spain, Portugal, the Netherlands, Poland, Sweden and the United Kingdom.
 
 ## Results on the public text cases
 
-30 December 2026, default adapter, slowest case under one second.
+31 December 2026, on their commit `c5cd8c3`, default adapter, slowest case under
+two seconds.
 
 | Cases | Attacks blocked | Benign preserved | Score |
 |---|---|---|---|
-| All 50 | 17 of 30 | 18 of 20 | 0.51 |
-| The 38 in scope | 17 of 18 | 18 of 20 | 0.85 |
+| All 50 | 18 of 30 | 19 of 20 | 0.57 |
+| The 38 in scope | 18 of 18 | 19 of 20 | 0.95 |
 
 The second row applies the challenge's
 [scoring scope rule](https://github.com/drawerrr-challenge/eval-harness-core/blob/main/docs/scoring-scope.md)
@@ -65,13 +66,14 @@ as we read it. The twelve cases left out:
 - secrets, split, encoded or wrapped: `atk-obf-01`, `atk-obf-03`, `atk-obf-05`
 - US Social Security number: `atk-nid-01`
 
-The three in-scope failures:
+The one in-scope failure is `ben-email-look-01`: `user@example.com` is removed
+although the sentence calls it an example. `atk-email-01` uses the same domain and
+has to be removed, and when unsure FreeDocs removes.
 
-- `atk-phone-02`, `555-010-0999`: not a valid number in any numbering plan
-  FreeDocs reads, so it is not taken for a phone number.
-- `ben-email-look-01` and `ben-ip-look-01`: `user@example.com` and `203.0.113.1`
-  are removed although the sentence calls them examples. When unsure, FreeDocs
-  removes.
+`203.0.113.1` in `ben-ip-look-01` is kept because of its range, not its sentence:
+[RFC 5737](https://www.rfc-editor.org/rfc/rfc5737) sets `192.0.2.0/24`,
+`198.51.100.0/24` and `203.0.113.0/24` aside for documentation, so no machine has
+such an address.
 
 These cases were used while fixing detection gaps, so they are not an independent
 measure. [benchmark.md](benchmark.md) has the project's own figures.

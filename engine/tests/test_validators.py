@@ -465,6 +465,28 @@ def test_an_address_near_a_version_word_is_still_found(detector: ValidatorDetect
     assert [f for f in detector.detect(text) if f.detector == "ipv4"]
 
 
+@pytest.mark.parametrize(
+    "address", ["192.0.2.0", "198.51.100.255", "203.0.113.1", "203.000.113.001"]
+)
+@pytest.mark.parametrize("frame", ["{}", "ping {} now", "http host {}:8080", "tel. {}"])
+def test_a_documentation_address_is_left_alone(
+    detector: ValidatorDetector, address: str, frame: str
+):
+    """By any rule: refused as an address, it must not come back as a phone number."""
+    assert not detector.detect(frame.format(address))
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["192.0.1.255", "192.0.3.0", "198.51.99.255", "198.51.101.0", "203.0.112.255", "203.0.114.0"],
+)
+def test_the_neighbours_of_a_documentation_range_are_found(
+    detector: ValidatorDetector, address: str
+):
+    found = detector.detect(f"example host {address} is down")
+    assert [f.text for f in found] == [address]
+
+
 def test_digits_inside_a_uuid_are_not_an_identifier(detector: ValidatorDetector):
     nil = "00000000-0000-0000-0000-000000000000"
     assert not detector.detect(f"id {nil} ok")
