@@ -1,0 +1,49 @@
+# The Store listing's pictures, taken on Windows because the Store refuses any
+# other platform's window. Run by hand when the window's look changes.
+name: store-screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to photograph
+        default: v2.4.0
+  push:
+    branches: [feature/store-screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || 'v2.4.0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install the released app
+        shell: pwsh
+        run: |
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY -p '*-setup.exe' -D installer
+          $setup = (Get-ChildItem installer\*.exe).FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $app = Get-ChildItem "$env:LOCALAPPDATA\FreeDocs","$env:ProgramFiles\FreeDocs" -Filter freedocs*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw 'installed, and no executable found' }
+          "APP=$($app.FullName)" >> $env:GITHUB_ENV
+          Write-Output $app.FullName
+
+      - name: Photograph it
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "resolution: $_" }
+          python -m pip install -q playwright==1.* pillow==12.*
+          python app/packaging/store_screenshots.py --app $env:APP --output shots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: store-screenshots
+          path: shots/*
