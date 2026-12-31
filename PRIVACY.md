@@ -36,7 +36,8 @@ describes exactly what that protection covers and what it does not.
    app's name and version and nothing about you or your documents, beyond what
    any download reveals, such as your IP address. The switch is in the settings.
    On Windows the Microsoft Store does this, under its own policy; the portable
-   version never checks.
+   version never checks. On Ubuntu the app never checks either: its package adds
+   an update source that is off, and if you switch it on the system asks GitHub.
 
 On macOS, the app can also install the OCR engine Tesseract through Homebrew
 when you ask it to. Homebrew downloads it from its own sources.

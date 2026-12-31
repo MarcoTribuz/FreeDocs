@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/keyrings/freedocs-archive-keyring.asc": "linux/freedocs-archive-keyring.asc",
+          "/usr/share/freedocs/freedocs.sources": "linux/freedocs.sources"
+        },
+        "postInstallScript": "linux/postinst",
+        "postRemoveScript": "linux/postrm"
+      }
+    }
+  }
+}

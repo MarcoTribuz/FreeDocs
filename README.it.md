@@ -162,7 +162,7 @@ persona abbia effettivamente lanciato, quindi per gli altri due leggi "si
 compila" e non "funziona". → [packaging](docs/packaging.md)
 
 Dalla release successiva alla 2.3.0 l'app per macOS può cercare nuove versioni e
-installarle, se rispondi di sì quando lo chiede; Windows si aggiorna dallo Store.
+installarle, se rispondi di sì quando lo chiede; Windows si aggiorna dallo Store, Ubuntu con apt.
 → [aggiornamenti](docs/updates.md)
 
 C'è anche un bundle portable per piattaforma: si scompatta e si avvia, senza

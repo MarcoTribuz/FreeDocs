@@ -691,7 +691,7 @@ engine, so `network_blocked` keeps describing the engine and says nothing about
 it. What bounds it:
 
 - **Off until the person agrees.** Sparkle asks; no default is set for them.
-- **Two signatures.** Sparkle installs only what is signed with the maintainer's
+- **Two signatures on macOS.** Sparkle installs only what is signed with the maintainer's
   update key, and macOS runs only what is signed and notarized. Replacing the
   files on the release page is not enough to push code to an installed copy.
 - **Nothing about the documents is in reach.** The request is a fixed address with
@@ -699,6 +699,11 @@ it. What bounds it:
   document in hand.
 - **The webview can ask for a check and flip the switch, nothing else.** It cannot
   name an address, a file or a version.
+
+- **Ubuntu has no updater in the app at all.** apt does it, from a source the
+  package installs switched off. Tauri's own updater was read and refused: when
+  the system's prompt is dismissed it collects the password itself and pipes it to
+  `sudo`, which is the elevation M17 rules out.
 
 What it adds, stated: whoever obtains both the update key and the Developer ID can
 run code on every Mac that updates. The key is given to one CI job, which runs no

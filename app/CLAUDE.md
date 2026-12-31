@@ -188,6 +188,12 @@ release marked Latest, so publishing a draft as Latest is what ships an update.
 The request comes from the shell, so the engine's `network_blocked` neither sees
 nor describes it. `docs/updates.md` has the key, the measurements and the runbook.
 
+**Ubuntu updates through apt, not through the app.** `app/packaging/apt.py` makes
+each release a flat apt repository, and `tauri.apt.conf.json` puts the key and a
+source with `Enabled: no` in the `.deb`. `linux/postinst` copies that source only
+when it is absent, because the file in `/etc` is the person's answer. Do not
+replace this with `tauri-plugin-updater`: it asks for the password itself.
+
 **Which engine is answering is reported, and it is split by who knows.** Both
 builds in the incident that prompted this called themselves `0.1.0`, so the
 version cannot tell a stale sidecar from a current one — and a stale sidecar

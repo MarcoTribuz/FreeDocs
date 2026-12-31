@@ -154,7 +154,7 @@ been launched by a human, so read "builds" and not "works" for the other two.
 → [packaging](docs/packaging.md)
 
 From the release after 2.3.0 the macOS app can look for new versions and install
-them, if you say yes when it asks; Windows is updated by the Store.
+them, if you say yes when it asks; Windows is updated by the Store, Ubuntu by apt.
 → [updates](docs/updates.md)
 
 There is also a portable bundle per platform — unzip and run, no installer, no

@@ -207,6 +207,7 @@ def version_steps() -> list[Step]:
                 "../app/packaging/test_msix.py",
                 "../app/packaging/test_sign_macos.py",
                 "../app/packaging/test_sparkle.py",
+                "../app/packaging/test_apt.py",
             ],
             ENGINE,
         ),

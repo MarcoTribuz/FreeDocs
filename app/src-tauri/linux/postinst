@@ -1,0 +1,8 @@
+#!/bin/sh
+# Offer the update source, switched off. Copied only when absent: the file in
+# /etc is the person's answer, and an upgrade that replaced it would undo it.
+set -e
+if [ "$1" = configure ] && [ ! -e /etc/apt/sources.list.d/freedocs.sources ]; then
+	install -D -m 644 /usr/share/freedocs/freedocs.sources /etc/apt/sources.list.d/freedocs.sources
+fi
+exit 0
