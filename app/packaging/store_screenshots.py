@@ -33,8 +33,8 @@ SAMPLE = ROOT / "examples" / "offerta-esempio.docx"
 WORK = Path(r"C:\Users\Public\Documents\FreeDocs")
 PORT = 9333
 SIZE = (1600, 1000)
-#: The first document downloads 1.2 GB of model weights.
-FIRST_DOCUMENT = 15 * 60 * 1000
+#: Downloading the 1.2 GB model, or loading it for the first document.
+MODEL = 4 * 60 * 1000
 
 
 def window(pid: int) -> int:
@@ -109,32 +109,20 @@ def theme(page: Page, name: str) -> None:
 def drive(page: Page, handle: int, output: Path) -> None:
     # A new installation asks for the model first.
     page.get_by_role("button", name=re.compile("Download the model")).click(timeout=120_000)
-    start = page.get_by_role("button", name="Choose files")
-    onwards = page.get_by_role(
-        "button", name=re.compile("^(Start|Continue|Done|Close|Get started)")
-    )
-    start.or_(onwards).first.wait_for(timeout=FIRST_DOCUMENT)
-    if not start.is_visible():
-        onwards.first.click()
-    start.wait_for(timeout=60_000)
+    page.get_by_role("button", name="Choose a document").click(timeout=MODEL)
+    page.get_by_role("button", name="Choose files").wait_for()
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"1-file-{name}.png")
 
     drop(page, WORK / SAMPLE.name)
-    page.wait_for_timeout(3000)
-    shoot(handle, output / "debug-dropped.png")
-    page.get_by_role("button", name=re.compile("Review what was found")).click(
-        timeout=FIRST_DOCUMENT
-    )
-    page.get_by_role("heading", name=re.compile("^Reviewing")).wait_for(timeout=FIRST_DOCUMENT)
-    page.get_by_text("Laura Esposito", exact=True).first.click()
+    page.get_by_text("Laura Esposito", exact=True).first.click(timeout=MODEL)
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"2-review-{name}.png")
 
     page.get_by_role("button", name="Scrub one file").click()
-    page.get_by_text("Verified", exact=True).first.wait_for(timeout=FIRST_DOCUMENT)
+    page.get_by_text("Verified", exact=True).first.wait_for(timeout=MODEL)
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"3-result-{name}.png")
