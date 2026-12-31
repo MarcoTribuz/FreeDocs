@@ -140,7 +140,12 @@ def drive(page: Page, handle: int, output: Path) -> None:
     drop(page, WORK / SAMPLE.name)
     page.get_by_text("Laura Esposito", exact=True).first.click(timeout=MODEL)
     page.get_by_text("As the AI will see it").first.evaluate(
-        "(tab) => tab.scrollIntoView({ block: 'start' })"
+        # Not scrollIntoView: that moves every ancestor, the window's frame included.
+        """(tab) => {
+            let pane = tab.parentElement;
+            while (!/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+            pane.scrollTop += tab.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
+        }"""
     )
     for name in ("light", "dark"):
         theme(page, name)
