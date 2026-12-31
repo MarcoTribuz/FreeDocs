@@ -17,6 +17,7 @@ import ctypes
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -69,6 +70,22 @@ def shoot(handle: int, path: Path) -> None:
     picture = ImageGrab.grab((box.left, box.top, box.right, box.bottom))
     picture.save(path)
     print(f"{path.name} {picture.size}", flush=True)
+
+
+def wait_for_port(handle: int, output: Path) -> None:
+    for _ in range(60):
+        with socket.socket() as probe:
+            probe.settimeout(1)
+            if probe.connect_ex(("127.0.0.1", PORT)) == 0:
+                return
+        time.sleep(1)
+    shoot(handle, output / "debug-no-port.png")
+    query = (
+        "Get-CimInstance Win32_Process -Filter \"Name like 'msedgewebview2%'\" |"
+        " Select-Object -First 1 -ExpandProperty CommandLine"
+    )
+    subprocess.run(["powershell", "-NoProfile", "-Command", query], check=False)
+    raise SystemExit(f"WebView2 did not open port {PORT}")
 
 
 def drop(page: Page, path: Path) -> None:
@@ -131,6 +148,7 @@ def main() -> int:
         time.sleep(15)
         handle = window(app.pid)
         ctypes.windll.user32.MoveWindow(handle, 40, 20, *SIZE, True)
+        wait_for_port(handle, args.output)
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
             page = browser.contexts[0].pages[0]

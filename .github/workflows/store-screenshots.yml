@@ -39,6 +39,11 @@ jobs:
         shell: pwsh
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "resolution: $_" }
+          # The variable alone is ignored for a process running as administrator,
+          # which everything on a runner is; the policy is read either way.
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name (Split-Path $env:APP -Leaf) -Value '--remote-debugging-port=9333' -Force | Out-Null
           python -m pip install -q playwright==1.* pillow==12.*
           python app/packaging/store_screenshots.py --app $env:APP --output shots
 
