@@ -7,9 +7,7 @@ on:
     inputs:
       tag:
         description: The release to photograph
-        default: v2.4.0
-  push:
-    branches: [feature/store-screenshots]
+        required: true
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ jobs:
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.tag || 'v2.4.0' }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

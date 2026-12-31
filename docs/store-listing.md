@@ -66,8 +66,13 @@ Partner Center asks why the package declares it. Text to paste:
 One listing per language. English is required, and the app's interface is in
 the same four languages, so all four are worth filling in.
 
-Screenshots, the same in every language (the app shows English in them):
-`docs/images/review.png` and `docs/images/result.png`, 2560×1656, PNG.
+Screenshots, the same in every language (the app shows English in them): the four
+in `docs/images/store/`, in the order of their names, 1584×991, PNG.
+
+**They must show a Windows window.** The first submission used the README's
+pictures, taken on a Mac, and was refused on 23 December 2026 under policy
+10.1.1.3. The `store-screenshots` workflow takes new ones of a published release
+on a Windows runner; run it when the window's look changes.
 
 ### English (en-us)
 
