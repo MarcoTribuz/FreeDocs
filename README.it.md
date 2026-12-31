@@ -161,7 +161,7 @@ in CI per macOS, Linux e Windows a ogni push su `main`; macOS è il solo che una
 persona abbia effettivamente lanciato, quindi per gli altri due leggi "si
 compila" e non "funziona". → [packaging](docs/packaging.md)
 
-Dalla release successiva alla 2.3.0 l'app per macOS può cercare nuove versioni e
+Dalla 2.4.0 l'app per macOS può cercare nuove versioni e
 installarle, se rispondi di sì quando lo chiede; Windows si aggiorna dallo Store, Ubuntu con apt.
 → [aggiornamenti](docs/updates.md)
 
