@@ -107,7 +107,16 @@ def theme(page: Page, name: str) -> None:
 
 
 def drive(page: Page, handle: int, output: Path) -> None:
-    page.get_by_role("button", name="Choose files").wait_for(timeout=120_000)
+    # A new installation asks for the model first.
+    page.get_by_role("button", name=re.compile("Download the model")).click(timeout=120_000)
+    start = page.get_by_role("button", name="Choose files")
+    onwards = page.get_by_role(
+        "button", name=re.compile("^(Start|Continue|Done|Close|Get started)")
+    )
+    start.or_(onwards).first.wait_for(timeout=FIRST_DOCUMENT)
+    if not start.is_visible():
+        onwards.first.click()
+    start.wait_for(timeout=60_000)
     for name in ("light", "dark"):
         theme(page, name)
         shoot(handle, output / f"1-file-{name}.png")
