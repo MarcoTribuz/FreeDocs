@@ -182,9 +182,25 @@ def _always(_: str) -> bool:
     return True
 
 
+#: RFC 5737: set aside for examples in manuals and never assigned to a machine, so
+#: an address in one names nobody, whatever the sentence around it says. Private
+#: ranges stay out of this: 10.0.0.5 is a real host inside somebody's network.
+_DOCUMENTATION = tuple(
+    ipaddress.ip_network(block) for block in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")
+)
+
+
+def _ipv4(quad: str) -> ipaddress.IPv4Address:
+    # Rebuilt from integers: ipaddress refuses the leading zeros the rule accepts.
+    return ipaddress.IPv4Address(".".join(str(int(part)) for part in quad.split(".")))
+
+
 def _valid_ipv4(text: str) -> bool:
     parts = text.split(".")
-    return len(parts) == 4 and all(part.isdigit() and int(part) <= 255 for part in parts)
+    if len(parts) != 4 or not all(part.isdigit() and int(part) <= 255 for part in parts):
+        return False
+    address = _ipv4(text)
+    return not any(address in block for block in _DOCUMENTATION)
 
 
 #: A word saying the dotted quad after it is a version, in the languages covered.
@@ -204,8 +220,7 @@ _NEVER_A_VERSION = tuple(
 def _is_a_version(before: str, quad: str) -> bool:
     if not _VERSION_WORD.search(before):
         return False
-    # Rebuilt from integers: ipaddress refuses the leading zeros the rule accepts.
-    address = ipaddress.ip_address(".".join(str(int(part)) for part in quad.split(".")))
+    address = _ipv4(quad)
     return not any(address in block for block in _NEVER_A_VERSION)
 
 
