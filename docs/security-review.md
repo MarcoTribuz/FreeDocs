@@ -685,7 +685,7 @@ experience than the copy-paste it replaced.
 
 #### The updater, a second path the engine cannot see
 
-From the release after 2.3.0 the macOS app can fetch its own updates
+From 2.4.0 the macOS app can fetch its own updates
 ([updates](updates.md)). Like the Homebrew install, this happens outside the
 engine, so `network_blocked` keeps describing the engine and says nothing about
 it. What bounds it:

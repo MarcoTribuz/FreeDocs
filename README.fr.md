@@ -162,7 +162,7 @@ construits en CI pour macOS, Linux et Windows à chaque push sur `main` ; macOS 
 le seul qu'un humain ait réellement lancé, donc pour les deux autres, lisez « se
 compile » et non « fonctionne ». → [packaging](docs/packaging.md)
 
-À partir de la version suivant la 2.3.0, l'app macOS peut chercher les nouvelles
+À partir de la version 2.4.0, l'app macOS peut chercher les nouvelles
 versions et les installer, si vous répondez oui quand elle le demande ; Windows
 est mis à jour par le Store, Ubuntu par apt. → [mises à jour](docs/updates.md)
 

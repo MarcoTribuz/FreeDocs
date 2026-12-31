@@ -1,6 +1,6 @@
 # In-app updates
 
-From the release after 2.3.0, the macOS app can update itself. The Windows app is
+From 2.4.0, the macOS app can update itself. The Windows app is
 updated by the Microsoft Store, the `.deb` by apt once switched on
 ([below](#ubuntu-through-apt)), the portable copy never.
 

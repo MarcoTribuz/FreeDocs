@@ -153,7 +153,7 @@ macOS, Linux and Windows on every push to `main`; macOS is the only one that has
 been launched by a human, so read "builds" and not "works" for the other two.
 → [packaging](docs/packaging.md)
 
-From the release after 2.3.0 the macOS app can look for new versions and install
+From 2.4.0 the macOS app can look for new versions and install
 them, if you say yes when it asks; Windows is updated by the Store, Ubuntu by apt.
 → [updates](docs/updates.md)
 
