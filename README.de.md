@@ -166,7 +166,7 @@ Sie also "baut" und nicht "funktioniert". → [Packaging](docs/packaging.md)
 
 Ab der Version nach 2.3.0 kann die macOS-App nach neuen Versionen suchen und sie
 installieren, wenn Sie auf ihre Frage mit Ja antworten; Windows wird über den
-Store aktualisiert. → [Updates](docs/updates.md)
+Store aktualisiert, Ubuntu über apt. → [Updates](docs/updates.md)
 
 Es gibt außerdem ein portables Bundle pro Plattform: entpacken und starten, ohne
 Installation und ohne Netz, mit dem 1,2-GB-Modell darin statt beim ersten Start

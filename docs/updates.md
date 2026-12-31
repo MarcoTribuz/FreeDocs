@@ -1,7 +1,8 @@
 # In-app updates
 
 From the release after 2.3.0, the macOS app can update itself. The Windows app is
-updated by the Microsoft Store, the `.deb` by hand, the portable copy never.
+updated by the Microsoft Store, the `.deb` by apt once switched on
+([below](#ubuntu-through-apt)), the portable copy never.
 
 ## What the person sees
 
@@ -47,7 +48,8 @@ or a small update that does not apply, falls back to the whole app.
 - The app reads `releases/latest/download/appcast.xml`. GitHub serves that from
   the release marked **Latest**, never from a draft. **Publishing the draft as
   Latest is what offers the update to everybody.** A Latest release with no
-  `appcast.xml` stops updates until the next one that has it.
+  `appcast.xml` stops updates until the next one that has it; with no `InRelease`,
+  `apt update` reports an error on every machine that switched it on.
 
 ## The key, once
 
@@ -68,6 +70,40 @@ given the secret.
 
 If the key is lost, Sparkle accepts a new one as long as the same update is still
 signed with the same Developer ID. Never replace both in one release.
+
+## Ubuntu, through apt
+
+Each release is also an apt repository: `InRelease` and `Packages.gz` sit beside
+the `.deb`, and apt follows GitHub's redirects. The package installs the source
+**switched off**. To switch it on:
+
+```bash
+sudo sed -i 's/^Enabled: no/Enabled: yes/' /etc/apt/sources.list.d/freedocs.sources
+```
+
+From then on Ubuntu offers FreeDocs with its other updates. The app itself reaches
+no network and never asks for a password, which is why this is not Tauri's updater:
+that one opens a password box of its own for `sudo` when the system's prompt is
+dismissed. An upgrade keeps the choice; removing the package removes the source.
+There are no small updates: apt downloads the whole package, about 560 MB.
+
+Tried in Ubuntu 22.04 and 24.04 containers with a stand-in package: nothing is
+requested while it is off, the upgrade installs once it is on, and an index signed
+with another key or a package changed after signing is refused.
+
+Its key is separate from Sparkle's, and is made once:
+
+```bash
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-gen-key "FreeDocs archive signing key" ed25519 sign never
+gpg --armor --export > app/src-tauri/linux/freedocs-archive-keyring.asc
+gpg --armor --export-secret-keys > ~/freedocs-apt-private-key.asc
+gh secret set APT_PRIVATE_KEY < ~/freedocs-apt-private-key.asc
+```
+
+Commit the first file, back up the second as above, then delete it. A lost key
+means every Ubuntu user has to install one release by hand. The `apt` job signs,
+then checks the result against the committed key before uploading.
 
 ## Before a release
 

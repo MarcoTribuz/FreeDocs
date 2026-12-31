@@ -29,6 +29,9 @@ changes what a scrub removes; every figure comes from `freedocs benchmark`.
   versions, and does nothing until you answer. Most updates are a few megabytes
   instead of the whole app. The switch and "Check now" are in the settings. This
   version still has to be installed by hand. See [docs/updates.md](docs/updates.md).
+- **Ubuntu can update FreeDocs with the rest of the system.** The package adds an
+  update source that is off until you switch it on; see
+  [docs/updates.md](docs/updates.md#ubuntu-through-apt).
 - **macOS 12 or later is now required**; it was macOS 11.
 - **IPv4 addresses reserved for documentation are left in place**, such as
   `203.0.113.1`. No machine has one, so they identify nobody.

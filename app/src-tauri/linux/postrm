@@ -1,0 +1,8 @@
+#!/bin/sh
+# The key leaves with the package, and a source naming a missing key makes every
+# later `apt update` complain. An upgrade also runs this, with another argument.
+set -e
+case "$1" in
+	remove|purge) rm -f /etc/apt/sources.list.d/freedocs.sources ;;
+esac
+exit 0
