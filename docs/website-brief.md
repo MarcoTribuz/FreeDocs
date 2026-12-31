@@ -1156,9 +1156,9 @@ they disagree, the brand repository wins.
   background, as in the app's highlight layer.
 - Calm, factual, generous whitespace. The README's tone is the model: short
   declarative sentences, numbers with their caveats, no exclamation marks.
-- Screenshots: `docs/images/review.png` and `result.png`. The README notes the
-  output path in `result.png` was painted over to avoid publishing a username —
-  any new screenshot must get the same care.
+- Screenshots: `docs/images/review.png` and `result.png`. The output
+  path in `result.png` is a public folder, so it names nobody; any new screenshot
+  must get the same care.
 
 ---
 
