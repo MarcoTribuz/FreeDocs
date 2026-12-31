@@ -23,7 +23,7 @@ one bundle and move together), the Python API inside `freedocs`, and detection
 quality. A new model or rule that finds more is a minor version even though it
 changes what a scrub removes; every figure comes from `freedocs benchmark`.
 
-## 2.4.0 — 2027-01-02
+## 2.4.0 — 2026-12-31
 
 - **The macOS app can update itself.** It asks once whether it may look for new
   versions, and does nothing until you answer. Most updates are a few megabytes
