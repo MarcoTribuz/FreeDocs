@@ -12,9 +12,15 @@ be exported to a CI secret, and SmartScreen still warns until the certificate
 has earned a reputation. The Store signs the package itself, and Intune can
 deploy the Store app.
 
-The first submission is made by hand in Partner Center. Later ones can be
-uploaded by `app.yml` with Microsoft's `msstore` CLI, once an Entra ID
-application is linked to the Partner Center account.
+The app is live since 1 January 2027: <https://apps.microsoft.com/detail/9PNK20F8CRV9>.
+
+**Every submission is made by hand in Partner Center.** Microsoft's `msstore`
+CLI signs in as an Entra ID application, and this account, registered as an
+Individual, offers no way to add one: its User management page lists users only
+(tried 20 December 2026). So at each release, download the `.msix` from the
+`freedocs-msix` artifact of the tag's `app.yml` run, upload it, write "What's
+new" in the four listings and press Submit. The Store then updates the
+installed copies by itself.
 
 ## Pricing and availability
 

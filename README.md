@@ -141,6 +141,9 @@ A build that finds less has to say so. → [full CLI reference](docs/cli.md)
 
 **Desktop app**
 
+On Windows, install it from the [Microsoft Store](https://apps.microsoft.com/detail/9PNK20F8CRV9). To build it
+yourself, on any platform:
+
 ```bash
 cd app && npm install
 npm run tauri build     # or: npm run tauri dev
