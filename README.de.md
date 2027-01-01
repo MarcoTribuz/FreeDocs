@@ -152,6 +152,9 @@ Ein Build, der weniger findet, muss das sagen.
 
 **Desktop-App**
 
+Unter Windows installieren Sie sie aus dem [Microsoft Store](https://apps.microsoft.com/detail/9PNK20F8CRV9). Um
+sie selbst zu bauen, auf jeder Plattform:
+
 ```bash
 cd app && npm install
 npm run tauri build     # oder: npm run tauri dev

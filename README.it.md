@@ -149,6 +149,9 @@ build che trova meno deve dirlo. → [riferimento completo della CLI](docs/cli.m
 
 **App desktop**
 
+Su Windows si installa dal [Microsoft Store](https://apps.microsoft.com/detail/9PNK20F8CRV9). Per compilarla da
+sé, su qualsiasi piattaforma:
+
 ```bash
 cd app && npm install
 npm run tauri build     # oppure: npm run tauri dev

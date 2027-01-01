@@ -150,6 +150,9 @@ détectés. Une compilation qui trouve moins doit le dire.
 
 **Application de bureau**
 
+Sous Windows, installez-la depuis le [Microsoft Store](https://apps.microsoft.com/detail/9PNK20F8CRV9). Pour la
+compiler vous-même, sur n'importe quelle plateforme :
+
 ```bash
 cd app && npm install
 npm run tauri build     # ou : npm run tauri dev
